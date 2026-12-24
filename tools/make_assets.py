@@ -416,6 +416,51 @@ def make_logo():
     canvas.paste(grad, (0, 0), mask)
     return canvas.resize((W, H), Image.LANCZOS)
 
+def _hsv_to_rgb(h, s, v):
+    h = np.mod(h, 1.0)
+    i = np.floor(h * 6.0).astype(np.int32)
+    f = h * 6.0 - i
+    p = v * (1.0 - s)
+    q = v * (1.0 - f * s)
+    t = v * (1.0 - (1.0 - f) * s)
+    idx = i % 6
+    r = np.choose(idx, [v, q, p, p, t, v])
+    g = np.choose(idx, [t, v, v, q, p, p])
+    b = np.choose(idx, [p, p, t, v, v, q])
+    return np.stack([r, g, b], axis=-1)
+
+def make_app_icon():
+    final = 512
+    ss = 2
+    W = final * ss
+    yy, xx = np.mgrid[0:W, 0:W].astype(np.float32)
+    d = rounded_sdf(xx, yy, W / 2.0, W / 2.0, W / 2.0 - 0.045 * W, W / 2.0 - 0.045 * W, 0.18 * W)
+    inside = smoothstep(1.5, -1.5, d)
+    t = np.clip((yy / W - 0.05) / 0.90, 0.0, 1.0)
+    top = np.array([0.17, 0.30, 0.58], dtype=np.float32)
+    bot = np.array([0.06, 0.10, 0.22], dtype=np.float32)
+    rgb = top[None, None, :] * (1.0 - t[..., None]) + bot[None, None, :] * t[..., None]
+    dx = xx - W * 0.5
+    dy = yy - W * 0.5
+    r = np.sqrt(dx * dx + dy * dy) / float(W)
+    hue = (np.arctan2(dy, dx) / (2.0 * np.pi) + 0.65) % 1.0
+    rb = _hsv_to_rgb(hue, 0.85, 1.0)
+    aura = np.exp(-((r - 0.36) / 0.065) ** 2) * 0.95 + np.exp(-((r - 0.33) / 0.17) ** 2) * 0.20
+    aura = np.clip(aura, 0.0, 1.0) * inside
+    rgb = rgb * (1.0 - aura[..., None]) + rb * aura[..., None]
+    out = np.concatenate([np.clip(rgb, 0.0, 1.0), inside[..., None]], axis=2)
+    img = Image.fromarray((out * 255.0).astype(np.uint8), "RGBA").resize((final, final), Image.LANCZOS)
+    block = 150
+    gap = 12
+    start = (final - (block * 2 + gap)) // 2
+    colors = [(45, 184, 230), (242, 140, 42), (156, 101, 236), (248, 196, 62)]
+    positions = [(start, start), (start + block + gap, start), (start, start + block + gap), (start + block + gap, start + block + gap)]
+    for (px, py), color in zip(positions, colors):
+        tile = make_tile(block * ss, block * ss, color, 0.22, 0.045).resize((block, block), Image.LANCZOS)
+        img.alpha_composite(tile, (px, py))
+    save(img, "icon.png")
+    img.save(os.path.join(OUT, "icon.ico"), sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+
 
 if __name__ == "__main__":
     make_blocks()
@@ -428,4 +473,5 @@ if __name__ == "__main__":
     save(make_diamond(256), "ui", "diamond.png")
     save(make_spark(64), "ui", "spark.png")
     save(make_logo(), "ui", "logo.png")
+    make_app_icon()
     print("assets written to", OUT)

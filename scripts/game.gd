@@ -15,7 +15,8 @@ const MAX_LIVES := 2
 const COLOR_COUNT := 6
 const CFG_PATH := "user://glowblocks.cfg"
 
-const R_GEAR := Rect2(636, 10, 76, 76)
+const R_GEAR := Rect2(590, 10, 76, 76)
+const R_CLOSE := Rect2(650, 10, 68, 76)
 const R_MENU_PLAY := Rect2(160, 640, 400, 120)
 const R_MENU_SETTINGS := Rect2(190, 800, 340, 92)
 const R_SETTINGS_BACK := Rect2(170, 930, 380, 96)
@@ -129,6 +130,7 @@ var tex_logo: Texture2D
 var tex_diamond: Texture2D
 var tex_spark: Texture2D
 var tex_white: Texture2D
+var tex_app_icon: Texture2D
 var tile_tex: Dictionary = {}
 var font_regular: Font
 var font_bold: Font
@@ -181,7 +183,7 @@ func _ready() -> void:
 	_track_sb = StyleBoxFlat.new()
 	_track_sb.bg_color = Color(0.14, 0.05, 0.03, 0.65)
 	_track_sb.set_corner_radius_all(10)
-	for k in ["play", "settings", "back", "gear", "skin_l", "skin_r", "vibrate", "ove_primary", "ove_secondary"]:
+	for k in ["play", "settings", "back", "gear", "close", "skin_l", "skin_r", "vibrate", "ove_primary", "ove_secondary"]:
 		hover_anim[k] = 0.0
 	if args.has("--selftest"):
 		_run_selftest()
@@ -193,6 +195,9 @@ func _ready() -> void:
 		_setup_shot_state(args)
 		call_deferred("_auto_shot")
 	else:
+		if not OS.has_feature("mobile"):
+			get_window().set_icon(tex_app_icon)
+			_fit_window()
 		trans_alpha = 1.0
 		transitioning = true
 		enter_t = 0.0
@@ -267,6 +272,7 @@ func _load_textures() -> void:
 	tex_diamond = load("res://assets/ui/diamond.png")
 	tex_spark = load("res://assets/ui/spark.png")
 	tex_white = load("res://assets/ui/block_white.png")
+	tex_app_icon = load("res://assets/icon.png")
 	for n in ["green", "orange", "dark", "blue", "pink"]:
 		tile_tex[n] = load("res://assets/ui/tile_%s.png" % n)
 
@@ -514,6 +520,8 @@ func _place_piece(idx: int, anchor: Vector2i) -> void:
 		var gained := lines * 10 * combo
 		_add_score(gained)
 		_show_callout(lines)
+		if lines == 8:
+			_start_fever()
 		clear_anims.append({"cells": cleared, "cis": cis, "t": 0.0, "dur": 0.32})
 		shake = minf(3.0, 1.0 + lines * 0.6)
 		_sfx("clear")
@@ -557,8 +565,6 @@ func _show_callout(lines: int) -> void:
 		key = "unbelievable"
 		col = Color(1.0, 0.58, 0.80)
 	callout = {"text": _t(key), "col": col, "t": 0.0, "dur": 1.1}
-	if lines >= 8:
-		_start_fever()
 
 func _start_fever() -> void:
 	fever_t = 5.0
@@ -658,6 +664,16 @@ func _perform_switch(target: int, action: Callable) -> void:
 func _on_transition_done() -> void:
 	transitioning = false
 
+func _fit_window() -> void:
+	var usable := DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen())
+	var s := minf((usable.size.x - 40.0) / 720.0, (usable.size.y - 120.0) / 1280.0)
+	s = minf(s, 1.0)
+	if s <= 0.1:
+		return
+	var win := Vector2i(roundi(720.0 * s), roundi(1280.0 * s))
+	get_window().size = win
+	get_window().position = usable.position + Vector2i((usable.size.x - win.x) / 2, 60)
+
 func _play_pressed() -> void:
 	_sfx("pick")
 	_transition_to(Screen.GAME, Callable(_start_run))
@@ -695,6 +711,10 @@ func _input(event: InputEvent) -> void:
 
 func _on_press(pos: Vector2) -> void:
 	if transitioning:
+		return
+	if R_CLOSE.has_point(pos):
+		_save_progress()
+		get_tree().quit()
 		return
 	if screen == Screen.MENU:
 		if R_MENU_PLAY.has_point(pos):
@@ -972,6 +992,8 @@ func _process(delta: float) -> void:
 				active = [["ove_primary", R_OVER_PRIMARY_FINAL], ["ove_secondary", R_OVER_SECONDARY_FINAL]]
 		elif overlay_mode == "":
 			active = [["gear", R_GEAR]]
+	if not transitioning:
+		active.append(["close", R_CLOSE])
 	for item in active:
 		var key: String = item[0]
 		var rect: Rect2 = item[1]
@@ -1118,7 +1140,7 @@ func _draw_overlay_block_button(rect: Rect2, key: String, color_name: String, la
 	draw_string(font_bold, Vector2(center.x - w * 0.5, baseline), label, HORIZONTAL_ALIGNMENT_CENTER, w, size, _a(text_col, alpha))
 
 func _draw_best_badge() -> void:
-	_draw_emoji("👑", Vector2(43, 47), 40)
+	draw_texture_rect(tex_app_icon, Rect2(18, 21, 50, 50), false)
 	_text(HORIZONTAL_ALIGNMENT_LEFT, 74, -1, 62, _t("best") % best, 24, C_CREAM, true, 4)
 
 func _draw_gear() -> void:
@@ -1126,6 +1148,18 @@ func _draw_gear() -> void:
 	var c := R_GEAR.get_center()
 	var s := 1.0 + 0.10 * h
 	_draw_emoji("⚙️", c, 42, 1.0, s, 0.12 * sin(bg_time * 1.3))
+
+func _draw_close_button() -> void:
+	var h := float(hover_anim.get("close", 0.0))
+	var c := R_CLOSE.get_center()
+	var s := 1.0 + 0.10 * h
+	draw_set_transform(c, 0.0, Vector2(s, s))
+	draw_circle(Vector2.ZERO, 24.0, Color(0.08, 0.03, 0.02, 0.35 + 0.25 * h))
+	draw_line(Vector2(-10, -10), Vector2(10, 10), Color(0, 0, 0, 0.45), 8.0, true)
+	draw_line(Vector2(10, -10), Vector2(-10, 10), Color(0, 0, 0, 0.45), 8.0, true)
+	draw_line(Vector2(-10, -10), Vector2(10, 10), C_CREAM, 5.0, true)
+	draw_line(Vector2(10, -10), Vector2(-10, 10), C_CREAM, 5.0, true)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func _draw_hearts() -> void:
 	for i in MAX_LIVES:
@@ -1181,6 +1215,7 @@ func _draw_menu() -> void:
 	var e := _ease_out_cubic(enter_t)
 	_draw_best_badge()
 	_draw_gear()
+	_draw_close_button()
 	var logo_size := Vector2(600, 276)
 	var logo_center := Vector2(360, 268 - 28.0 * (1.0 - e))
 	var ls := 0.92 + 0.08 * e
@@ -1286,6 +1321,7 @@ func _draw_game() -> void:
 	_draw_best_badge()
 	_draw_hearts()
 	_draw_gear()
+	_draw_close_button()
 	draw_texture_rect(tex_diamond, Rect2(272, 64, 176, 176), false, Color(1, 1, 1, 0.24 + 0.05 * sin(game_time * 2.2)))
 	var sp := 1.0 + 0.06 * score_pulse
 	draw_set_transform(Vector2(360, 152), 0.0, Vector2(sp, sp))
@@ -1350,6 +1386,7 @@ func _draw_settings() -> void:
 	var sk: Dictionary = SKINS[skin_index]
 	var sid: String = sk.id
 	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 148, _t("settings"), 54, C_CREAM, true, 10)
+	_draw_close_button()
 	draw_style_box(_panel_sb, Rect2(60, 190, 600, 292))
 	_text(HORIZONTAL_ALIGNMENT_LEFT, 100, -1, 250, _t("music"), 26, C_CREAM, true, 0)
 	_text(HORIZONTAL_ALIGNMENT_RIGHT, 220, 400, 250, "%d%%" % roundi(music_volume * 100.0), 20, _a(C_CREAM, 0.6), false, 0)
@@ -1571,6 +1608,7 @@ func _setup_shot_state(args: PackedStringArray) -> void:
 			display_score = 37523.0
 			wave_t = 1.0
 			_show_callout(8)
+			_start_fever()
 		if args.has("--fx"):
 			var cells: Array = []
 			var cis: Array = []

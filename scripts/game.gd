@@ -12,10 +12,12 @@ const TRAY_CELL := 66.0
 const TRAY_Y := 1014.0
 const SLOT_X: Array[float] = [120.0, 360.0, 600.0]
 const MAX_LIVES := 2
+const MAX_UNDOS := 2
 const COLOR_COUNT := 6
 const CFG_PATH := "user://glowblocks.cfg"
 
 const R_GEAR := Rect2(636, 10, 76, 76)
+const R_UNDO := Rect2(24, 82, 60, 60)
 const R_MENU_PLAY := Rect2(160, 640, 400, 120)
 const R_MENU_SETTINGS := Rect2(190, 800, 340, 92)
 const R_SETTINGS_BACK := Rect2(170, 930, 380, 96)
@@ -103,6 +105,8 @@ var colors: Array = []
 var hand: Array = []
 var hand_used: Array = [false, false, false]
 var lives: int = MAX_LIVES
+var undo_left: int = MAX_UNDOS
+var undo_history: Array = []
 var score: int = 0
 var display_score: float = 0.0
 var best: int = 0
@@ -182,7 +186,7 @@ func _ready() -> void:
 	_track_sb = StyleBoxFlat.new()
 	_track_sb.bg_color = Color(0.14, 0.05, 0.03, 0.65)
 	_track_sb.set_corner_radius_all(10)
-	for k in ["play", "settings", "back", "gear", "skin_l", "skin_r", "vibrate", "ove_primary", "ove_secondary"]:
+	for k in ["play", "settings", "back", "gear", "undo", "skin_l", "skin_r", "vibrate", "ove_primary", "ove_secondary"]:
 		hover_anim[k] = 0.0
 	if args.has("--selftest"):
 		_run_selftest()
@@ -405,6 +409,8 @@ func _start_run() -> void:
 	display_score = 0.0
 	combo = 0
 	lives = MAX_LIVES
+	undo_left = MAX_UNDOS
+	undo_history.clear()
 	game_over = false
 	overlay_mode = ""
 	overlay_t = 0.0
@@ -491,6 +497,7 @@ func _add_score(n: int) -> void:
 		best = score
 
 func _place_piece(idx: int, anchor: Vector2i) -> void:
+	_push_undo_snapshot()
 	var piece: Dictionary = hand[idx]
 	var mask := _placement_mask(piece, anchor)
 	for c in piece.cells:
@@ -570,10 +577,55 @@ func _start_fever() -> void:
 	fever_spawn_t = 0.0
 	fever_pieces.clear()
 
+func _push_undo_snapshot() -> void:
+	undo_history.append({
+		"board": board,
+		"colors": colors.duplicate(),
+		"score": score,
+		"combo": combo,
+		"hand": hand.duplicate(),
+		"hand_used": hand_used.duplicate(),
+		"wave_t": wave_t,
+		"rng_state": dealer.rng.state,
+	})
+	if undo_history.size() > 32:
+		undo_history.pop_front()
+
+func _try_undo() -> void:
+	if undo_left <= 0 or undo_history.is_empty() or game_over or overlay_mode != "" or fever_t > 0.0:
+		return
+	var snap: Dictionary = undo_history.pop_back()
+	board = int(snap.board)
+	colors = snap.colors.duplicate()
+	score = int(snap.score)
+	display_score = float(score)
+	score_pulse = 0.0
+	combo = int(snap.combo)
+	hand = snap.hand.duplicate()
+	hand_used = snap.hand_used.duplicate()
+	wave_t = float(snap.wave_t)
+	dealer.rng.state = int(snap.rng_state)
+	undo_left -= 1
+	game_over = false
+	overlay_mode = ""
+	overlay_t = 0.0
+	fever_t = 0.0
+	fever_spawn_t = 0.0
+	fever_pieces.clear()
+	callout = {}
+	clear_anims.clear()
+	chips.clear()
+	sparks.clear()
+	cell_pop.clear()
+	shake = 0.0
+	drag_index = -1
+	_sfx("pick")
+
 func _game_over() -> void:
 	if game_over:
 		return
 	game_over = true
+	undo_history.clear()
 	drag_index = -1
 	combo = 0
 	if score > best:
@@ -752,6 +804,9 @@ func _on_press(pos: Vector2) -> void:
 				_to_menu()
 		return
 	if fever_t > 0.0:
+		return
+	if R_UNDO.has_point(pos):
+		_try_undo()
 		return
 	if R_GEAR.has_point(pos):
 		_open_settings()
@@ -987,6 +1042,8 @@ func _process(delta: float) -> void:
 				active = [["ove_primary", R_OVER_PRIMARY_FINAL], ["ove_secondary", R_OVER_SECONDARY_FINAL]]
 		elif overlay_mode == "":
 			active = [["gear", R_GEAR]]
+	if screen == Screen.GAME and not transitioning and overlay_mode == "" and fever_t <= 0.0 and undo_left > 0 and not undo_history.is_empty():
+		active.append(["undo", R_UNDO])
 	for item in active:
 		var key: String = item[0]
 		var rect: Rect2 = item[1]
@@ -1141,6 +1198,28 @@ func _draw_gear() -> void:
 	var c := R_GEAR.get_center()
 	var s := 1.0 + 0.10 * h
 	_draw_emoji("⚙️", c, 42, 1.0, s, 0.12 * sin(bg_time * 1.3))
+
+func _draw_undo_button() -> void:
+	var enabled := undo_left > 0 and not undo_history.is_empty() and not game_over and overlay_mode == "" and fever_t <= 0.0
+	var h := float(hover_anim.get("undo", 0.0)) if enabled else 0.0
+	var s := 1.0 + 0.06 * h
+	var c := R_UNDO.get_center()
+	var a := 1.0 if enabled else 0.35
+	draw_set_transform(c, 0.0, Vector2(s, s))
+	draw_texture_rect(tile_tex["blue"], Rect2(-R_UNDO.size * 0.5, R_UNDO.size), false, Color(1, 1, 1, a))
+	var outline := Color(0.12, 0.04, 0.02, 0.55 * a)
+	var arrow := Color(1.0, 0.96, 0.86, a)
+	draw_line(Vector2(14, 0), Vector2(-10, 0), outline, 9.0, true)
+	draw_line(Vector2(3, -13), Vector2(-10, 0), outline, 9.0, true)
+	draw_line(Vector2(3, 13), Vector2(-10, 0), outline, 9.0, true)
+	draw_line(Vector2(14, 0), Vector2(-10, 0), arrow, 5.5, true)
+	draw_line(Vector2(3, -13), Vector2(-10, 0), arrow, 5.5, true)
+	draw_line(Vector2(3, 13), Vector2(-10, 0), arrow, 5.5, true)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var bc := R_UNDO.position + Vector2(R_UNDO.size.x - 4.0, 4.0)
+	draw_circle(bc + Vector2(0, 2), 12.5, Color(0, 0, 0, 0.35))
+	draw_circle(bc, 12.0, SKINS[skin_index].accent)
+	draw_string(font_bold, Vector2(bc.x - 30.0, bc.y + 7.0), str(undo_left), HORIZONTAL_ALIGNMENT_CENTER, 60.0, 18, C_DARK)
 
 func _draw_hearts() -> void:
 	for i in MAX_LIVES:
@@ -1299,6 +1378,7 @@ func _draw_game() -> void:
 	if fever_t > 0.0:
 		_draw_fever_pieces(clampf(fever_t / 0.5, 0.0, 1.0))
 	_draw_best_badge()
+	_draw_undo_button()
 	_draw_hearts()
 	_draw_gear()
 	draw_texture_rect(tex_diamond, Rect2(272, 64, 176, 176), false, Color(1, 1, 1, 0.24 + 0.05 * sin(game_time * 2.2)))
@@ -1477,6 +1557,11 @@ func _anchor_from_mask(piece: Dictionary, mask: int) -> Vector2i:
 	return Vector2i(-1, -1)
 
 func _run_machinetest() -> void:
+	if not _test_undo():
+		print("MACHINETEST FAIL: undo")
+		get_tree().quit(1)
+		return
+	print("MACHINETEST undo=ok")
 	if not _test_drag():
 		print("MACHINETEST FAIL: drag/drop")
 		get_tree().quit(1)
@@ -1543,6 +1628,28 @@ func _test_drag() -> bool:
 		mouse_pos = release_pos
 		_on_release(release_pos)
 		return hand_used[i]
+	return false
+
+func _test_undo() -> bool:
+	_start_run()
+	screen = Screen.GAME
+	transitioning = false
+	overlay_mode = ""
+	var before_board := board
+	var before_score := score
+	var before_used := hand_used.duplicate()
+	for i in 3:
+		var ps := dealer.placements(hand[i], board)
+		if ps.is_empty():
+			continue
+		var anchor := _anchor_from_mask(hand[i], ps[0])
+		if anchor.x < 0:
+			continue
+		_place_piece(i, anchor)
+		var moved := board != before_board or score != before_score
+		_try_undo()
+		var same_used: bool = hand_used[0] == before_used[0] and hand_used[1] == before_used[1] and hand_used[2] == before_used[2]
+		return moved and board == before_board and score == before_score and same_used and undo_left == MAX_UNDOS - 1
 	return false
 
 func _setup_shot_state(args: PackedStringArray) -> void:

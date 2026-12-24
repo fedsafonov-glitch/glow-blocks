@@ -23,6 +23,7 @@ const R_REROLL := Rect2(648, 830, 56, 56)
 const R_MENU_PLAY := Rect2(160, 640, 400, 120)
 const R_MENU_SETTINGS := Rect2(190, 800, 340, 92)
 const R_SETTINGS_BACK := Rect2(170, 930, 380, 96)
+const R_SETTINGS_MENU := Rect2(170, 1050, 380, 96)
 const R_SKIN_LEFT := Rect2(96, 700, 76, 110)
 const R_SKIN_RIGHT := Rect2(548, 700, 76, 110)
 const R_VIBRATION := Rect2(552, 418, 110, 56)
@@ -193,7 +194,7 @@ func _ready() -> void:
 	_track_sb = StyleBoxFlat.new()
 	_track_sb.bg_color = Color(0.14, 0.05, 0.03, 0.65)
 	_track_sb.set_corner_radius_all(10)
-	for k in ["play", "settings", "back", "gear", "undo", "reroll", "skin_l", "skin_r", "vibrate", "ove_primary", "ove_secondary"]:
+	for k in ["play", "settings", "back", "settings_menu", "gear", "undo", "reroll", "skin_l", "skin_r", "vibrate", "ove_primary", "ove_secondary"]:
 		hover_anim[k] = 0.0
 	if args.has("--selftest"):
 		_run_selftest()
@@ -283,7 +284,7 @@ func _load_textures() -> void:
 	tex_spark = load("res://assets/ui/spark.png")
 	tex_white = load("res://assets/ui/block_white.png")
 	tex_app_icon = load("res://assets/icon.png")
-	for n in ["green", "orange", "dark", "blue", "pink"]:
+	for n in ["green", "orange", "dark", "blue", "pink", "red"]:
 		tile_tex[n] = load("res://assets/ui/tile_%s.png" % n)
 
 func _make_fonts() -> void:
@@ -558,10 +559,12 @@ func _place_piece(idx: int, anchor: Vector2i) -> void:
 func _count_lines(full: int) -> int:
 	var n := 0
 	for y in 8:
-		if full & (0xFF << (y * 8)):
+		var row := 0xFF << (y * 8)
+		if (full & row) == row:
 			n += 1
 	for x in 8:
-		if full & (DealerClass.COL0 << x):
+		var col := DealerClass.COL0 << x
+		if (full & col) == col:
 			n += 1
 	return n
 
@@ -800,6 +803,8 @@ func _on_press(pos: Vector2) -> void:
 	if screen == Screen.SETTINGS:
 		if R_SETTINGS_BACK.has_point(pos):
 			_close_settings()
+		elif R_SETTINGS_MENU.has_point(pos):
+			_to_menu()
 		elif R_SKIN_LEFT.has_point(pos):
 			_cycle_skin(-1)
 		elif R_SKIN_RIGHT.has_point(pos):
@@ -1078,7 +1083,7 @@ func _process(delta: float) -> void:
 	if screen == Screen.MENU and not transitioning:
 		active = [["play", R_MENU_PLAY], ["settings", R_MENU_SETTINGS], ["gear", R_GEAR]]
 	elif screen == Screen.SETTINGS and not transitioning:
-		active = [["back", R_SETTINGS_BACK], ["skin_l", R_SKIN_LEFT], ["skin_r", R_SKIN_RIGHT], ["vibrate", R_VIBRATION]]
+		active = [["back", R_SETTINGS_BACK], ["settings_menu", R_SETTINGS_MENU], ["skin_l", R_SKIN_LEFT], ["skin_r", R_SKIN_RIGHT], ["vibrate", R_VIBRATION]]
 	elif screen == Screen.GAME and not transitioning:
 		if overlay_mode != "" and game_over:
 			if overlay_mode == "life":
@@ -1547,6 +1552,7 @@ func _draw_settings() -> void:
 	_draw_arrow(R_SKIN_RIGHT, false, "skin_r")
 	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 862, _t("skin_hint"), 18, _a(C_CREAM, 0.4), false, 0)
 	_draw_block_button(R_SETTINGS_BACK, "back", "orange", _t("back"), 32, C_CREAM, 1.0, 4)
+	_draw_block_button(R_SETTINGS_MENU, "settings_menu", "red", _t("main_menu"), 28, C_CREAM, 1.0, 4)
 	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 1216, _t("settings_saved"), 18, _a(C_CREAM, 0.4), false, 0)
 
 func _draw_slider(track: Rect2, value: float) -> void:
@@ -1634,6 +1640,11 @@ func _anchor_from_mask(piece: Dictionary, mask: int) -> Vector2i:
 	return Vector2i(-1, -1)
 
 func _run_machinetest() -> void:
+	if not _test_callouts():
+		print("MACHINETEST FAIL: callouts")
+		get_tree().quit(1)
+		return
+	print("MACHINETEST callouts=ok")
 	if not _test_reroll():
 		print("MACHINETEST FAIL: reroll")
 		get_tree().quit(1)
@@ -1741,6 +1752,35 @@ func _test_reroll() -> bool:
 	overlay_mode = ""
 	_try_reroll()
 	return reroll_left == MAX_REROLLS - 1 and reroll_phase == "out" and reroll_old_hand.size() == 3 and hand.size() == 3 and not hand_used[0] and undo_history.is_empty()
+
+func _test_callouts() -> bool:
+	for n in [2, 3, 4, 5]:
+		_start_run()
+		screen = Screen.GAME
+		transitioning = false
+		overlay_mode = ""
+		board = 0
+		colors.fill(-1)
+		for y in n:
+			for x in 8:
+				if x != 0:
+					board |= 1 << (y * 8 + x)
+					colors[y * 8 + x] = 0
+		var piece: Dictionary = {}
+		var one: Dictionary = {}
+		for s in dealer.shapes:
+			if s.w == 1 and s.h == n and s.count == n:
+				piece = s
+			if s.count == 1:
+				one = s
+		hand = [piece, one, one]
+		hand_used = [false, false, true]
+		_place_piece(0, Vector2i(0, 0))
+		var expected: String = _t("good" if n == 2 else ("great" if n == 3 else "excellent"))
+		if callout.is_empty() or str(callout.get("text", "")) != expected:
+			print("CALLTEXT n=%d got=%s want=%s" % [n, str(callout.get("text", "")), expected])
+			return false
+	return true
 
 func _setup_shot_state(args: PackedStringArray) -> void:
 	trans_alpha = 0.0

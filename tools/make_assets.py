@@ -168,6 +168,7 @@ def make_buttons():
         "dark": (96, 40, 26),
         "blue": (44, 127, 184),
         "pink": (214, 74, 122),
+        "red": (190, 42, 40),
     }
     for name, color in specs.items():
         save(make_tile(512, 160, color, 0.42, 0.05), "ui", "button_%s.png" % name)

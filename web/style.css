@@ -118,102 +118,47 @@ body {
 }
 
 .download {
-  position: relative;
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
-  height: clamp(68px, 9.5vw, 84px);
-  padding: 0;
+  height: clamp(52px, 7vw, 62px);
+  padding: 0 18px;
   border: 0;
-  border-radius: 18px;
-  overflow: hidden;
+  border-radius: 14px;
   color: var(--cream);
+  font-size: clamp(17px, 2.6vw, 24px);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
   text-decoration: none;
   outline: none;
+  box-shadow: 0 3px 8px rgba(20, 4, 2, 0.25);
   transition: transform 0.16s ease, filter 0.16s ease;
 }
 
 .download:hover,
 .download:focus-visible {
-  transform: translateY(-3px) scale(1.012);
+  transform: translateY(-2px);
   filter: brightness(1.06);
 }
 
 .download:active {
-  transform: translateY(1px) scale(0.992);
+  transform: translateY(1px);
 }
 
-.download:focus-visible .tiles i {
+.download:focus-visible {
   box-shadow:
     0 0 0 3px var(--cream),
-    0 7px 0 rgba(20, 4, 2, 0.3);
+    0 3px 8px rgba(20, 4, 2, 0.25);
 }
 
-.tiles {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  gap: 5px;
-  pointer-events: none;
+.download--windows {
+  background: #2b78a6;
 }
 
-.tiles i {
-  display: block;
-  flex: 1;
-  height: 100%;
-  border-radius: 16px;
-  background-position: center;
-  background-size: 100% 100%;
-  box-shadow: 0 7px 0 rgba(20, 4, 2, 0.28);
-  transition: transform 0.24s cubic-bezier(0.2, 1.6, 0.4, 1);
-}
-
-.tiles i:nth-child(2n) {
-  transform: translateY(-4px);
-}
-
-.download:hover .tiles i:nth-child(1),
-.download:hover .tiles i:nth-child(3) {
-  transform: translateY(-3px) rotate(-1deg);
-}
-
-.download:hover .tiles i:nth-child(2),
-.download:hover .tiles i:nth-child(4) {
-  transform: translateY(1px) rotate(1deg);
-}
-
-.download--windows .tiles i {
-  background-image: url("assets/tile_blue.png");
-}
-
-.download--android .tiles i {
-  background-image: url("assets/tile_green.png");
-}
-
-.download__content {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: clamp(8px, 1.8vw, 14px);
-  height: 100%;
-  padding: 0 16px;
-  color: var(--cream);
-  font-size: clamp(18px, 3.2vw, 28px);
-  font-weight: 600;
-  line-height: 1;
-  white-space: nowrap;
-  text-shadow:
-    0 2px 0 rgba(49, 11, 5, 0.9),
-    2px 0 0 rgba(49, 11, 5, 0.55),
-    -2px 0 0 rgba(49, 11, 5, 0.55);
-}
-
-.platform {
-  flex: none;
-  width: clamp(24px, 3vw, 32px);
-  height: auto;
-  filter: drop-shadow(0 2px 0 rgba(49, 11, 5, 0.55));
+.download--android {
+  background: #3f8f2c;
 }
 
 .meta {
@@ -299,13 +244,9 @@ footer a:focus-visible {
   }
 
   .download {
-    height: 68px;
-  }
-
-  .download__content {
-    gap: 8px;
+    height: 52px;
     padding: 0 10px;
-    font-size: clamp(14px, 4.2vw, 21px);
+    font-size: clamp(15px, 4.3vw, 20px);
   }
 
   .badges li {

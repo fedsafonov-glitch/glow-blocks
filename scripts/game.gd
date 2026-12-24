@@ -10,16 +10,17 @@ const BOARD_CELL := 66.0
 const BOARD_ORIGIN := Vector2(96, 250)
 const TRAY_CELL := 66.0
 const TRAY_Y := 1014.0
-const SLOT_X: Array[float] = [120.0, 360.0, 600.0]
+const DRAG_CLEARANCE := 70.0
+var SLOT_X: Array[float] = [120.0, 360.0, 600.0]
 const MAX_LIVES := 2
 const MAX_UNDOS := 2
 const MAX_REROLLS := 2
 const COLOR_COUNT := 6
 const CFG_PATH := "user://glowblocks.cfg"
 
-const R_GEAR := Rect2(636, 10, 76, 76)
-const R_UNDO := Rect2(24, 82, 60, 60)
-const R_REROLL := Rect2(648, 830, 56, 56)
+var R_GEAR := Rect2(636, 10, 76, 76)
+var R_UNDO := Rect2(24, 82, 60, 60)
+var R_REROLL := Rect2(648, 830, 56, 56)
 const R_MENU_PLAY := Rect2(160, 640, 400, 120)
 const R_MENU_SETTINGS := Rect2(190, 800, 340, 92)
 const R_SETTINGS_BACK := Rect2(170, 930, 380, 96)
@@ -173,6 +174,11 @@ var voice_streams: Dictionary = {}
 var _shot_mode: bool = false
 var _no_persist: bool = false
 var _touch_index: int = -1
+var _layout_scale: float = 1.0
+var _visible_stage_rect: Rect2 = Rect2(0, 0, W, H)
+var _tray_hit_grow: float = 14.0
+var _best_icon_center: Vector2 = Vector2(43, 47)
+var _best_text_x: float = 74.0
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -181,7 +187,7 @@ func _ready() -> void:
 	for a in args:
 		if a.begins_with("--shot="):
 			_shot_mode = true
-	_no_persist = _shot_mode or args.has("--selftest") or args.has("--machinetest")
+	_no_persist = _shot_mode or args.has("--selftest") or args.has("--machinetest") or args.has("--mobiletest")
 	for a in args:
 		if a.begins_with("--lang="):
 			_lang_fixed = a.substr(7).to_lower()
@@ -205,13 +211,20 @@ func _ready() -> void:
 	if args.has("--machinetest"):
 		_run_machinetest()
 		return
+	if args.has("--mobiletest"):
+		call_deferred("_run_mobiletest")
+		return
 	if _shot_mode:
+		_apply_mobile_layout()
+		get_viewport().size_changed.connect(_apply_mobile_layout)
 		_setup_shot_state(args)
 		call_deferred("_auto_shot")
 	else:
 		if not OS.has_feature("mobile"):
 			get_window().set_icon(tex_app_icon)
 			_fit_window()
+		_apply_mobile_layout()
+		get_viewport().size_changed.connect(_apply_mobile_layout)
 		trans_alpha = 1.0
 		transitioning = true
 		enter_t = 0.0
@@ -787,6 +800,42 @@ func _fit_window() -> void:
 	get_window().size = win
 	get_window().position = usable.position + Vector2i((usable.size.x - win.x) / 2, 60)
 
+func _apply_mobile_layout() -> void:
+	var vp := get_viewport_rect().size
+	if vp.x <= 0.0 or vp.y <= 0.0:
+		return
+	var k := 1.0
+	if vp.y > H + 40.0 and vp.x <= W + 1.0:
+		k = clampf(vp.y / H, 1.0, 1.17)
+	scale = Vector2(k, k)
+	position = Vector2((vp.x - W * k) * 0.5, (vp.y - H * k) * 0.5)
+	_layout_scale = k
+	_visible_stage_rect = Rect2(-position / k, vp / k)
+	var left := -position.x / k
+	var right := left + vp.x / k
+	R_GEAR = Rect2(636, 10, 76, 76)
+	R_UNDO = Rect2(24, 82, 60, 60)
+	R_REROLL = Rect2(648, 830, 56, 56)
+	SLOT_X = [120.0, 360.0, 600.0]
+	_tray_hit_grow = 14.0
+	_best_icon_center = Vector2(43, 47)
+	_best_text_x = 74.0
+	if k > 1.001:
+		R_UNDO = Rect2(left + 2.0, 82.0, 84.0, 84.0)
+		R_GEAR = Rect2(right - 8.0 - 96.0, 8.0, 96.0, 96.0)
+		R_REROLL = Rect2(right - 8.0 - 84.0 - 12.0, 798.0, 84.0, 84.0)
+		_best_icon_center = Vector2(left + 36.0, 47.0)
+		_best_text_x = left + 70.0
+		_tray_hit_grow = 4.0
+		var half := 99.0
+		SLOT_X = [left + half, 360.0, right - half]
+
+func _stage_pos(screen_pos: Vector2) -> Vector2:
+	return (screen_pos - position) / scale
+
+func _drag_lift(piece: Dictionary) -> float:
+	return DRAG_CLEARANCE + float(piece.h) * BOARD_CELL * 0.5 * 1.06
+
 func _play_pressed() -> void:
 	_sfx("pick")
 	_transition_to(Screen.GAME, Callable(_start_run))
@@ -811,29 +860,32 @@ func _input(event: InputEvent) -> void:
 	if _shot_mode:
 		return
 	if event is InputEventScreenTouch:
+		var tap := _stage_pos(event.position)
 		if event.pressed:
 			if _touch_index == -1:
 				_touch_index = event.index
-				mouse_pos = event.position
+				mouse_pos = tap
 				_on_press(mouse_pos)
 		elif event.index == _touch_index:
 			_touch_index = -1
-			mouse_pos = event.position
+			mouse_pos = tap
 			_on_release(mouse_pos)
 		return
 	if event is InputEventScreenDrag:
 		if event.index == _touch_index:
-			mouse_pos = event.position
+			var drag_pos := _stage_pos(event.position)
+			mouse_pos = drag_pos
 			if dragging_slider >= 0:
-				_drag_slider(event.position.x)
+				_drag_slider(drag_pos.x)
 		return
 	if event is InputEventMouseMotion:
-		mouse_pos = event.position
+		var move_pos := _stage_pos(event.position)
+		mouse_pos = move_pos
 		if dragging_slider >= 0:
-			_drag_slider(event.position.x)
+			_drag_slider(move_pos.x)
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		mouse_pos = event.position
+		mouse_pos = _stage_pos(event.position)
 		if event.pressed:
 			_on_press(mouse_pos)
 		else:
@@ -904,7 +956,7 @@ func _on_press(pos: Vector2) -> void:
 			continue
 		var p: Dictionary = hand[i]
 		var center := Vector2(SLOT_X[i], TRAY_Y)
-		var rect := Rect2(center - Vector2(p.w, p.h) * TRAY_CELL * 0.5, Vector2(p.w, p.h) * TRAY_CELL).grow(14)
+		var rect := Rect2(center - Vector2(p.w, p.h) * TRAY_CELL * 0.5, Vector2(p.w, p.h) * TRAY_CELL).grow(_tray_hit_grow)
 		if rect.has_point(pos):
 			drag_index = i
 			drag_pick = pos - center
@@ -927,7 +979,7 @@ func _on_release(pos: Vector2) -> void:
 	var idx := drag_index
 	drag_index = -1
 	var p: Dictionary = hand[idx]
-	var center := pos - drag_pick + Vector2(0, -26)
+	var center := pos - drag_pick + Vector2(0, -_drag_lift(p))
 	var anchor := _drag_anchor(p, center)
 	if _can_place(p, anchor):
 		_place_piece(idx, anchor)
@@ -1290,14 +1342,14 @@ func _draw_overlay_block_button(rect: Rect2, key: String, color_name: String, la
 	draw_string(font_bold, Vector2(center.x - w * 0.5, baseline), label, HORIZONTAL_ALIGNMENT_CENTER, w, size, _a(text_col, alpha))
 
 func _draw_best_badge() -> void:
-	_draw_emoji("👑", Vector2(43, 47), 40)
-	_text(HORIZONTAL_ALIGNMENT_LEFT, 74, -1, 62, _t("best") % best, 24, C_CREAM, true, 4)
+	_draw_emoji("👑", _best_icon_center, 40)
+	_text(HORIZONTAL_ALIGNMENT_LEFT, _best_text_x, -1, 62, _t("best") % best, 24, C_CREAM, true, 4)
 
 func _draw_gear() -> void:
 	var h := float(hover_anim.get("gear", 0.0))
 	var c := R_GEAR.get_center()
 	var s := 1.0 + 0.10 * h
-	_draw_emoji("⚙️", c, 42, 1.0, s, 0.12 * sin(bg_time * 1.3))
+	_draw_emoji("⚙️", c, R_GEAR.size.x * 42.0 / 76.0, 1.0, s, 0.12 * sin(bg_time * 1.3))
 
 func _draw_undo_button() -> void:
 	var enabled := undo_left > 0 and not undo_history.is_empty() and not game_over and overlay_mode == "" and fever_t <= 0.0
@@ -1305,11 +1357,12 @@ func _draw_undo_button() -> void:
 	var s := 1.0 + 0.06 * h
 	var c := R_UNDO.get_center()
 	var a := 1.0 if enabled else 0.35
-	_draw_emoji("⬅️", c, 44, a, s)
-	var bc := R_UNDO.position + Vector2(R_UNDO.size.x - 4.0, 4.0)
-	draw_circle(bc + Vector2(0, 2), 12.5, Color(0, 0, 0, 0.35))
-	draw_circle(bc, 12.0, SKINS[skin_index].accent)
-	draw_string(font_bold, Vector2(bc.x - 30.0, bc.y + 7.0), str(undo_left), HORIZONTAL_ALIGNMENT_CENTER, 60.0, 18, C_DARK)
+	var bs := R_UNDO.size.x / 60.0
+	_draw_emoji("⬅️", c, 44.0 * bs, a, s)
+	var bc := R_UNDO.position + Vector2(R_UNDO.size.x - 4.0 * bs, 4.0 * bs)
+	draw_circle(bc + Vector2(0, 2.0 * bs), 12.5 * bs, Color(0, 0, 0, 0.35))
+	draw_circle(bc, 12.0 * bs, SKINS[skin_index].accent)
+	draw_string(font_bold, Vector2(bc.x - 30.0 * bs, bc.y + 7.0 * bs), str(undo_left), HORIZONTAL_ALIGNMENT_CENTER, 60.0 * bs, int(round(18.0 * bs)), C_DARK)
 
 func _draw_reroll_button() -> void:
 	var enabled := reroll_left > 0 and reroll_phase == "" and not game_over and overlay_mode == "" and fever_t <= 0.0
@@ -1317,11 +1370,12 @@ func _draw_reroll_button() -> void:
 	var s := 1.0 + 0.06 * h
 	var c := R_REROLL.get_center()
 	var a := 1.0 if enabled else 0.35
-	_draw_emoji("🔄", c, 42, a, s)
-	var bc := R_REROLL.position + Vector2(R_REROLL.size.x - 4.0, 4.0)
-	draw_circle(bc + Vector2(0, 2), 12.5, Color(0, 0, 0, 0.35))
-	draw_circle(bc, 12.0, SKINS[skin_index].accent)
-	draw_string(font_bold, Vector2(bc.x - 30.0, bc.y + 7.0), str(reroll_left), HORIZONTAL_ALIGNMENT_CENTER, 60.0, 18, C_DARK)
+	var bs := R_REROLL.size.x / 56.0
+	_draw_emoji("🔄", c, 42.0 * bs, a, s)
+	var bc := R_REROLL.position + Vector2(R_REROLL.size.x - 4.0 * bs, 4.0 * bs)
+	draw_circle(bc + Vector2(0, 2.0 * bs), 12.5 * bs, Color(0, 0, 0, 0.35))
+	draw_circle(bc, 12.0 * bs, SKINS[skin_index].accent)
+	draw_string(font_bold, Vector2(bc.x - 30.0 * bs, bc.y + 7.0 * bs), str(reroll_left), HORIZONTAL_ALIGNMENT_CENTER, 60.0 * bs, int(round(18.0 * bs)), C_DARK)
 
 func _draw_hearts() -> void:
 	for i in MAX_LIVES:
@@ -1357,11 +1411,11 @@ func _draw() -> void:
 		_draw_game()
 	if trans_alpha > 0.001:
 		var sk: Dictionary = SKINS[skin_index]
-		draw_rect(Rect2(0, 0, W, H), Color(sk.bg_bot.r, sk.bg_bot.g, sk.bg_bot.b, clampf(trans_alpha, 0.0, 1.0)))
+		draw_rect(_visible_stage_rect, Color(sk.bg_bot.r, sk.bg_bot.g, sk.bg_bot.b, clampf(trans_alpha, 0.0, 1.0)))
 
 func _draw_background() -> void:
 	var sk: Dictionary = SKINS[skin_index]
-	draw_texture_rect(_bg_tex, Rect2(0, 0, W, H), false)
+	draw_texture_rect(_bg_tex, _visible_stage_rect, false)
 	draw_circle(Vector2(120, 90), 400, Color(1.0, 0.86, 0.6, 0.055))
 	draw_circle(Vector2(650, 1190), 430, Color(0.0, 0.0, 0.0, 0.10))
 	var sid: String = sk.id
@@ -1501,7 +1555,7 @@ func _draw_game() -> void:
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if drag_index >= 0 and drag_index < hand.size():
 		var p: Dictionary = hand[drag_index]
-		var center := mouse_pos - drag_pick + Vector2(0, -26)
+		var center := mouse_pos - drag_pick + Vector2(0, -_drag_lift(p))
 		var anchor := _drag_anchor(p, center)
 		if _can_place(p, anchor):
 			var full := _full_lines(board | _placement_mask(p, anchor))
@@ -1560,7 +1614,7 @@ func _draw_game() -> void:
 
 func _draw_overlay() -> void:
 	var a := clampf(overlay_t, 0.0, 1.0)
-	draw_rect(Rect2(0, 0, W, H), Color(0, 0, 0, 0.55 * a))
+	draw_rect(_visible_stage_rect, Color(0, 0, 0, 0.55 * a))
 	if a <= 0.0:
 		return
 	var sk: Dictionary = SKINS[skin_index]
@@ -1708,6 +1762,50 @@ func _anchor_from_mask(piece: Dictionary, mask: int) -> Vector2i:
 				return a
 	return Vector2i(-1, -1)
 
+func _run_mobiletest() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_apply_mobile_layout()
+	_start_run()
+	screen = Screen.GAME
+	transitioning = false
+	overlay_mode = ""
+	_touch_index = -1
+	var ok := false
+	for i in 3:
+		var ps := dealer.placements(hand[i], board)
+		if ps.is_empty():
+			continue
+		var p: Dictionary = hand[i]
+		var anchor := _anchor_from_mask(p, ps[0])
+		if anchor.x < 0:
+			continue
+		var tray_center := Vector2(SLOT_X[i], TRAY_Y)
+		var desired := BOARD_ORIGIN + Vector2(anchor.x, anchor.y) * BOARD_CELL + Vector2(p.w, p.h) * BOARD_CELL * 0.5
+		var press_screen := position + tray_center * scale
+		var release_stage := desired + Vector2(0, _drag_lift(p))
+		var release_screen := position + release_stage * scale
+		var press := InputEventScreenTouch.new()
+		press.index = 0
+		press.pressed = true
+		press.position = press_screen
+		_input(press)
+		if drag_index != i:
+			continue
+		var drag := InputEventScreenDrag.new()
+		drag.index = 0
+		drag.position = release_screen
+		_input(drag)
+		var release := InputEventScreenTouch.new()
+		release.index = 0
+		release.pressed = false
+		release.position = release_screen
+		_input(release)
+		ok = hand_used[i]
+		break
+	print("MOBILETEST scale=%.2f touch=%s" % [_layout_scale, "ok" if ok else "fail"])
+	get_tree().quit(0 if ok else 1)
+
 func _run_machinetest() -> void:
 	if not _test_voice_assets():
 		print("MACHINETEST FAIL: voice assets")
@@ -1796,7 +1894,7 @@ func _test_drag() -> bool:
 		_on_press(tray_center)
 		if drag_index != i:
 			continue
-		var release_pos := desired + Vector2(0, 26)
+		var release_pos := desired + Vector2(0, _drag_lift(p))
 		mouse_pos = release_pos
 		_on_release(release_pos)
 		return hand_used[i]
@@ -1827,12 +1925,12 @@ func _test_touch() -> bool:
 			continue
 		var drag := InputEventScreenDrag.new()
 		drag.index = 0
-		drag.position = desired + Vector2(0, 26)
+		drag.position = desired + Vector2(0, _drag_lift(p))
 		_input(drag)
 		var release := InputEventScreenTouch.new()
 		release.index = 0
 		release.pressed = false
-		release.position = desired + Vector2(0, 26)
+		release.position = desired + Vector2(0, _drag_lift(p))
 		_input(release)
 		return hand_used[i]
 	return false
@@ -1960,7 +2058,7 @@ func _setup_shot_state(args: PackedStringArray) -> void:
 			drag_index = 0
 			drag_pick = Vector2.ZERO
 			var hover_center := BOARD_ORIGIN + Vector2(7, 3) * BOARD_CELL + Vector2(BOARD_CELL, BOARD_CELL) * 0.5
-			mouse_pos = hover_center + Vector2(0, 26)
+			mouse_pos = hover_center + Vector2(0, _drag_lift(hand[0]))
 			score = 1280
 			display_score = 1280.0
 			wave_t = 1.0

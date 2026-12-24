@@ -396,13 +396,6 @@ def make_logo():
     draw_centered(od, "GLOW", 150, stroke=26)
     draw_centered(od, "BLOCKS", 350, stroke=26)
 
-    shadow = Image.new("L", canvas.size, 0)
-    shadow.paste(outline, (0, 18 * SS))
-    shadow = shadow.filter(ImageFilter.GaussianBlur(16))
-    sh_img = Image.new("RGBA", canvas.size, (70, 16, 6, 255))
-    sh_img.putalpha(shadow.point(lambda v: int(v * 0.55)))
-    canvas = Image.alpha_composite(canvas, sh_img)
-
     edge = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
     edge.paste((74, 22, 10, 255), (0, 0), outline)
     canvas = Image.alpha_composite(canvas, edge)

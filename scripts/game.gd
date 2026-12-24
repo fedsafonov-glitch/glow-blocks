@@ -196,8 +196,10 @@ func _ready() -> void:
 	else:
 		trans_alpha = 1.0
 		transitioning = true
+		enter_t = 0.0
 		var tw := create_tween()
 		tw.tween_property(self, "trans_alpha", 0.0, 0.5).set_trans(Tween.TRANS_SINE)
+		tw.parallel().tween_property(self, "enter_t", 1.0, 0.55).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		tw.tween_callback(_on_transition_done)
 
 

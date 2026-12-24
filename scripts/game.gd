@@ -35,12 +35,8 @@ const C_OUTLINE := Color(0.17, 0.05, 0.02, 0.92)
 
 const LOCALE_TEXT := {
 	"en": {
-		"tagline": "FAIR BLOCKS  •  NO ADS",
 		"play": "PLAY",
 		"settings": "SETTINGS",
-		"menu_lives": "2 free lives in every run",
-		"menu_fair": "Every wave has a solution",
-		"footer": "v2.0  •  made with Godot",
 		"best": "BEST %d",
 		"game_footer": "Fair dealer  •  no ads  •  2 free lives",
 		"music": "MUSIC",
@@ -65,12 +61,8 @@ const LOCALE_TEXT := {
 		"unbelievable": "Unbelievable",
 	},
 	"ru": {
-		"tagline": "ЧЕСТНЫЕ БЛОКИ  •  БЕЗ РЕКЛАМЫ",
 		"play": "ИГРАТЬ",
 		"settings": "НАСТРОЙКИ",
-		"menu_lives": "2 бесплатные жизни за забег",
-		"menu_fair": "Каждая тройка решаема",
-		"footer": "v2.0  •  сделано на Godot",
 		"best": "РЕКОРД %d",
 		"game_footer": "Честный подбор  •  без рекламы  •  2 жизни",
 		"music": "МУЗЫКА",
@@ -142,7 +134,7 @@ var tex_crown: Texture2D
 var tex_gear: Texture2D
 var tex_diamond: Texture2D
 var tex_spark: Texture2D
-var btn_tex: Dictionary = {}
+var tile_tex: Dictionary = {}
 var font_regular: Font
 var font_bold: Font
 var _panel_sb: StyleBoxFlat
@@ -168,6 +160,7 @@ var _shot_mode: bool = false
 var _no_persist: bool = false
 
 func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_init_skins()
 	var args := OS.get_cmdline_user_args()
 	for a in args:
@@ -277,7 +270,7 @@ func _load_textures() -> void:
 	tex_diamond = load("res://assets/ui/diamond.png")
 	tex_spark = load("res://assets/ui/spark.png")
 	for n in ["green", "orange", "dark", "blue", "pink"]:
-		btn_tex[n] = load("res://assets/ui/button_%s.png" % n)
+		tile_tex[n] = load("res://assets/ui/tile_%s.png" % n)
 
 func _make_fonts() -> void:
 	var base: Font = load("res://assets/fonts/Fredoka.ttf")
@@ -962,22 +955,58 @@ func _text_local(baseline: float, text: String, size: int, col: Color, bold: boo
 		draw_string_outline(f, pos, text, HORIZONTAL_ALIGNMENT_CENTER, 580, size, outline, _a(C_OUTLINE, alpha))
 	draw_string(f, pos, text, HORIZONTAL_ALIGNMENT_CENTER, 580, size, cc)
 
-func _draw_btn(rect: Rect2, key: String, tex: Texture2D, label: String, size: int, text_col: Color, alpha := 1.0) -> void:
+func _button_segments(width: float) -> int:
+	if width >= 300.0:
+		return 4
+	if width >= 200.0:
+		return 3
+	return 2
+
+func _draw_block_button(rect: Rect2, key: String, color_name: String, label: String, size: int, text_col: Color, alpha := 1.0, outline := 0) -> void:
 	var h := float(hover_anim.get(key, 0.0))
-	var s := 1.0 + 0.04 * h
-	var c := rect.get_center()
-	draw_set_transform(c, 0.0, Vector2(s, s))
-	draw_texture_rect(tex, Rect2(-rect.size * 0.5, rect.size), false, Color(1, 1, 1, alpha))
-	_text(HORIZONTAL_ALIGNMENT_CENTER, -rect.size.x * 0.5, rect.size.x, size * 0.34, label, size, _a(text_col, alpha), true)
+	var n := _button_segments(rect.size.x)
+	var seg := minf(rect.size.x / float(n), rect.size.y)
+	var total_w := seg * float(n)
+	var start_x := rect.position.x + (rect.size.x - total_w) * 0.5
+	var cy := rect.position.y + rect.size.y * 0.5
+	var tex: Texture2D = tile_tex[color_name]
+	for i in n:
+		var p := clampf(enter_t * 1.7 - float(i) * 0.12, 0.0, 1.0)
+		var e := _ease_out_back(p)
+		var y_off := -72.0 * (1.0 - p)
+		var bob := sin(bg_time * 3.2 + float(i) * 0.65) * 1.6
+		var lift := -(3.0 + 2.0 * sin(bg_time * 6.0 + float(i) * 1.1)) * h
+		var sc := (0.72 + 0.28 * e) * (1.0 + 0.05 * h)
+		var cx := start_x + seg * (float(i) + 0.5)
+		draw_set_transform(Vector2(cx, cy + y_off + bob + lift), 0.0, Vector2(sc, sc))
+		draw_texture_rect(tex, Rect2(-seg * 0.56, -seg * 0.56, seg * 1.12, seg * 1.12), false, Color(1, 1, 1, alpha * clampf(p * 1.4 + 0.2, 0.0, 1.0)))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var ta := clampf(enter_t * 2.2 - 0.25, 0.0, 1.0) * alpha
+	var ts := 1.0 + 0.03 * h
+	draw_set_transform(Vector2(rect.get_center().x, cy), 0.0, Vector2(ts, ts))
+	_text(HORIZONTAL_ALIGNMENT_CENTER, -rect.size.x * 0.5, rect.size.x, size * 0.34, label, size, _a(text_col, ta), true, outline)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-func _draw_overlay_btn(rect: Rect2, key: String, tex: Texture2D, label: String, size: int, text_col: Color, alpha: float) -> void:
+func _draw_overlay_block_button(rect: Rect2, key: String, color_name: String, label: String, size: int, text_col: Color, alpha: float, outline := 0) -> void:
 	var h := float(hover_anim.get(key, 0.0))
-	var s := 1.0 + 0.035 * h
-	var c := rect.get_center()
-	var r := Rect2(c - rect.size * 0.5 * s, rect.size * s)
-	draw_texture_rect(tex, r, false, Color(1, 1, 1, alpha))
-	_text(HORIZONTAL_ALIGNMENT_CENTER, r.position.x, r.size.x, r.position.y + r.size.y * 0.5 + size * 0.34, label, size, _a(text_col, alpha), true)
+	var n := _button_segments(rect.size.x)
+	var seg := minf(rect.size.x / float(n), rect.size.y)
+	var total_w := seg * float(n)
+	var start_x := rect.position.x + (rect.size.x - total_w) * 0.5
+	var cy := rect.position.y + rect.size.y * 0.5
+	var tex: Texture2D = tile_tex[color_name]
+	for i in n:
+		var cx := start_x + seg * (float(i) + 0.5)
+		var bob := sin(bg_time * 3.2 + float(i) * 0.65) * 1.2
+		var s := seg * 1.12 * (1.0 + 0.04 * h)
+		draw_texture_rect(tex, Rect2(cx - s * 0.5, cy + bob - s * 0.5, s, s), false, Color(1, 1, 1, alpha))
+	var ts := 1.0 + 0.03 * h
+	var w := rect.size.x * ts
+	var center := Vector2(rect.get_center().x, cy)
+	var baseline := center.y + size * 0.34 * ts
+	if outline > 0:
+		draw_string_outline(font_bold, Vector2(center.x - w * 0.5, baseline), label, HORIZONTAL_ALIGNMENT_CENTER, w, size, outline, _a(C_OUTLINE, alpha))
+	draw_string(font_bold, Vector2(center.x - w * 0.5, baseline), label, HORIZONTAL_ALIGNMENT_CENTER, w, size, _a(text_col, alpha))
 
 func _draw_best_badge() -> void:
 	draw_texture_rect(tex_crown, Rect2(20, 24, 46, 46), false)
@@ -1055,12 +1084,8 @@ func _draw_menu() -> void:
 	draw_set_transform(logo_center, 0.0, Vector2(ls, ls))
 	draw_texture_rect(tex_logo, Rect2(-logo_size * 0.5, logo_size), false, Color(1, 1, 1, e))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 548, _t("tagline"), 26, _a(C_CREAM, 0.85 * e), false, 0)
-	_draw_btn(R_MENU_PLAY, "play", btn_tex["green"], _t("play"), 48, C_DARK, e)
-	_draw_btn(R_MENU_SETTINGS, "settings", btn_tex["dark"], _t("settings"), 30, C_CREAM, e)
-	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 1042, _t("menu_lives"), 22, _a(C_CREAM, 0.75), false, 0)
-	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 1088, _t("menu_fair"), 22, _a(C_CREAM, 0.55), false, 0)
-	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 1212, _t("footer"), 16, _a(C_CREAM, 0.35), false, 0)
+	_draw_block_button(R_MENU_PLAY, "play", "green", _t("play"), 48, C_DARK, e, 0)
+	_draw_block_button(R_MENU_SETTINGS, "settings", "dark", _t("settings"), 30, C_CREAM, e, 4)
 
 func _draw_game() -> void:
 	var sk: Dictionary = SKINS[skin_index]
@@ -1208,15 +1233,15 @@ func _draw_overlay() -> void:
 		_text_local(-96, _t("score"), 18, _a(C_CREAM, 0.55), false, 0, a)
 		_text_local(-30, str(roundi(display_score)), 72, sk.accent, true, 10, a)
 		_text_local(14, _lives_text(lives), 18, _a(C_CREAM, 0.65), false, 0, a)
-		_draw_overlay_btn(Rect2(-200, 40, 400, 104), "ove_primary", btn_tex["green"], _t("use_life"), 30, C_DARK, a)
-		_draw_overlay_btn(Rect2(-115, 166, 230, 72), "ove_secondary", btn_tex["dark"], _t("give_up"), 24, C_CREAM, a)
+		_draw_overlay_block_button(Rect2(-200, 40, 400, 104), "ove_primary", "green", _t("use_life"), 30, C_DARK, a, 0)
+		_draw_overlay_block_button(Rect2(-115, 166, 230, 72), "ove_secondary", "dark", _t("give_up"), 24, C_CREAM, a, 4)
 	else:
 		_text_local(-190, _t("game_over"), 50, C_CREAM, true, 10, a)
 		_text_local(-130, _t("your_score"), 20, _a(C_CREAM, 0.60), false, 0, a)
 		_text_local(-40, str(roundi(display_score)), 76, sk.accent, true, 10, a)
 		_text_local(22, _t("best") % best, 24, _a(C_CREAM, 0.78), false, 0, a)
-		_draw_overlay_btn(Rect2(-200, 64, 400, 104), "ove_primary", btn_tex["green"], _t("play_again"), 32, C_DARK, a)
-		_draw_overlay_btn(Rect2(-115, 186, 230, 72), "ove_secondary", btn_tex["dark"], _t("main_menu"), 24, C_CREAM, a)
+		_draw_overlay_block_button(Rect2(-200, 64, 400, 104), "ove_primary", "green", _t("play_again"), 32, C_DARK, a, 0)
+		_draw_overlay_block_button(Rect2(-115, 186, 230, 72), "ove_secondary", "dark", _t("main_menu"), 24, C_CREAM, a, 4)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func _draw_settings() -> void:
@@ -1247,7 +1272,7 @@ func _draw_settings() -> void:
 	_draw_arrow(R_SKIN_LEFT, true, "skin_l")
 	_draw_arrow(R_SKIN_RIGHT, false, "skin_r")
 	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 862, _t("skin_hint"), 18, _a(C_CREAM, 0.4), false, 0)
-	_draw_btn(R_SETTINGS_BACK, "back", btn_tex["orange"], _t("back"), 32, C_CREAM, 1.0)
+	_draw_block_button(R_SETTINGS_BACK, "back", "orange", _t("back"), 32, C_CREAM, 1.0, 4)
 	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 1216, _t("settings_saved"), 18, _a(C_CREAM, 0.4), false, 0)
 
 func _draw_slider(track: Rect2, value: float) -> void:

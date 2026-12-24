@@ -171,6 +171,7 @@ def make_buttons():
     }
     for name, color in specs.items():
         save(make_tile(512, 160, color, 0.42, 0.05), "ui", "button_%s.png" % name)
+        save(make_tile(128, 128, color, 0.22, 0.045), "ui", "tile_%s.png" % name)
 
 
 def make_blocks():
@@ -419,10 +420,10 @@ def make_logo():
 if __name__ == "__main__":
     make_blocks()
     make_buttons()
-    save(make_heart(128, empty=False), "ui", "heart.png")
-    save(make_heart(128, empty=True), "ui", "heart_empty.png")
-    save(make_crown(128), "ui", "crown.png")
-    save(make_gear(128), "ui", "gear.png")
+    save(make_heart(256, empty=False), "ui", "heart.png")
+    save(make_heart(256, empty=True), "ui", "heart_empty.png")
+    save(make_crown(256), "ui", "crown.png")
+    save(make_gear(256), "ui", "gear.png")
     save(make_diamond(256), "ui", "diamond.png")
     save(make_spark(64), "ui", "spark.png")
     save(make_logo(), "ui", "logo.png")

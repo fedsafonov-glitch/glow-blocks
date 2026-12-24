@@ -1,111 +1,260 @@
 extends Node2D
-## Glow Blocks — a fair, ad-free block puzzle.
+## Glow Blocks — a polished, fair, ad-free block puzzle.
+## Screens: main menu, game, settings. Two free lives per run.
+## Set up: `--selftest`, or `--shot=file.png` with `--demo` / `--settings` / `--over` / `--over2`.
 
 const DealerClass := preload("res://scripts/dealer.gd")
 
-const W := 720
-const H := 1280
-const N := 8
-const BOARD_CELL := 70.0
-const BOARD_ORIGIN := Vector2(80, 222)
-const TRAY_CELL := 42.0
-const TRAY_Y := 1000.0
-const SLOT_X: Array[float] = [120.0, 360.0, 600.0]
-const CFG_PATH := "user://glowblocks.cfg"
-const OVERLAY_BTN := Rect2(160, 650, 400, 96)
-const MUTE_RECT := Rect2(520, 16, 180, 44)
+enum Screen { MENU, GAME, SETTINGS }
 
-const C_BG := Color(0.055, 0.06, 0.15)
-const C_PANEL := Color(0.085, 0.10, 0.22, 0.92)
-const C_EMPTY := Color(0.13, 0.16, 0.31, 0.95)
-const C_TEXT := Color(0.94, 0.96, 1.0)
-const C_ACCENT := Color(1.0, 0.84, 0.42)
-const C_GOOD := Color(0.55, 1.0, 0.78)
+const W := 720.0
+const H := 1280.0
+const BOARD_CELL := 66.0
+const BOARD_ORIGIN := Vector2(96, 250)
+const TRAY_CELL := 66.0
+const TRAY_Y := 1014.0
+const SLOT_X: Array[float] = [120.0, 360.0, 600.0]
+const MAX_LIVES := 2
+const CFG_PATH := "user://glowblocks.cfg"
+
+const R_GEAR := Rect2(636, 10, 76, 76)
+const R_MENU_PLAY := Rect2(160, 640, 400, 120)
+const R_MENU_SETTINGS := Rect2(190, 800, 340, 92)
+const R_SETTINGS_BACK := Rect2(170, 930, 380, 96)
+const R_SKIN_LEFT := Rect2(96, 700, 76, 110)
+const R_SKIN_RIGHT := Rect2(548, 700, 76, 110)
+const R_VIBRATION := Rect2(552, 418, 110, 56)
+const R_MUSIC_TRACK := Rect2(100, 272, 520, 18)
+const R_SFX_TRACK := Rect2(100, 372, 520, 18)
+const R_OVER_PRIMARY_LIFE := Rect2(160, 670, 400, 104)
+const R_OVER_SECONDARY_LIFE := Rect2(245, 796, 230, 72)
+const R_OVER_PRIMARY_FINAL := Rect2(160, 694, 400, 104)
+const R_OVER_SECONDARY_FINAL := Rect2(245, 816, 230, 72)
+
+const C_CREAM := Color(1.0, 0.96, 0.86)
+const C_DARK := Color(0.20, 0.06, 0.03)
+const C_OUTLINE := Color(0.17, 0.05, 0.02, 0.92)
+
+var SKINS: Array = []
+
+var screen: int = Screen.MENU
+var transitioning: bool = true
+var trans_alpha: float = 1.0
+var enter_t: float = 1.0
+var settings_return: int = Screen.MENU
 
 var dealer: DealerClass
 var board: int = 0
 var colors: Array = []
 var hand: Array = []
 var hand_used: Array = [false, false, false]
+var lives: int = MAX_LIVES
 var score: int = 0
+var display_score: float = 0.0
 var best: int = 0
 var combo: int = 0
-var combo_timer: float = 0.0
-var revive_used: bool = false
 var game_over: bool = false
+var overlay_mode: String = ""
+var overlay_t: float = 0.0
 var drag_index: int = -1
 var drag_pick: Vector2 = Vector2.ZERO
 var mouse_pos: Vector2 = Vector2.ZERO
-var particles: Array = []
+var game_time: float = 0.0
+var bg_time: float = 0.0
+
+var music_volume: float = 0.65
+var sfx_volume: float = 0.85
+var skin_index: int = 0
+var vibration: bool = true
+var dragging_slider: int = -1
+var vib_anim: float = 0.0
+
+var skin_tex: Dictionary = {}
+var empty_tex: Dictionary = {}
+var tex_logo: Texture2D
+var tex_heart: Texture2D
+var tex_heart_empty: Texture2D
+var tex_crown: Texture2D
+var tex_gear: Texture2D
+var tex_diamond: Texture2D
+var tex_spark: Texture2D
+var btn_tex: Dictionary = {}
+var font_regular: Font
+var font_bold: Font
+var _panel_sb: StyleBoxFlat
+var _track_sb: StyleBoxFlat
+var _fill_sb: StyleBoxFlat
+var _bg_tex: GradientTexture2D
+
+var decor: Array = []
+var sparks: Array = []
 var floaties: Array = []
-var sound_on: bool = true
-var time: float = 0.0
+var rings: Array = []
+var clear_anims: Array = []
+var cell_pop: Dictionary = {}
+var heart_break: Dictionary = {}
+var callout: Dictionary = {}
+var wave_t: float = 0.0
+var score_pulse: float = 0.0
+var shake: float = 0.0
+var skin_pop_t: float = 1.0
+var hover_anim: Dictionary = {}
 var sfx_players: Dictionary = {}
 var music_player: AudioStreamPlayer
-var _sb_cache: Dictionary = {}
-var _empty_sb: StyleBoxFlat
-var _panel_sb: StyleBoxFlat
-var _slot_sb: StyleBoxFlat
-var _hl_sb: StyleBoxFlat
-var _shade_sb: StyleBoxFlat
 var _shot_mode: bool = false
 
 func _ready() -> void:
-	_build_styles()
+	_init_skins()
 	_load_progress()
+	_load_textures()
+	_make_fonts()
+	_init_decor()
+	_apply_skin()
 	_setup_audio()
+	_apply_audio()
+	_track_sb = StyleBoxFlat.new()
+	_track_sb.bg_color = Color(0.14, 0.05, 0.03, 0.65)
+	_track_sb.set_corner_radius_all(10)
+	for k in ["play", "settings", "back", "gear", "skin_l", "skin_r", "vibrate", "ove_primary", "ove_secondary"]:
+		hover_anim[k] = 0.0
 	if OS.get_cmdline_user_args().has("--selftest"):
 		_run_selftest()
 		return
-	_shot_mode = false
-	for a in OS.get_cmdline_user_args():
+	var args := OS.get_cmdline_user_args()
+	if args.has("--machinetest"):
+		_run_machinetest()
+		return
+	for a in args:
 		if a.begins_with("--shot="):
 			_shot_mode = true
-	_start_run()
-	if OS.get_cmdline_user_args().has("--demo"):
-		_demo_board()
 	if _shot_mode:
+		_setup_shot_state(args)
 		call_deferred("_auto_shot")
+	else:
+		trans_alpha = 1.0
+		transitioning = true
+		var tw := create_tween()
+		tw.tween_property(self, "trans_alpha", 0.0, 0.5).set_trans(Tween.TRANS_SINE)
+		tw.tween_callback(_on_transition_done)
 
-# ---------------------------------------------------------------- setup
+# ---------------------------------------------------------------- skins
 
-func _build_styles() -> void:
-	_empty_sb = StyleBoxFlat.new()
-	_empty_sb.bg_color = C_EMPTY
-	_empty_sb.set_corner_radius_all(10)
-	_empty_sb.border_color = Color(1, 1, 1, 0.06)
-	_empty_sb.set_border_width_all(2)
+func _init_skins() -> void:
+	SKINS = [
+		{
+			"id": "amber", "name": "Amber",
+			"bg_top": Color(0.769, 0.278, 0.149), "bg_bot": Color(0.47, 0.12, 0.06),
+			"panel": Color(0.38, 0.10, 0.06, 0.90), "empty": Color(0.408, 0.118, 0.071),
+			"accent": Color(0.81, 0.95, 0.37),
+			"blocks": [Color(1.0, 0.588, 0.078), Color(1.0, 0.667, 0.173), Color(0.925, 0.486, 0.039), Color(1.0, 0.745, 0.306)],
+		},
+		{
+			"id": "ocean", "name": "Ocean",
+			"bg_top": Color(0.063, 0.424, 0.549), "bg_bot": Color(0.02, 0.17, 0.24),
+			"panel": Color(0.028, 0.20, 0.29, 0.90), "empty": Color(0.031, 0.227, 0.314),
+			"accent": Color(0.84, 0.97, 1.0),
+			"blocks": [Color(0.204, 0.722, 0.878), Color(0.322, 0.824, 0.933), Color(0.118, 0.580, 0.745), Color(0.502, 0.902, 0.965)],
+		},
+		{
+			"id": "berry", "name": "Berry",
+			"bg_top": Color(0.588, 0.141, 0.361), "bg_bot": Color(0.26, 0.05, 0.18),
+			"panel": Color(0.30, 0.06, 0.20, 0.90), "empty": Color(0.322, 0.071, 0.212),
+			"accent": Color(1.0, 0.86, 0.90),
+			"blocks": [Color(0.941, 0.322, 0.565), Color(0.980, 0.478, 0.706), Color(0.784, 0.251, 0.682), Color(0.659, 0.361, 0.878)],
+		},
+		{
+			"id": "mint", "name": "Mint",
+			"bg_top": Color(0.102, 0.463, 0.345), "bg_bot": Color(0.03, 0.20, 0.15),
+			"panel": Color(0.04, 0.23, 0.17, 0.90), "empty": Color(0.047, 0.243, 0.180),
+			"accent": Color(0.82, 1.0, 0.80),
+			"blocks": [Color(0.204, 0.784, 0.565), Color(0.353, 0.878, 0.667), Color(0.102, 0.620, 0.447), Color(0.549, 0.922, 0.729)],
+		},
+		{
+			"id": "gold", "name": "Gold",
+			"bg_top": Color(0.306, 0.212, 0.086), "bg_bot": Color(0.10, 0.065, 0.025),
+			"panel": Color(0.17, 0.115, 0.045, 0.90), "empty": Color(0.165, 0.110, 0.039),
+			"accent": Color(1.0, 0.93, 0.65),
+			"blocks": [Color(0.957, 0.745, 0.251), Color(1.0, 0.847, 0.424), Color(0.839, 0.620, 0.157), Color(1.0, 0.902, 0.604)],
+		},
+		{
+			"id": "lavender", "name": "Lavender",
+			"bg_top": Color(0.369, 0.235, 0.557), "bg_bot": Color(0.16, 0.09, 0.28),
+			"panel": Color(0.20, 0.12, 0.34, 0.90), "empty": Color(0.196, 0.118, 0.314),
+			"accent": Color(0.93, 0.88, 1.0),
+			"blocks": [Color(0.659, 0.502, 0.949), Color(0.776, 0.620, 1.0), Color(0.533, 0.376, 0.847), Color(0.863, 0.737, 1.0)],
+		},
+	]
 
+func _load_textures() -> void:
+	for sk in SKINS:
+		var sid: String = sk.id
+		var arr: Array = []
+		for i in 4:
+			arr.append(load("res://assets/blocks/%s_%d.png" % [sid, i]))
+		skin_tex[sid] = arr
+		empty_tex[sid] = load("res://assets/blocks/%s_empty.png" % sid)
+	tex_logo = load("res://assets/ui/logo.png")
+	tex_heart = load("res://assets/ui/heart.png")
+	tex_heart_empty = load("res://assets/ui/heart_empty.png")
+	tex_crown = load("res://assets/ui/crown.png")
+	tex_gear = load("res://assets/ui/gear.png")
+	tex_diamond = load("res://assets/ui/diamond.png")
+	tex_spark = load("res://assets/ui/spark.png")
+	for n in ["green", "orange", "dark", "blue", "pink"]:
+		btn_tex[n] = load("res://assets/ui/button_%s.png" % n)
+
+func _make_fonts() -> void:
+	var base: Font = load("res://assets/fonts/Fredoka.ttf")
+	var fr := FontVariation.new()
+	fr.base_font = base
+	fr.variation_opentype = {2003265652: 520}
+	font_regular = fr
+	var fv := FontVariation.new()
+	fv.base_font = base
+	fv.variation_opentype = {2003265652: 700}
+	font_bold = fv
+
+func _apply_skin() -> void:
+	var sk: Dictionary = SKINS[skin_index]
 	_panel_sb = StyleBoxFlat.new()
-	_panel_sb.bg_color = C_PANEL
+	_panel_sb.bg_color = sk.panel
 	_panel_sb.set_corner_radius_all(28)
-	_panel_sb.border_color = Color(1, 1, 1, 0.08)
+	_panel_sb.border_color = Color(1, 1, 1, 0.10)
 	_panel_sb.set_border_width_all(2)
+	_panel_sb.shadow_color = Color(0, 0, 0, 0.32)
+	_panel_sb.shadow_size = 16
+	_panel_sb.shadow_offset = Vector2(0, 8)
+	_fill_sb = StyleBoxFlat.new()
+	_fill_sb.bg_color = sk.accent
+	_fill_sb.set_corner_radius_all(10)
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 1.0])
+	g.colors = PackedColorArray([sk.bg_top, sk.bg_bot])
+	_bg_tex = GradientTexture2D.new()
+	_bg_tex.gradient = g
+	_bg_tex.width = 16
+	_bg_tex.height = 256
+	_bg_tex.fill_from = Vector2(0, 0)
+	_bg_tex.fill_to = Vector2(0, 1)
 
-	_slot_sb = StyleBoxFlat.new()
-	_slot_sb.bg_color = Color(1, 1, 1, 0.035)
-	_slot_sb.set_corner_radius_all(24)
-	_slot_sb.border_color = Color(1, 1, 1, 0.05)
-	_slot_sb.set_border_width_all(2)
-
-	_hl_sb = StyleBoxFlat.new()
-	_hl_sb.bg_color = Color(1, 1, 1, 0.20)
-	_hl_sb.set_corner_radius_all(8)
-
-	_shade_sb = StyleBoxFlat.new()
-	_shade_sb.bg_color = Color(0, 0, 0, 0.18)
-	_shade_sb.set_corner_radius_all(8)
+# ---------------------------------------------------------------- save / audio
 
 func _load_progress() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(CFG_PATH) == OK:
 		best = int(cfg.get_value("game", "best", 0))
-		sound_on = bool(cfg.get_value("game", "sound", true))
+		music_volume = clampf(float(cfg.get_value("audio", "music", 0.65)), 0.0, 1.0)
+		sfx_volume = clampf(float(cfg.get_value("audio", "sfx", 0.85)), 0.0, 1.0)
+		skin_index = clampi(int(cfg.get_value("game", "skin", 0)), 0, SKINS.size() - 1)
+		vibration = bool(cfg.get_value("game", "vibration", true))
 
 func _save_progress() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("game", "best", best)
-	cfg.set_value("game", "sound", sound_on)
+	cfg.set_value("game", "skin", skin_index)
+	cfg.set_value("game", "vibration", vibration)
+	cfg.set_value("audio", "music", music_volume)
+	cfg.set_value("audio", "sfx", sfx_volume)
 	cfg.save(CFG_PATH)
 
 func _setup_audio() -> void:
@@ -125,16 +274,48 @@ func _setup_audio() -> void:
 			st.loop_end = int(st.get_length() * st.mix_rate)
 		music_player = AudioStreamPlayer.new()
 		music_player.stream = st
-		music_player.volume_db = -22.0
 		add_child(music_player)
-		if sound_on:
-			music_player.play()
+
+func _apply_audio() -> void:
+	for key in sfx_players:
+		var p: AudioStreamPlayer = sfx_players[key]
+		p.volume_db = linear_to_db(maxf(sfx_volume, 0.0001))
+	if music_player:
+		if music_volume <= 0.001:
+			music_player.stop()
+		else:
+			music_player.volume_db = linear_to_db(maxf(music_volume * 0.5, 0.0001))
+			if not music_player.playing:
+				music_player.play()
 
 func _sfx(name: String) -> void:
-	if not sound_on:
+	if sfx_volume <= 0.001:
 		return
 	if sfx_players.has(name):
 		sfx_players[name].play()
+
+func _vibrate(ms: int) -> void:
+	if vibration and OS.has_feature("mobile"):
+		Input.vibrate_handheld(ms)
+
+# ---------------------------------------------------------------- decor
+
+func _init_decor() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261224
+	for i in 14:
+		decor.append({
+			"x": rng.randf_range(-40.0, 760.0),
+			"y": rng.randf_range(20.0, 1260.0),
+			"size": rng.randf_range(48.0, 124.0),
+			"ci": rng.randi_range(0, 3),
+			"alpha": rng.randf_range(0.07, 0.18),
+			"speed": rng.randf_range(0.25, 0.7),
+			"phase": rng.randf_range(0.0, TAU),
+			"bob": rng.randf_range(8.0, 28.0),
+			"rot": rng.randf_range(-0.5, 0.5),
+			"spin": rng.randf_range(-0.08, 0.08),
+		})
 
 # ---------------------------------------------------------------- run state
 
@@ -142,21 +323,38 @@ func _start_run() -> void:
 	board = 0
 	colors = []
 	colors.resize(64)
-	colors.fill(Color(0, 0, 0, 0))
+	colors.fill(-1)
 	score = 0
+	display_score = 0.0
 	combo = 0
-	combo_timer = 0.0
-	revive_used = false
+	lives = MAX_LIVES
 	game_over = false
+	overlay_mode = ""
+	overlay_t = 0.0
 	drag_index = -1
-	particles.clear()
+	dragging_slider = -1
+	sparks.clear()
 	floaties.clear()
+	rings.clear()
+	clear_anims.clear()
+	cell_pop.clear()
+	heart_break.clear()
+	callout = {}
+	wave_t = 0.0
+	score_pulse = 0.0
+	shake = 0.0
 	dealer = DealerClass.new(int(Time.get_ticks_usec()) & 0x7FFFFFFF)
+	_new_hand()
+
+func _new_hand() -> void:
 	hand = dealer.generate_wave(board)
 	hand_used = [false, false, false]
+	wave_t = 0.0
 
 func _demo_board() -> void:
-	score = 1280
+	score = 37523
+	display_score = 37523.0
+	best = 51342
 	var pattern := [
 		"........",
 		".XX..X..",
@@ -171,11 +369,12 @@ func _demo_board() -> void:
 		var row: String = pattern[y]
 		for x in 8:
 			if row.substr(x, 1) == "X":
-				var ci := y * 8 + x
+				var ci: int = y * 8 + x
 				board |= 1 << ci
-				colors[ci] = DealerClass.PALETTE[(x + y * 2) % DealerClass.PALETTE.size()]
+				colors[ci] = (x + y * 2) % 4
 	hand = dealer.generate_wave(board)
 	hand_used = [false, false, false]
+	wave_t = 1.0
 
 func _full_lines(mask: int) -> int:
 	var full := 0
@@ -206,39 +405,54 @@ func _any_piece_fits() -> bool:
 			return true
 	return false
 
+func _add_score(n: int) -> void:
+	score += n
+	score_pulse = 1.0
+	if score > best:
+		best = score
+
 func _place_piece(idx: int, anchor: Vector2i) -> void:
 	var piece: Dictionary = hand[idx]
 	var mask := _placement_mask(piece, anchor)
 	for c in piece.cells:
-		colors[(anchor.y + c.y) * 8 + anchor.x + c.x] = piece.col
+		var ci: int = (anchor.y + c.y) * 8 + anchor.x + c.x
+		colors[ci] = int(piece.ci)
+		cell_pop[ci] = 0.0
 	board |= mask
 	hand_used[idx] = true
-	score += int(piece.count)
+	_add_score(int(piece.count))
 	_sfx("place")
+	_vibrate(8)
+	_emit_place_sparks(piece, anchor)
 	var full := _full_lines(board)
 	if full != 0:
 		var cleared: Array = []
+		var cis: Array = []
 		for i in 64:
 			if full & (1 << i):
 				cleared.append(i)
+				cis.append(colors[i])
 		var lines := _count_lines(full)
-		_burst(cleared)
+		_burst(cleared, cis)
 		board &= ~full
 		for i in cleared:
-			colors[i] = Color(0, 0, 0, 0)
+			colors[i] = -1
 		combo += 1
 		var gained := lines * 10 * combo
-		score += gained
-		combo_timer = 1.1
-		_add_floaty(Vector2(360, 570), "+%d" % gained, C_ACCENT)
+		_add_score(gained)
+		_show_callout(lines)
+		_add_floaty(Vector2(360, 660), "+%d" % gained, Color(1.0, 0.95, 0.72))
+		clear_anims.append({"cells": cleared, "cis": cis, "t": 0.0, "dur": 0.5})
+		shake = 2.0 + lines * 1.4
+		rings.append({"pos": Vector2(360, 514), "t": 0.0, "max": 0.45})
 		_sfx("clear")
 		if combo >= 2:
 			_sfx("combo")
+		_vibrate(16 + lines * 8)
 	else:
 		combo = 0
 	if hand_used[0] and hand_used[1] and hand_used[2]:
-		hand = dealer.generate_wave(board)
-		hand_used = [false, false, false]
+		_new_hand()
 		if not _any_piece_fits():
 			_game_over()
 	elif not _any_piece_fits():
@@ -254,6 +468,23 @@ func _count_lines(full: int) -> int:
 			n += 1
 	return n
 
+func _show_callout(lines: int) -> void:
+	var text := ""
+	var col := C_CREAM
+	if lines == 1:
+		text = "Good"
+		col = Color(0.98, 0.96, 0.82)
+	elif lines == 2:
+		text = "Great"
+		col = Color(0.76, 1.0, 0.46)
+	elif lines == 3:
+		text = "Excellent"
+		col = Color(1.0, 0.84, 0.32)
+	else:
+		text = "Unbelievable"
+		col = Color(1.0, 0.58, 0.80)
+	callout = {"text": text, "col": col, "t": 0.0, "dur": 1.1}
+
 func _game_over() -> void:
 	if game_over:
 		return
@@ -262,63 +493,182 @@ func _game_over() -> void:
 	combo = 0
 	if score > best:
 		best = score
-		_save_progress()
+	_save_progress()
 	_sfx("gameover")
+	_vibrate(40)
+	overlay_mode = "life" if lives > 0 else "final"
+	overlay_t = 0.0
+	var tw := create_tween()
+	tw.tween_property(self, "overlay_t", 1.0, 0.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
-func _use_revive() -> void:
-	if revive_used:
+func _use_life() -> void:
+	if lives <= 0 or not game_over:
 		return
-	revive_used = true
+	var used_idx := lives - 1
+	lives -= 1
+	heart_break[used_idx] = 0.0
 	game_over = false
+	var cleared: Array = []
+	var cis: Array = []
 	for y in range(6, 8):
 		for x in 8:
 			var ci: int = y * 8 + x
 			if board & (1 << ci):
-				board &= ~(1 << ci)
-				colors[ci] = Color(0, 0, 0, 0)
+				cleared.append(ci)
+				cis.append(colors[ci])
+	if not cleared.is_empty():
+		_burst(cleared, cis)
+		for ci in cleared:
+			board &= ~(1 << ci)
+			colors[ci] = -1
 	combo = 0
-	combo_timer = 0.0
-	hand = dealer.generate_wave(board)
-	hand_used = [false, false, false]
-	drag_index = -1
+	_new_hand()
 	_sfx("revive")
-	_add_floaty(Vector2(360, 620), "SECOND WIND!", C_GOOD)
+	_vibrate(25)
+	_add_floaty(Vector2(360, 620), "SECOND WIND!", C_CREAM)
+	var tw := create_tween()
+	tw.tween_property(self, "overlay_t", 0.0, 0.22).set_trans(Tween.TRANS_SINE)
+	tw.tween_callback(_clear_overlay)
 	if not _any_piece_fits():
 		_game_over()
 
-func _restart() -> void:
+func _open_final_overlay() -> void:
+	overlay_mode = "final"
+	overlay_t = 0.0
+	var tw := create_tween()
+	tw.tween_property(self, "overlay_t", 1.0, 0.25).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+func _clear_overlay() -> void:
+	overlay_mode = ""
+	overlay_t = 0.0
+
+func _restart_run() -> void:
+	_sfx("pick")
+	_clear_overlay()
+	game_over = false
 	_start_run()
+
+func _leave_game() -> void:
+	_sfx("pick")
+	game_over = false
+	_clear_overlay()
+	drag_index = -1
+	_save_progress()
+
+# ---------------------------------------------------------------- transitions
+
+func _transition_to(target: int, action: Callable = Callable()) -> void:
+	if transitioning:
+		return
+	transitioning = true
+	drag_index = -1
+	dragging_slider = -1
+	var tw := create_tween()
+	tw.tween_property(self, "trans_alpha", 1.0, 0.18).set_trans(Tween.TRANS_SINE)
+	tw.tween_callback(_perform_switch.bind(target, action))
+	tw.tween_property(self, "trans_alpha", 0.0, 0.28).set_trans(Tween.TRANS_SINE)
+	tw.tween_callback(_on_transition_done)
+
+func _perform_switch(target: int, action: Callable) -> void:
+	screen = target
+	if action.is_valid():
+		action.call()
+	enter_t = 0.0
+	var tw := create_tween()
+	tw.tween_property(self, "enter_t", 1.0, 0.42).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+func _on_transition_done() -> void:
+	transitioning = false
+
+func _play_pressed() -> void:
+	_sfx("pick")
+	_transition_to(Screen.GAME, Callable(_start_run))
+
+func _open_settings() -> void:
+	_sfx("pick")
+	settings_return = screen
+	_save_progress()
+	_transition_to(Screen.SETTINGS)
+
+func _close_settings() -> void:
+	_sfx("pick")
+	_save_progress()
+	_transition_to(settings_return)
+
+func _to_menu() -> void:
+	_sfx("pick")
+	_transition_to(Screen.MENU, Callable(_leave_game))
 
 # ---------------------------------------------------------------- input
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		mouse_pos = event.position
-	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if dragging_slider >= 0:
+			_drag_slider(event.position.x)
+		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		mouse_pos = event.position
 		if event.pressed:
 			_on_press(mouse_pos)
 		else:
 			_on_release(mouse_pos)
-		queue_redraw()
 
 func _on_press(pos: Vector2) -> void:
-	if MUTE_RECT.has_point(pos):
-		_toggle_sound()
+	if transitioning:
 		return
-	if game_over:
-		if OVERLAY_BTN.has_point(pos):
-			if revive_used:
-				_restart()
-			else:
-				_use_revive()
+	if screen == Screen.MENU:
+		if R_MENU_PLAY.has_point(pos):
+			_play_pressed()
+		elif R_MENU_SETTINGS.has_point(pos) or R_GEAR.has_point(pos):
+			_open_settings()
+		return
+	if screen == Screen.SETTINGS:
+		if R_SETTINGS_BACK.has_point(pos):
+			_close_settings()
+		elif R_SKIN_LEFT.has_point(pos):
+			_cycle_skin(-1)
+		elif R_SKIN_RIGHT.has_point(pos):
+			_cycle_skin(1)
+		elif R_VIBRATION.has_point(pos):
+			_toggle_vibration()
+		elif R_MUSIC_TRACK.grow(24).has_point(pos):
+			dragging_slider = 0
+			_drag_slider(pos.x)
+			_sfx("pick")
+		elif R_SFX_TRACK.grow(24).has_point(pos):
+			dragging_slider = 1
+			_drag_slider(pos.x)
+			_sfx("pick")
+		return
+	# game
+	if overlay_mode != "":
+		if not game_over or overlay_t < 0.8:
+			return
+		if overlay_mode == "life":
+			if R_OVER_PRIMARY_LIFE.has_point(pos):
+				_sfx("pick")
+				_use_life()
+			elif R_OVER_SECONDARY_LIFE.has_point(pos):
+				_sfx("pick")
+				_open_final_overlay()
+		else:
+			if R_OVER_PRIMARY_FINAL.has_point(pos):
+				_restart_run()
+			elif R_OVER_SECONDARY_FINAL.has_point(pos):
+				_to_menu()
+		return
+	if R_GEAR.has_point(pos):
+		_open_settings()
+		return
+	if drag_index >= 0:
 		return
 	for i in 3:
 		if hand_used[i] or i >= hand.size():
 			continue
 		var p: Dictionary = hand[i]
 		var center := Vector2(SLOT_X[i], TRAY_Y)
-		var rect := Rect2(center - Vector2(p.w, p.h) * TRAY_CELL * 0.5, Vector2(p.w, p.h) * TRAY_CELL).grow(16)
+		var rect := Rect2(center - Vector2(p.w, p.h) * TRAY_CELL * 0.5, Vector2(p.w, p.h) * TRAY_CELL).grow(14)
 		if rect.has_point(pos):
 			drag_index = i
 			drag_pick = pos - center
@@ -326,12 +676,18 @@ func _on_press(pos: Vector2) -> void:
 			break
 
 func _on_release(pos: Vector2) -> void:
+	if dragging_slider >= 0:
+		dragging_slider = -1
+		_save_progress()
+		return
+	if screen != Screen.GAME or overlay_mode != "":
+		return
 	if drag_index < 0:
 		return
 	var idx := drag_index
 	drag_index = -1
 	var p: Dictionary = hand[idx]
-	var center := pos - drag_pick
+	var center := pos - drag_pick + Vector2(0, -26)
 	var anchor := _drag_anchor(p, center)
 	if _can_place(p, anchor):
 		_place_piece(idx, anchor)
@@ -341,203 +697,519 @@ func _drag_anchor(piece: Dictionary, center: Vector2) -> Vector2i:
 	var rel := (top_left - BOARD_ORIGIN) / BOARD_CELL
 	return Vector2i(roundi(rel.x), roundi(rel.y))
 
-func _toggle_sound() -> void:
-	sound_on = not sound_on
-	if music_player:
-		if sound_on:
-			music_player.play()
-		else:
-			music_player.stop()
+func _drag_slider(x: float) -> void:
+	var track := R_MUSIC_TRACK if dragging_slider == 0 else R_SFX_TRACK
+	var v := clampf((x - track.position.x) / track.size.x, 0.0, 1.0)
+	if dragging_slider == 0:
+		music_volume = v
+	else:
+		sfx_volume = v
+	_apply_audio()
+
+func _cycle_skin(dir: int) -> void:
+	skin_index = (skin_index + dir + SKINS.size()) % SKINS.size()
+	_apply_skin()
+	skin_pop_t = 0.0
+	_sfx("pick")
 	_save_progress()
 
-# ---------------------------------------------------------------- fx
+func _toggle_vibration() -> void:
+	vibration = not vibration
+	_sfx("pick")
+	_vibrate(15)
+	_save_progress()
 
-func _add_floaty(pos: Vector2, text: String, col: Color) -> void:
-	floaties.append({"p": pos, "text": text, "c": col, "life": 1.2, "max": 1.2})
+# ---------------------------------------------------------------- fx helpers
 
-func _burst(cells: Array) -> void:
-	for ci in cells:
-		var col: Color = colors[ci]
-		if col.a < 0.05:
-			col = Color(1, 1, 1)
-		var center := BOARD_ORIGIN + Vector2(float(ci % 8) + 0.5, float(ci / 8) + 0.5) * BOARD_CELL
-		for k in 5:
+func _burst(cells: Array, cis: Array) -> void:
+	var sk: Dictionary = SKINS[skin_index]
+	for k in cells.size():
+		var idx: int = cells[k]
+		var col: Color = sk.blocks[int(cis[k]) % 4]
+		var center := BOARD_ORIGIN + Vector2(float(idx % 8) + 0.5, float(idx / 8) + 0.5) * BOARD_CELL
+		for j in 5:
 			var ang := randf() * TAU
-			var spd := randf_range(80.0, 420.0)
-			particles.append({
-				"p": center + Vector2(randf_range(-18, 18), randf_range(-18, 18)),
-				"v": Vector2(cos(ang), sin(ang)) * spd + Vector2(0, -110),
-				"c": col.lightened(randf_range(0.0, 0.4)),
-				"life": randf_range(0.45, 0.9),
-				"max": 0.9,
-				"size": randf_range(3.0, 9.0),
+			var spd := randf_range(60.0, 380.0)
+			sparks.append({
+				"p": center + Vector2(randf_range(-18.0, 18.0), randf_range(-18.0, 18.0)),
+				"v": Vector2(cos(ang), sin(ang)) * spd + Vector2(0, -130),
+				"c": col.lightened(randf_range(0.0, 0.35)),
+				"life": randf_range(0.45, 0.95),
+				"max": 0.95,
+				"size": randf_range(7.0, 18.0),
 			})
 
+func _emit_place_sparks(piece: Dictionary, anchor: Vector2i) -> void:
+	var sk: Dictionary = SKINS[skin_index]
+	var col: Color = sk.blocks[int(piece.ci) % 4]
+	for c in piece.cells:
+		var center := BOARD_ORIGIN + Vector2(anchor.x + c.x + 0.5, anchor.y + c.y + 0.5) * BOARD_CELL
+		for j in 2:
+			var ang := -PI * 0.5 + randf_range(-0.8, 0.8)
+			var spd := randf_range(40.0, 120.0)
+			sparks.append({
+				"p": center + Vector2(0, -12),
+				"v": Vector2(cos(ang), sin(ang)) * spd,
+				"c": col.lightened(0.35),
+				"life": randf_range(0.25, 0.5),
+				"max": 0.5,
+				"size": randf_range(4.0, 9.0),
+			})
+
+func _add_floaty(pos: Vector2, text: String, col: Color) -> void:
+	floaties.append({"p": pos, "text": text, "c": col, "life": 1.0, "max": 1.0})
+
+func _ease_out_cubic(t: float) -> float:
+	var x := clampf(t, 0.0, 1.0)
+	return 1.0 - pow(1.0 - x, 3.0)
+
+func _ease_out_back(t: float) -> float:
+	var c1 := 1.70158
+	var c3 := c1 + 1.0
+	var x := clampf(t, 0.0, 1.0) - 1.0
+	return 1.0 + c3 * x * x * x + c1 * x * x
+
+func _a(col: Color, alpha: float) -> Color:
+	return Color(col.r, col.g, col.b, col.a * alpha)
+
+# ---------------------------------------------------------------- process
+
 func _process(delta: float) -> void:
-	time += delta
-	if combo_timer > 0.0:
-		combo_timer -= delta
-	for i in range(particles.size() - 1, -1, -1):
-		var p: Dictionary = particles[i]
-		p.life -= delta
-		if p.life <= 0.0:
-			particles.remove_at(i)
+	game_time += delta
+	bg_time += delta
+	if absf(display_score - float(score)) > 0.4:
+		display_score = lerpf(display_score, float(score), 1.0 - exp(-delta * 9.0))
+	else:
+		display_score = float(score)
+	score_pulse = maxf(0.0, score_pulse - delta * 4.5)
+	shake = maxf(0.0, shake - delta * 22.0)
+	skin_pop_t += delta
+	wave_t += delta
+	for key in cell_pop.keys():
+		cell_pop[key] = float(cell_pop[key]) + delta / 0.24
+		if float(cell_pop[key]) >= 1.0:
+			cell_pop.erase(key)
+	for i in range(clear_anims.size() - 1, -1, -1):
+		var ca: Dictionary = clear_anims[i]
+		ca.t = float(ca.t) + delta
+		if float(ca.t) > float(ca.dur):
+			clear_anims.remove_at(i)
+	for i in range(sparks.size() - 1, -1, -1):
+		var s: Dictionary = sparks[i]
+		s.life = float(s.life) - delta
+		if float(s.life) <= 0.0:
+			sparks.remove_at(i)
 			continue
-		p.v.y += 1250.0 * delta
-		p.p += p.v * delta
+		var vel: Vector2 = s.v
+		vel.y += 900.0 * delta
+		s.v = vel
+		var pp: Vector2 = s.p
+		s.p = pp + vel * delta
 	for i in range(floaties.size() - 1, -1, -1):
 		var f: Dictionary = floaties[i]
-		f.life -= delta
-		if f.life <= 0.0:
+		f.life = float(f.life) - delta
+		if float(f.life) <= 0.0:
 			floaties.remove_at(i)
 			continue
-		f.p.y -= 45.0 * delta
+		var fp: Vector2 = f.p
+		fp.y -= 48.0 * delta
+		f.p = fp
+	for i in range(rings.size() - 1, -1, -1):
+		var r: Dictionary = rings[i]
+		r.t = float(r.t) + delta
+		if float(r.t) > float(r.max):
+			rings.remove_at(i)
+	if not callout.is_empty():
+		callout.t = float(callout.t) + delta
+		if float(callout.t) > float(callout.dur):
+			callout = {}
+	for key in heart_break.keys():
+		heart_break[key] = float(heart_break[key]) + delta
+		if float(heart_break[key]) > 0.55:
+			heart_break.erase(key)
+	vib_anim = lerpf(vib_anim, 1.0 if vibration else 0.0, 1.0 - exp(-delta * 16.0))
+	# hover animation
+	for k in hover_anim.keys():
+		hover_anim[k] = lerpf(float(hover_anim[k]), 0.0, 1.0 - exp(-delta * 14.0))
+	var active: Array = []
+	if screen == Screen.MENU and not transitioning:
+		active = [["play", R_MENU_PLAY], ["settings", R_MENU_SETTINGS], ["gear", R_GEAR]]
+	elif screen == Screen.SETTINGS and not transitioning:
+		active = [["back", R_SETTINGS_BACK], ["skin_l", R_SKIN_LEFT], ["skin_r", R_SKIN_RIGHT], ["vibrate", R_VIBRATION]]
+	elif screen == Screen.GAME and not transitioning:
+		if overlay_mode != "" and game_over:
+			if overlay_mode == "life":
+				active = [["ove_primary", R_OVER_PRIMARY_LIFE], ["ove_secondary", R_OVER_SECONDARY_LIFE]]
+			else:
+				active = [["ove_primary", R_OVER_PRIMARY_FINAL], ["ove_secondary", R_OVER_SECONDARY_FINAL]]
+		elif overlay_mode == "":
+			active = [["gear", R_GEAR]]
+	for item in active:
+		var key: String = item[0]
+		var rect: Rect2 = item[1]
+		if rect.has_point(mouse_pos):
+			hover_anim[key] = lerpf(float(hover_anim.get(key, 0.0)), 1.0, 1.0 - exp(-delta * 14.0))
 	queue_redraw()
 
-# ---------------------------------------------------------------- drawing
+# ---------------------------------------------------------------- drawing helpers
 
-func _sb(col: Color, alpha: float) -> StyleBoxFlat:
-	var key := "%s|%.2f" % [col.to_html(), alpha]
-	if _sb_cache.has(key):
-		return _sb_cache[key]
-	var s := StyleBoxFlat.new()
-	s.bg_color = Color(col.r, col.g, col.b, col.a * alpha)
-	s.set_corner_radius_all(12)
-	_sb_cache[key] = s
-	return s
-
-func _draw_block(rect: Rect2, col: Color, alpha: float = 1.0, glow: bool = true) -> void:
-	if glow and alpha > 0.5:
-		draw_style_box(_sb(col, 0.10 + 0.03 * sin(time * 2.2 + rect.position.x * 0.02)), rect.grow(7))
-	draw_style_box(_sb(col, alpha), rect.grow(-2))
-	draw_style_box(_hl_sb, Rect2(rect.position + Vector2(7, 6), Vector2(rect.size.x - 14, rect.size.y * 0.26)))
-	draw_style_box(_shade_sb, Rect2(rect.position + Vector2(7, rect.size.y - 15), Vector2(rect.size.x - 14, 8)))
-
-func _draw_piece(piece: Dictionary, center: Vector2, cell: float, alpha: float = 1.0, glow: bool = true) -> void:
-	var origin := center - Vector2(piece.w, piece.h) * cell * 0.5
-	for c in piece.cells:
-		var r := Rect2(origin + Vector2(c.x * cell, c.y * cell), Vector2(cell, cell))
-		_draw_block(r, piece.col, alpha, glow)
-
-func _text_centered(baseline: float, text: String, size: int, col: Color, outline: int = 0) -> void:
-	var font: Font = ThemeDB.fallback_font
+func _text(align: int, x: float, width: float, baseline: float, text: String, size: int, col: Color, bold := false, outline := 0) -> void:
+	var f: Font = font_bold if bold else font_regular
 	if outline > 0:
-		draw_string_outline(font, Vector2(0, baseline), text, HORIZONTAL_ALIGNMENT_CENTER, W, size, outline, Color(0.03, 0.03, 0.12, 0.85))
-	draw_string(font, Vector2(0, baseline), text, HORIZONTAL_ALIGNMENT_CENTER, W, size, col)
+		draw_string_outline(f, Vector2(x, baseline), text, align, width, size, outline, C_OUTLINE)
+	draw_string(f, Vector2(x, baseline), text, align, width, size, col)
 
-func _text_left(baseline: float, x: float, text: String, size: int, col: Color) -> void:
-	draw_string(ThemeDB.fallback_font, Vector2(x, baseline), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
+func _text_local(baseline: float, text: String, size: int, col: Color, bold: bool, outline: int, alpha: float) -> void:
+	var f: Font = font_bold if bold else font_regular
+	var cc := _a(col, alpha)
+	var pos := Vector2(-290, baseline)
+	if outline > 0:
+		draw_string_outline(f, pos, text, HORIZONTAL_ALIGNMENT_CENTER, 580, size, outline, _a(C_OUTLINE, alpha))
+	draw_string(f, pos, text, HORIZONTAL_ALIGNMENT_CENTER, 580, size, cc)
 
-func _text_right(baseline: float, right_x: float, text: String, size: int, col: Color) -> void:
-	draw_string(ThemeDB.fallback_font, Vector2(right_x - 400, baseline), text, HORIZONTAL_ALIGNMENT_RIGHT, 400, size, col)
+func _draw_btn(rect: Rect2, key: String, tex: Texture2D, label: String, size: int, text_col: Color, alpha := 1.0) -> void:
+	var h := float(hover_anim.get(key, 0.0))
+	var s := 1.0 + 0.04 * h
+	var c := rect.get_center()
+	draw_set_transform(c, 0.0, Vector2(s, s))
+	draw_texture_rect(tex, Rect2(-rect.size * 0.5, rect.size), false, Color(1, 1, 1, alpha))
+	_text(HORIZONTAL_ALIGNMENT_CENTER, -rect.size.x * 0.5, rect.size.x, size * 0.34, label, size, _a(text_col, alpha), true)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+func _draw_overlay_btn(rect: Rect2, key: String, tex: Texture2D, label: String, size: int, text_col: Color, alpha: float) -> void:
+	var h := float(hover_anim.get(key, 0.0))
+	var s := 1.0 + 0.035 * h
+	var c := rect.get_center()
+	var r := Rect2(c - rect.size * 0.5 * s, rect.size * s)
+	draw_texture_rect(tex, r, false, Color(1, 1, 1, alpha))
+	_text(HORIZONTAL_ALIGNMENT_CENTER, r.position.x, r.size.x, r.position.y + r.size.y * 0.5 + size * 0.34, label, size, _a(text_col, alpha), true)
+
+func _draw_best_badge() -> void:
+	draw_texture_rect(tex_crown, Rect2(20, 24, 46, 46), false)
+	_text(HORIZONTAL_ALIGNMENT_LEFT, 74, -1, 62, "BEST %d" % best, 24, C_CREAM, true, 4)
+
+func _draw_gear() -> void:
+	var h := float(hover_anim.get("gear", 0.0))
+	var c := R_GEAR.get_center()
+	var s := 1.0 + 0.10 * h
+	draw_set_transform(c, 0.12 * sin(bg_time * 1.3), Vector2(s, s))
+	draw_texture_rect(tex_gear, Rect2(-23, -23, 46, 46), false)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+func _draw_hearts() -> void:
+	for i in MAX_LIVES:
+		var rect := Rect2(312.0 + i * 54.0, 26.0, 46.0, 46.0)
+		if i < lives:
+			var sc := 1.0 + 0.04 * sin(game_time * 3.0 + i * 1.7)
+			draw_set_transform(rect.get_center(), 0.0, Vector2(sc, sc))
+			draw_texture_rect(tex_heart, Rect2(-rect.size * 0.5, rect.size), false)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		else:
+			draw_texture_rect(tex_heart_empty, rect, false)
+		if heart_break.has(i):
+			var age := float(heart_break[i])
+			if age < 0.55:
+				var p := age / 0.55
+				var sc2 := 1.0 + 0.55 * sin(p * PI)
+				draw_set_transform(rect.get_center() + Vector2(0, -36.0 * p), 0.5 * p, Vector2(sc2, sc2))
+				draw_texture_rect(tex_heart, Rect2(-rect.size * 0.5, rect.size), false, Color(1, 1, 1, 1.0 - p))
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+func _draw_piece(piece: Dictionary, center: Vector2, cell: float, alpha := 1.0) -> void:
+	var origin := center - Vector2(piece.w, piece.h) * cell * 0.5
+	var sid: String = SKINS[skin_index].id
+	var tex: Texture2D = skin_tex[sid][int(piece.ci)]
+	for c in piece.cells:
+		var r := Rect2(origin + Vector2(c.x, c.y) * cell, Vector2(cell, cell)).grow(-1)
+		draw_texture_rect(tex, r, false, Color(1, 1, 1, alpha))
+
+# ---------------------------------------------------------------- main draw
 
 func _draw() -> void:
-	# background
-	draw_rect(Rect2(0, 0, W, H), C_BG)
-	draw_circle(Vector2(110, 120), 300, Color(0.25, 0.35, 0.95, 0.10))
-	draw_circle(Vector2(640, 420), 280, Color(0.95, 0.30, 0.70, 0.07))
-	draw_circle(Vector2(360, 1240), 430, Color(0.30, 0.90, 0.80, 0.06))
+	_draw_background()
+	if screen == Screen.MENU:
+		_draw_menu()
+	elif screen == Screen.SETTINGS:
+		_draw_settings()
+	else:
+		_draw_game()
+	if trans_alpha > 0.001:
+		var sk: Dictionary = SKINS[skin_index]
+		draw_rect(Rect2(0, 0, W, H), Color(sk.bg_bot.r, sk.bg_bot.g, sk.bg_bot.b, clampf(trans_alpha, 0.0, 1.0)))
 
-	# header
-	_text_left(48, 24, "FREE LIFE: %d" % (0 if revive_used else 1), 18, C_ACCENT)
-	_text_right(48, 696, "SOUND: %s" % ("ON" if sound_on else "OFF"), 18, Color(0.75, 0.8, 0.95, 0.8))
-	_text_centered(99, "GLOW BLOCKS", 40, C_TEXT, 8)
-	_text_right(99, 696, "BEST %d" % best, 18, Color(0.75, 0.8, 0.95, 0.75))
-	_text_centered(134, "SCORE", 16, Color(0.75, 0.8, 0.95, 0.55))
-	_text_centered(196, str(score), 62, C_TEXT, 8)
+func _draw_background() -> void:
+	var sk: Dictionary = SKINS[skin_index]
+	draw_texture_rect(_bg_tex, Rect2(0, 0, W, H), false)
+	draw_circle(Vector2(120, 90), 400, Color(1.0, 0.86, 0.6, 0.055))
+	draw_circle(Vector2(650, 1190), 430, Color(0.0, 0.0, 0.0, 0.10))
+	var sid: String = sk.id
+	for d in decor:
+		var bob := sin(bg_time * float(d.speed) + float(d.phase)) * float(d.bob)
+		var c := Vector2(float(d.x), float(d.y) + bob)
+		var s := float(d.size)
+		draw_set_transform(c, float(d.rot) + bg_time * float(d.spin), Vector2.ONE)
+		draw_texture_rect(skin_tex[sid][int(d.ci)], Rect2(-s * 0.5, -s * 0.5, s, s), false, Color(1, 1, 1, float(d.alpha)))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
+func _draw_menu() -> void:
+	var e := _ease_out_cubic(enter_t)
+	_draw_best_badge()
+	_draw_gear()
+	var logo_size := Vector2(600, 276)
+	var logo_center := Vector2(360, 268 - 28.0 * (1.0 - e))
+	var ls := 0.92 + 0.08 * e
+	draw_set_transform(logo_center, 0.0, Vector2(ls, ls))
+	draw_texture_rect(tex_logo, Rect2(-logo_size * 0.5, logo_size), false, Color(1, 1, 1, e))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 548, "FAIR BLOCKS  •  NO ADS", 26, _a(C_CREAM, 0.85 * e), false, 0)
+	_draw_btn(R_MENU_PLAY, "play", btn_tex["green"], "PLAY", 48, C_DARK, e)
+	_draw_btn(R_MENU_SETTINGS, "settings", btn_tex["dark"], "SETTINGS", 30, C_CREAM, e)
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 1042, "2 free lives in every run", 22, _a(C_CREAM, 0.75), false, 0)
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 1088, "Every wave has a solution", 22, _a(C_CREAM, 0.55), false, 0)
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 1212, "v2.0  •  made with Godot", 16, _a(C_CREAM, 0.35), false, 0)
+
+func _draw_game() -> void:
+	var sk: Dictionary = SKINS[skin_index]
+	var sid: String = sk.id
+	_draw_best_badge()
+	_draw_hearts()
+	_draw_gear()
+	# score with diamond
+	draw_texture_rect(tex_diamond, Rect2(272, 64, 176, 176), false, Color(1, 1, 1, 0.24 + 0.05 * sin(game_time * 2.2)))
+	var sp := 1.0 + 0.06 * score_pulse
+	draw_set_transform(Vector2(360, 158), 0.0, Vector2(sp, sp))
+	_text(HORIZONTAL_ALIGNMENT_CENTER, -W * 0.5, W, 44, str(roundi(display_score)), 80, sk.accent, true, 10)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# board
-	draw_style_box(_panel_sb, Rect2(BOARD_ORIGIN - Vector2(18, 18), Vector2(560, 560) + Vector2(36, 36)))
+	var boff := Vector2(sin(game_time * 90.0), cos(game_time * 77.0)) * shake
+	draw_style_box(_panel_sb, Rect2(BOARD_ORIGIN + boff - Vector2(16, 16), Vector2(560, 560)))
 	for y in 8:
 		for x in 8:
-			var idx := y * 8 + x
-			var r := Rect2(BOARD_ORIGIN + Vector2(x, y) * BOARD_CELL, Vector2(BOARD_CELL, BOARD_CELL)).grow(-3)
+			var idx: int = y * 8 + x
 			if board & (1 << idx):
-				_draw_block(r, colors[idx])
+				continue
+			var r := Rect2(BOARD_ORIGIN + Vector2(x, y) * BOARD_CELL + boff, Vector2(BOARD_CELL, BOARD_CELL)).grow(-1)
+			draw_texture_rect(empty_tex[sid], r, false)
+	for y in 8:
+		for x in 8:
+			var idx: int = y * 8 + x
+			if not (board & (1 << idx)):
+				continue
+			var r := Rect2(BOARD_ORIGIN + Vector2(x, y) * BOARD_CELL + boff, Vector2(BOARD_CELL, BOARD_CELL)).grow(-1)
+			var pop := float(cell_pop.get(idx, 1.0))
+			if pop < 1.0:
+				var sc := 0.55 + 0.45 * _ease_out_back(pop)
+				draw_set_transform(r.get_center(), 0.0, Vector2(sc, sc))
+				draw_texture_rect(skin_tex[sid][int(colors[idx]) % 4], Rect2(-r.size * 0.5, r.size), false)
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			else:
-				draw_style_box(_empty_sb, r)
-
-	# combo
-	if combo >= 2 and combo_timer > 0.0:
-		_text_centered(816, "COMBO x%d" % combo, 28, C_ACCENT, 6)
-
-	# tray
-	draw_style_box(_panel_sb, Rect2(28, 824, 664, 340))
-	_text_centered(860, "DRAG A PIECE ONTO THE BOARD", 16, Color(0.75, 0.8, 0.95, 0.45))
+				draw_texture_rect(skin_tex[sid][int(colors[idx]) % 4], r, false)
+	# clear animations
+	for ca in clear_anims:
+		var cells: Array = ca.cells
+		var cis: Array = ca.cis
+		for k in cells.size():
+			var age := float(ca.t) - k * 0.012
+			if age < 0.0 or age > float(ca.dur):
+				continue
+			var idx: int = cells[k]
+			var r := Rect2(BOARD_ORIGIN + Vector2(idx % 8, idx / 8) * BOARD_CELL + boff, Vector2(BOARD_CELL, BOARD_CELL)).grow(-1)
+			var tex: Texture2D = skin_tex[sid][int(cis[k]) % 4]
+			if age < 0.10:
+				draw_texture_rect(tex, r, false)
+				var wa := 0.85 * (1.0 - age / 0.10)
+				draw_rect(Rect2(r.position + Vector2(7, 7), r.size - Vector2(14, 14)), Color(1, 1, 1, wa))
+				draw_set_transform(r.get_center(), 0.0, Vector2(1.0 + 0.10 * age / 0.10, 1.0 + 0.10 * age / 0.10))
+				draw_texture_rect(tex, Rect2(-r.size * 0.5, r.size), false, Color(1, 1, 1, 0.35))
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			else:
+				var p := clampf((age - 0.10) / (float(ca.dur) - 0.10), 0.0, 1.0)
+				var sc3 := (1.0 + 0.28 * p) * (1.0 - 0.55 * p)
+				var center := r.get_center() + Vector2(0, -30.0 * p)
+				draw_set_transform(center, 0.35 * p, Vector2(sc3, sc3))
+				draw_texture_rect(tex, Rect2(-r.size * 0.5, r.size), false, Color(1, 1, 1, 1.0 - p))
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# rings
+	for r in rings:
+		var p := clampf(float(r.t) / float(r.max), 0.0, 1.0)
+		var rad := 50.0 + 300.0 * _ease_out_cubic(p)
+		draw_arc(r.pos, rad, 0.0, TAU, 72, Color(1, 1, 1, 0.45 * (1.0 - p)), 7.0 * (1.0 - p) + 1.0, true)
+	# tray pieces
 	for i in 3:
-		draw_style_box(_slot_sb, Rect2(Vector2(SLOT_X[i], TRAY_Y) - Vector2(100, 100), Vector2(200, 200)))
-	for i in 3:
-		if hand_used[i] or i >= hand.size():
+		if hand_used[i] or i >= hand.size() or drag_index == i:
 			continue
-		if drag_index == i:
+		var p: Dictionary = hand[i]
+		var wd := i * 0.07
+		var wp := clampf((wave_t - wd) / 0.24, 0.0, 1.0)
+		if wp <= 0.0:
 			continue
-		_draw_piece(hand[i], Vector2(SLOT_X[i], TRAY_Y), TRAY_CELL)
-
-	# dragging piece + ghost preview
+		var we := _ease_out_cubic(wp)
+		var center := Vector2(SLOT_X[i], TRAY_Y + (1.0 - we) * 44.0)
+		var ws := 0.82 + 0.18 * we
+		draw_set_transform(center, 0.0, Vector2(ws, ws))
+		_draw_piece(p, Vector2.ZERO, TRAY_CELL, we)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# drag + ghost
 	if drag_index >= 0 and drag_index < hand.size():
 		var p: Dictionary = hand[drag_index]
-		var center := mouse_pos - drag_pick
+		var center := mouse_pos - drag_pick + Vector2(0, -26)
 		var anchor := _drag_anchor(p, center)
 		if _can_place(p, anchor):
-			var new_board := board | _placement_mask(p, anchor)
-			var full := _full_lines(new_board)
+			var full := _full_lines(board | _placement_mask(p, anchor))
 			if full != 0:
 				for y in 8:
 					if full & (0xFF << (y * 8)):
-						draw_rect(Rect2(BOARD_ORIGIN + Vector2(0, y * BOARD_CELL), Vector2(560, BOARD_CELL)), Color(1, 1, 1, 0.14))
+						var rr := Rect2(BOARD_ORIGIN + Vector2(0, y * BOARD_CELL) + boff, Vector2(560, BOARD_CELL))
+						draw_rect(rr, Color(1, 1, 1, 0.14))
 				for x in 8:
 					if full & (DealerClass.COL0 << x):
-						draw_rect(Rect2(BOARD_ORIGIN + Vector2(x * BOARD_CELL, 0), Vector2(BOARD_CELL, 560)), Color(1, 1, 1, 0.14))
+						var rr := Rect2(BOARD_ORIGIN + Vector2(x * BOARD_CELL, 0) + boff, Vector2(BOARD_CELL, 560))
+						draw_rect(rr, Color(1, 1, 1, 0.14))
 			for c in p.cells:
-				var r := Rect2(BOARD_ORIGIN + Vector2(anchor.x + c.x, anchor.y + c.y) * BOARD_CELL, Vector2(BOARD_CELL, BOARD_CELL)).grow(-3)
-				draw_style_box(_sb(p.col, 0.32), r)
-		_draw_piece(p, center, BOARD_CELL, 0.97)
-
-	# particles
-	for part in particles:
-		var a := clampf(part.life / part.max, 0.0, 1.0)
-		draw_circle(part.p, part.size * (0.4 + 0.6 * a), Color(part.c.r, part.c.g, part.c.b, a))
-
+				var r := Rect2(BOARD_ORIGIN + Vector2(anchor.x + c.x, anchor.y + c.y) * BOARD_CELL + boff, Vector2(BOARD_CELL, BOARD_CELL)).grow(-1)
+				draw_texture_rect(skin_tex[sid][int(p.ci) % 4], r, false, Color(1, 1, 1, 0.38))
+		draw_set_transform(center, 0.0, Vector2(1.06, 1.06))
+		_draw_piece(p, Vector2.ZERO, BOARD_CELL, 1.0)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# sparks
+	for s in sparks:
+		var p := clampf(float(s.life) / float(s.max), 0.0, 1.0)
+		var size := float(s.size) * (0.4 + 0.6 * p)
+		var col: Color = s.c
+		draw_texture_rect(tex_spark, Rect2(float(s.p.x) - size, float(s.p.y) - size, size * 2.0, size * 2.0), false, Color(col.r, col.g, col.b, p))
 	# floaties
 	for f in floaties:
-		var a := clampf(f.life / f.max * 1.4, 0.0, 1.0)
-		draw_string_outline(ThemeDB.fallback_font, Vector2(0, f.p.y), f.text, HORIZONTAL_ALIGNMENT_CENTER, W, 34, 6, Color(0.03, 0.03, 0.12, a * 0.8))
-		draw_string(ThemeDB.fallback_font, Vector2(0, f.p.y), f.text, HORIZONTAL_ALIGNMENT_CENTER, W, 34, Color(f.c.r, f.c.g, f.c.b, a))
-
-	# footer
-	_text_centered(1220, "Fair dealer: every wave has a solution. No ads, ever.", 16, Color(0.75, 0.8, 0.95, 0.4))
-
-	if game_over:
+		var p := clampf(float(f.life) / float(f.max), 0.0, 1.0)
+		var cc: Color = f.c
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, float(f.p.y), str(f.text), 36, Color(cc.r, cc.g, cc.b, p), true, 6)
+	# callout
+	if not callout.is_empty():
+		var t := float(callout.t)
+		var dur := float(callout.dur)
+		if t <= dur:
+			var s: float
+			if t < 0.16:
+				s = 0.5 + 0.75 * _ease_out_cubic(t / 0.16)
+			elif t < 0.30:
+				s = 1.25 - 0.25 * _ease_out_cubic((t - 0.16) / 0.14)
+			else:
+				s = 1.0 + 0.02 * sin(t * 21.0)
+			var a := 1.0 if t < dur - 0.32 else clampf((dur - t) / 0.32, 0.0, 1.0)
+			var col: Color = callout.col
+			draw_set_transform(Vector2(360, 878.0 - 18.0 * t), 0.0, Vector2(s, s))
+			draw_string_outline(font_bold, Vector2(-360, 0), callout.text, HORIZONTAL_ALIGNMENT_CENTER, 720, 70, 14, _a(C_OUTLINE, a))
+			draw_string(font_bold, Vector2(-360, 0), callout.text, HORIZONTAL_ALIGNMENT_CENTER, 720, 70, Color(col.r, col.g, col.b, a))
+			if combo >= 2:
+				draw_string_outline(font_bold, Vector2(-360, 46), "COMBO x%d" % combo, HORIZONTAL_ALIGNMENT_CENTER, 720, 28, 6, _a(C_OUTLINE, a))
+				draw_string(font_bold, Vector2(-360, 46), "COMBO x%d" % combo, HORIZONTAL_ALIGNMENT_CENTER, 720, 28, Color(1, 0.93, 0.62, a))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 1242, "Fair dealer  •  no ads  •  2 free lives", 16, _a(C_CREAM, 0.32), false, 0)
+	if overlay_mode != "":
 		_draw_overlay()
 
 func _draw_overlay() -> void:
-	draw_rect(Rect2(0, 0, W, H), Color(0, 0, 0, 0.58))
-	draw_style_box(_panel_sb, Rect2(70, 336, 580, 600))
-	if not revive_used:
-		_text_centered(432, "NO MOVES LEFT", 38, C_TEXT, 8)
-		_text_centered(486, "Your free life is ready", 22, C_GOOD)
-		_text_centered(560, "SCORE  %d" % score, 30, C_TEXT)
-		_text_centered(602, "BEST  %d" % best, 20, Color(0.75, 0.8, 0.95, 0.7))
-		_draw_button("USE FREE LIFE", Color(0.98, 0.38, 0.66))
-		_text_centered(808, "One free revive per run. No ads, no tricks.", 16, Color(0.75, 0.8, 0.95, 0.5))
-	else:
-		_text_centered(432, "GAME OVER", 40, C_TEXT, 8)
-		_text_centered(486, "No moves left. Good run!", 22, Color(0.75, 0.8, 0.95, 0.75))
-		_text_centered(560, "SCORE  %d" % score, 34, C_TEXT)
-		_text_centered(608, "BEST  %d" % best, 22, C_ACCENT)
-		_draw_button("PLAY AGAIN", Color(0.25, 0.85, 0.98))
-		_text_centered(808, "Fair dealer. No ads. One free life per run.", 16, Color(0.75, 0.8, 0.95, 0.5))
-
-func _draw_button(label: String, col: Color) -> void:
-	var hovered := OVERLAY_BTN.has_point(mouse_pos)
+	var a := clampf(overlay_t, 0.0, 1.0)
+	draw_rect(Rect2(0, 0, W, H), Color(0, 0, 0, 0.55 * a))
+	if a <= 0.0:
+		return
+	var sk: Dictionary = SKINS[skin_index]
+	var s := 0.9 + 0.1 * _ease_out_cubic(a)
+	draw_set_transform(Vector2(360, 630), 0.0, Vector2(s, s))
 	var sb := StyleBoxFlat.new()
-	var c := col
-	if hovered:
-		c = col.lightened(0.18)
+	sb.bg_color = _a(sk.panel, 0.97)
+	sb.set_corner_radius_all(30)
+	sb.border_color = Color(1, 1, 1, 0.12 * a)
+	sb.set_border_width_all(2)
+	sb.shadow_color = Color(0, 0, 0, 0.40 * a)
+	sb.shadow_size = 22
+	sb.shadow_offset = Vector2(0, 10)
+	draw_style_box(sb, Rect2(-290, -300, 580, 600))
+	if overlay_mode == "life":
+		_text_local(-190, "NO MOVES LEFT", 44, C_CREAM, true, 8, a)
+		_text_local(-138, "Use a life to keep going?", 24, _a(C_CREAM, 0.80), false, 0, a)
+		_text_local(-96, "SCORE", 18, _a(C_CREAM, 0.55), false, 0, a)
+		_text_local(-30, str(roundi(display_score)), 72, sk.accent, true, 10, a)
+		_text_local(14, "%d LIFE%s LEFT" % [lives, "" if lives == 1 else "S"], 18, _a(C_CREAM, 0.65), false, 0, a)
+		_draw_overlay_btn(Rect2(-200, 40, 400, 104), "ove_primary", btn_tex["green"], "USE A LIFE", 34, C_DARK, a)
+		_draw_overlay_btn(Rect2(-115, 166, 230, 72), "ove_secondary", btn_tex["dark"], "GIVE UP", 24, C_CREAM, a)
+	else:
+		_text_local(-190, "GAME OVER", 50, C_CREAM, true, 10, a)
+		_text_local(-130, "YOUR SCORE", 20, _a(C_CREAM, 0.60), false, 0, a)
+		_text_local(-40, str(roundi(display_score)), 76, sk.accent, true, 10, a)
+		_text_local(22, "BEST  %d" % best, 24, _a(C_CREAM, 0.78), false, 0, a)
+		_draw_overlay_btn(Rect2(-200, 64, 400, 104), "ove_primary", btn_tex["green"], "PLAY AGAIN", 34, C_DARK, a)
+		_draw_overlay_btn(Rect2(-115, 186, 230, 72), "ove_secondary", btn_tex["dark"], "MAIN MENU", 24, C_CREAM, a)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+func _draw_settings() -> void:
+	var sk: Dictionary = SKINS[skin_index]
+	var sid: String = sk.id
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 148, "SETTINGS", 54, C_CREAM, true, 10)
+	# audio panel
+	draw_style_box(_panel_sb, Rect2(60, 190, 600, 292))
+	_text(HORIZONTAL_ALIGNMENT_LEFT, 100, -1, 250, "MUSIC", 26, C_CREAM, true, 0)
+	_text(HORIZONTAL_ALIGNMENT_RIGHT, 220, 400, 250, "%d%%" % roundi(music_volume * 100.0), 20, _a(C_CREAM, 0.6), false, 0)
+	_draw_slider(R_MUSIC_TRACK, music_volume)
+	_text(HORIZONTAL_ALIGNMENT_LEFT, 100, -1, 350, "SOUND EFFECTS", 26, C_CREAM, true, 0)
+	_text(HORIZONTAL_ALIGNMENT_RIGHT, 220, 400, 350, "%d%%" % roundi(sfx_volume * 100.0), 20, _a(C_CREAM, 0.6), false, 0)
+	_draw_slider(R_SFX_TRACK, sfx_volume)
+	_text(HORIZONTAL_ALIGNMENT_LEFT, 100, -1, 452, "VIBRATION", 26, C_CREAM, true, 0)
+	_draw_switch(R_VIBRATION)
+	# skin panel
+	draw_style_box(_panel_sb, Rect2(60, 500, 600, 380))
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 556, "BLOCK SKIN", 22, _a(C_CREAM, 0.65), false, 0)
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 626, str(sk.name).to_upper(), 38, C_CREAM, true, 8)
+	var pop := 0.0
+	if skin_pop_t < 0.3:
+		pop = sin(skin_pop_t / 0.3 * PI) * 0.12
+	draw_set_transform(Vector2(360, 760), 0.0, Vector2(1.0 + pop, 1.0 + pop))
+	for i in 4:
+		var rx := -66.0 + float(i % 2) * 66.0
+		var ry := -66.0 + float(i / 2) * 66.0
+		draw_texture_rect(skin_tex[sid][i % 4], Rect2(rx, ry, 66, 66), false)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	_draw_arrow(R_SKIN_LEFT, true, "skin_l")
+	_draw_arrow(R_SKIN_RIGHT, false, "skin_r")
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 862, "tap arrows to change", 18, _a(C_CREAM, 0.4), false, 0)
+	_draw_btn(R_SETTINGS_BACK, "back", btn_tex["orange"], "BACK", 32, C_CREAM, 1.0)
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 1216, "Changes are saved automatically", 18, _a(C_CREAM, 0.4), false, 0)
+
+func _draw_slider(track: Rect2, value: float) -> void:
+	draw_style_box(_track_sb, track)
+	var fw := track.size.x * clampf(value, 0.0, 1.0)
+	if fw > 2.0:
+		draw_style_box(_fill_sb, Rect2(track.position, Vector2(fw, track.size.y)))
+	var cx := track.position.x + track.size.x * clampf(value, 0.0, 1.0)
+	var cy := track.position.y + track.size.y * 0.5
+	draw_circle(Vector2(cx, cy + 4), 22.0, Color(0.1, 0.03, 0.02, 0.45))
+	draw_circle(Vector2(cx, cy), 22.0, C_CREAM)
+	draw_circle(Vector2(cx - 7, cy - 7), 7.0, Color(1, 1, 1, 0.55))
+
+func _draw_switch(rect: Rect2) -> void:
+	var sk: Dictionary = SKINS[skin_index]
+	var on := clampf(vib_anim, 0.0, 1.0)
+	var sb := StyleBoxFlat.new()
+	var c := Color(0.16, 0.06, 0.04, 0.75).lerp(Color(sk.accent.r, sk.accent.g, sk.accent.b, 0.90), on)
 	sb.bg_color = c
-	sb.set_corner_radius_all(26)
-	draw_style_box(sb, OVERLAY_BTN)
-	draw_string(ThemeDB.fallback_font, Vector2(OVERLAY_BTN.position.x, OVERLAY_BTN.position.y + 60), label, HORIZONTAL_ALIGNMENT_CENTER, OVERLAY_BTN.size.x, 26, Color(0.05, 0.06, 0.15))
+	sb.set_corner_radius_all(28)
+	draw_style_box(sb, rect)
+	var kx := rect.position.x + 28.0 + (rect.size.x - 56.0) * on
+	var ky := rect.position.y + rect.size.y * 0.5
+	draw_circle(Vector2(kx, ky + 3), 21.0, Color(0, 0, 0, 0.30))
+	draw_circle(Vector2(kx, ky), 21.0, C_CREAM)
+	draw_circle(Vector2(kx - 6, ky - 6), 6.0, Color(1, 1, 1, 0.6))
+
+func _draw_arrow(rect: Rect2, left: bool, key: String) -> void:
+	var h := float(hover_anim.get(key, 0.0))
+	var c := rect.get_center()
+	var s := 1.0 + 0.12 * h
+	draw_set_transform(c, 0.0, Vector2(s, s))
+	var pts := PackedVector2Array([Vector2(13, -24), Vector2(-14, 0), Vector2(13, 24)])
+	if not left:
+		pts = PackedVector2Array([Vector2(-13, -24), Vector2(14, 0), Vector2(-13, 24)])
+	draw_polyline(pts, Color(0.18, 0.06, 0.03, 0.35), 9.0, true)
+	draw_polyline(pts, C_CREAM, 7.0, true)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 # ---------------------------------------------------------------- self test / shots
 
@@ -579,10 +1251,110 @@ func _run_selftest() -> void:
 	print("SELFTEST waves=%d fails=%d shapes=%d" % [waves, fails, d.shapes.size()])
 	get_tree().quit(1 if fails > 0 else 0)
 
+func _anchor_from_mask(piece: Dictionary, mask: int) -> Vector2i:
+	for y in range(0, 9 - piece.h):
+		for x in range(0, 9 - piece.w):
+			var a := Vector2i(x, y)
+			if _placement_mask(piece, a) == mask:
+				return a
+	return Vector2i(-1, -1)
+
+func _run_machinetest() -> void:
+	_start_run()
+	var placed := 0
+	var revives := 0
+	var last_score := 0
+	var result := "timeout"
+	for step in 4000:
+		if game_over:
+			if lives > 0 and overlay_mode == "life":
+				revives += 1
+				_use_life()
+				_clear_overlay()
+				continue
+			result = "finished"
+			break
+		var did := false
+		for i in 3:
+			if hand_used[i]:
+				continue
+			var ps := dealer.placements(hand[i], board)
+			if ps.is_empty():
+				continue
+			var anchor := _anchor_from_mask(hand[i], ps[0])
+			if anchor.x < 0:
+				continue
+			_place_piece(i, anchor)
+			placed += 1
+			did = true
+			break
+		if not did:
+			_game_over()
+		if score < last_score:
+			print("MACHINETEST FAIL: score went down")
+			get_tree().quit(1)
+			return
+		last_score = score
+	print("MACHINETEST result=%s placed=%d revives=%d score=%d lives=%d" % [result, placed, revives, score, lives])
+	get_tree().quit(0)
+
+func _setup_shot_state(args: PackedStringArray) -> void:
+	trans_alpha = 0.0
+	transitioning = false
+	enter_t = 1.0
+	screen = Screen.MENU
+	for a in args:
+		if a.begins_with("--skin="):
+			skin_index = clampi(int(a.substr(7)), 0, SKINS.size() - 1)
+			_apply_skin()
+	if args.has("--demo") or args.has("--over") or args.has("--over2") or args.has("--fx"):
+		screen = Screen.GAME
+		_start_run()
+		_demo_board()
+		if args.has("--fx"):
+			var cells: Array = []
+			var cis: Array = []
+			for y in 8:
+				for x in 8:
+					var ci2: int = y * 8 + x
+					if board & (1 << ci2):
+						cells.append(ci2)
+						cis.append(colors[ci2])
+					if cells.size() >= 10:
+						break
+				if cells.size() >= 10:
+					break
+			_burst(cells, cis)
+			for ci2 in cells:
+				board &= ~(1 << ci2)
+				colors[ci2] = -1
+			clear_anims.append({"cells": cells, "cis": cis, "t": 0.06, "dur": 0.5})
+			combo = 3
+			_show_callout(3)
+			score_pulse = 1.0
+			shake = 2.5
+			rings.append({"pos": Vector2(360, 514), "t": 0.05, "max": 0.45})
+		if args.has("--over"):
+			_game_over()
+		elif args.has("--over2"):
+			lives = 0
+			_game_over()
+		if args.has("--settings"):
+			screen = Screen.SETTINGS
+			settings_return = Screen.GAME
+			enter_t = 1.0
+	elif args.has("--settings"):
+		screen = Screen.SETTINGS
+		settings_return = Screen.MENU
+
 func _auto_shot() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
-	await get_tree().create_timer(0.7).timeout
+	var delay := 1.0
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--shot-delay="):
+			delay = float(a.substr(13))
+	await get_tree().create_timer(delay).timeout
 	var path := "res://shot.png"
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shot="):

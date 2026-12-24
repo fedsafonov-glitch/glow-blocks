@@ -1,4 +1,6 @@
 .godot/
 shot.png
+/*.png
+/*.png.import
 *.tmp
 *.log

@@ -9,16 +9,7 @@ extends RefCounted
 const N := 8
 const COL0 := 0x0101010101010101
 
-const PALETTE := [
-	Color(0.25, 0.85, 0.98),
-	Color(0.98, 0.38, 0.66),
-	Color(0.99, 0.82, 0.30),
-	Color(0.38, 0.92, 0.56),
-	Color(0.68, 0.46, 0.99),
-	Color(0.98, 0.60, 0.30),
-	Color(0.38, 0.56, 0.98),
-	Color(0.98, 0.36, 0.42),
-]
+const COLOR_VARIANTS := 4
 
 var rng := RandomNumberGenerator.new()
 var shapes: Array = []
@@ -120,7 +111,7 @@ func _make_shape(cells: Array) -> Dictionary:
 		"w": w,
 		"h": h,
 		"rel": rel,
-		"col": PALETTE[shapes.size() % PALETTE.size()],
+		"ci": shapes.size() % COLOR_VARIANTS,
 		"count": count,
 		"weight": weight,
 	}

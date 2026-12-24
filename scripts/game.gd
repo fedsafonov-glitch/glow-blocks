@@ -174,6 +174,7 @@ var voice_streams: Dictionary = {}
 var _shot_mode: bool = false
 var _no_persist: bool = false
 var _touch_index: int = -1
+var _force_mobile_layout: bool = false
 var _layout_scale: float = 1.0
 var _visible_stage_rect: Rect2 = Rect2(0, 0, W, H)
 var _tray_hit_grow: float = 14.0
@@ -187,7 +188,9 @@ func _ready() -> void:
 	for a in args:
 		if a.begins_with("--shot="):
 			_shot_mode = true
+	_force_mobile_layout = args.has("--mobile") or args.has("--mobiletest")
 	_no_persist = _shot_mode or args.has("--selftest") or args.has("--machinetest") or args.has("--mobiletest")
+	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND if _is_mobile_layout() else Window.CONTENT_SCALE_ASPECT_KEEP
 	for a in args:
 		if a.begins_with("--lang="):
 			_lang_fixed = a.substr(7).to_lower()
@@ -804,13 +807,19 @@ func _apply_mobile_layout() -> void:
 	var vp := get_viewport_rect().size
 	if vp.x <= 0.0 or vp.y <= 0.0:
 		return
+	var mobile := _is_mobile_layout()
 	var k := 1.0
-	if vp.y > H + 40.0 and vp.x <= W + 1.0:
-		k = clampf(vp.y / H, 1.0, 1.17)
-	scale = Vector2(k, k)
-	position = Vector2((vp.x - W * k) * 0.5, (vp.y - H * k) * 0.5)
+	if mobile:
+		if vp.y > H + 40.0 and vp.x <= W + 1.0:
+			k = clampf(vp.y / H, 1.0, 1.17)
+		scale = Vector2(k, k)
+		position = Vector2((vp.x - W * k) * 0.5, (vp.y - H * k) * 0.5)
+		_visible_stage_rect = Rect2(-position / k, vp / k)
+	else:
+		scale = Vector2.ONE
+		position = Vector2.ZERO
+		_visible_stage_rect = Rect2(0, 0, W, H)
 	_layout_scale = k
-	_visible_stage_rect = Rect2(-position / k, vp / k)
 	var left := -position.x / k
 	var right := left + vp.x / k
 	R_GEAR = Rect2(636, 10, 76, 76)
@@ -820,7 +829,7 @@ func _apply_mobile_layout() -> void:
 	_tray_hit_grow = 14.0
 	_best_icon_center = Vector2(43, 47)
 	_best_text_x = 74.0
-	if k > 1.001:
+	if mobile and k > 1.001:
 		R_UNDO = Rect2(left + 2.0, 82.0, 84.0, 84.0)
 		R_GEAR = Rect2(right - 8.0 - 96.0, 8.0, 96.0, 96.0)
 		R_REROLL = Rect2(right - 8.0 - 84.0 - 12.0, 798.0, 84.0, 84.0)
@@ -830,10 +839,15 @@ func _apply_mobile_layout() -> void:
 		var half := 99.0
 		SLOT_X = [left + half, 360.0, right - half]
 
+func _is_mobile_layout() -> bool:
+	return OS.has_feature("mobile") or _force_mobile_layout
+
 func _stage_pos(screen_pos: Vector2) -> Vector2:
 	return (screen_pos - position) / scale
 
 func _drag_lift(piece: Dictionary) -> float:
+	if not _is_mobile_layout():
+		return 26.0
 	return DRAG_CLEARANCE + float(piece.h) * BOARD_CELL * 0.5 * 1.06
 
 func _play_pressed() -> void:

@@ -1252,17 +1252,7 @@ func _draw_undo_button() -> void:
 	var s := 1.0 + 0.06 * h
 	var c := R_UNDO.get_center()
 	var a := 1.0 if enabled else 0.35
-	draw_set_transform(c, 0.0, Vector2(s, s))
-	draw_texture_rect(tile_tex["blue"], Rect2(-R_UNDO.size * 0.5, R_UNDO.size), false, Color(1, 1, 1, a))
-	var outline := Color(0.12, 0.04, 0.02, 0.55 * a)
-	var arrow := Color(1.0, 0.96, 0.86, a)
-	draw_line(Vector2(14, 0), Vector2(-10, 0), outline, 9.0, true)
-	draw_line(Vector2(3, -13), Vector2(-10, 0), outline, 9.0, true)
-	draw_line(Vector2(3, 13), Vector2(-10, 0), outline, 9.0, true)
-	draw_line(Vector2(14, 0), Vector2(-10, 0), arrow, 5.5, true)
-	draw_line(Vector2(3, -13), Vector2(-10, 0), arrow, 5.5, true)
-	draw_line(Vector2(3, 13), Vector2(-10, 0), arrow, 5.5, true)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	_draw_emoji("⬅️", c, 44, a, s)
 	var bc := R_UNDO.position + Vector2(R_UNDO.size.x - 4.0, 4.0)
 	draw_circle(bc + Vector2(0, 2), 12.5, Color(0, 0, 0, 0.35))
 	draw_circle(bc, 12.0, SKINS[skin_index].accent)
@@ -1274,25 +1264,7 @@ func _draw_reroll_button() -> void:
 	var s := 1.0 + 0.06 * h
 	var c := R_REROLL.get_center()
 	var a := 1.0 if enabled else 0.35
-	draw_set_transform(c, 0.0, Vector2(s, s))
-	draw_texture_rect(tile_tex["pink"], Rect2(-R_REROLL.size * 0.5, R_REROLL.size), false, Color(1, 1, 1, a))
-	var outline := Color(0.12, 0.04, 0.02, 0.55 * a)
-	var arrow := Color(1.0, 0.96, 0.86, a)
-	var radius := 13.0
-	var a0 := -0.85 * PI
-	var a1 := 1.05 * PI
-	draw_arc(Vector2.ZERO, radius, a0, a1, 32, outline, 9.0, true)
-	draw_arc(Vector2.ZERO, radius, a0, a1, 32, arrow, 5.5, true)
-	var tip := Vector2(cos(a1), sin(a1)) * radius
-	var tangent := Vector2(-sin(a1), cos(a1))
-	var normal := Vector2(cos(a1), sin(a1))
-	var p1 := tip - tangent * 8.0 + normal * 6.0
-	var p2 := tip - tangent * 8.0 - normal * 6.0
-	draw_line(tip, p1, outline, 9.0, true)
-	draw_line(tip, p2, outline, 9.0, true)
-	draw_line(tip, p1, arrow, 5.5, true)
-	draw_line(tip, p2, arrow, 5.5, true)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	_draw_emoji("🔄", c, 42, a, s)
 	var bc := R_REROLL.position + Vector2(R_REROLL.size.x - 4.0, 4.0)
 	draw_circle(bc + Vector2(0, 2), 12.5, Color(0, 0, 0, 0.35))
 	draw_circle(bc, 12.0, SKINS[skin_index].accent)

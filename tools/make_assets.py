@@ -420,6 +420,7 @@ def make_logo():
 if __name__ == "__main__":
     make_blocks()
     make_buttons()
+    save(make_tile(128, 128, (255, 255, 255), 0.20, 0.045), "ui", "block_white.png")
     save(make_heart(256, empty=False), "ui", "heart.png")
     save(make_heart(256, empty=True), "ui", "heart_empty.png")
     save(make_crown(256), "ui", "crown.png")

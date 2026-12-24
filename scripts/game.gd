@@ -130,6 +130,7 @@ var empty_tex: Dictionary = {}
 var tex_logo: Texture2D
 var tex_diamond: Texture2D
 var tex_spark: Texture2D
+var tex_white: Texture2D
 var tile_tex: Dictionary = {}
 var font_regular: Font
 var font_bold: Font
@@ -264,6 +265,7 @@ func _load_textures() -> void:
 	tex_logo = load("res://assets/ui/logo.png")
 	tex_diamond = load("res://assets/ui/diamond.png")
 	tex_spark = load("res://assets/ui/spark.png")
+	tex_white = load("res://assets/ui/block_white.png")
 	for n in ["green", "orange", "dark", "blue", "pink"]:
 		tile_tex[n] = load("res://assets/ui/tile_%s.png" % n)
 
@@ -328,7 +330,9 @@ func _save_progress() -> void:
 
 func _setup_audio() -> void:
 	for n in ["pick", "place", "clear", "combo", "gameover", "revive"]:
-		var path := "res://assets/sounds/%s.wav" % n
+		var path := "res://assets/sounds/%s.%s" % [n, "ogg" if n == "place" else "wav"]
+		if n == "place" and not ResourceLoader.exists(path):
+			path = "res://assets/sounds/place.wav"
 		if ResourceLoader.exists(path):
 			var p := AudioStreamPlayer.new()
 			p.stream = load(path)
@@ -506,7 +510,7 @@ func _place_piece(idx: int, anchor: Vector2i) -> void:
 		var gained := lines * 10 * combo
 		_add_score(gained)
 		_show_callout(lines)
-		clear_anims.append({"cells": cleared, "cis": cis, "t": 0.0, "dur": 0.26})
+		clear_anims.append({"cells": cleared, "cis": cis, "t": 0.0, "dur": 0.32})
 		shake = minf(3.0, 1.0 + lines * 0.6)
 		_sfx("clear")
 		if combo >= 2:
@@ -664,6 +668,8 @@ func _to_menu() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if _shot_mode:
+		return
 	if event is InputEventMouseMotion:
 		mouse_pos = event.position
 		if dragging_slider >= 0:
@@ -965,6 +971,24 @@ func _draw_emoji(emoji: String, center: Vector2, size: int, alpha := 1.0, scale 
 	draw_string(emoji_font, base, emoji, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(1, 1, 1, alpha))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
+func _draw_rainbow_cell(r: Rect2, hue: float, alpha: float) -> void:
+	var c := Color.from_hsv(hue, 0.82, 1.0)
+	c.a = alpha
+	draw_texture_rect(tex_white, r, false, c)
+
+func _draw_rainbow_line(full: int, boff: Vector2, t: float) -> void:
+	var alpha := 0.58 + 0.10 * sin(t * 7.0)
+	for y in 8:
+		if (full & (0xFF << (y * 8))) == (0xFF << (y * 8)):
+			for x in 8:
+				var r := Rect2(BOARD_ORIGIN + Vector2(x, y) * BOARD_CELL + boff, Vector2(BOARD_CELL, BOARD_CELL)).grow(-1)
+				_draw_rainbow_cell(r, fposmod(t * 1.1 + float(x) * 0.11 + float(y) * 0.03, 1.0), alpha)
+	for x in 8:
+		if (full & (DealerClass.COL0 << x)) == (DealerClass.COL0 << x):
+			for y in 8:
+				var r := Rect2(BOARD_ORIGIN + Vector2(x, y) * BOARD_CELL + boff, Vector2(BOARD_CELL, BOARD_CELL)).grow(-1)
+				_draw_rainbow_cell(r, fposmod(t * 1.1 + float(y) * 0.11 + float(x) * 0.03, 1.0), alpha)
+
 func _button_segments(width: float) -> int:
 	if width >= 300.0:
 		return 4
@@ -1135,12 +1159,15 @@ func _draw_game() -> void:
 			var idx: int = cells[k]
 			var r := Rect2(BOARD_ORIGIN + Vector2(idx % 8, idx / 8) * BOARD_CELL + boff, Vector2(BOARD_CELL, BOARD_CELL)).grow(-1)
 			var tex: Texture2D = skin_tex[sid][int(cis[k]) % COLOR_COUNT]
-			if age < 0.06:
-				var f := age / 0.06
+			if age < 0.12:
 				draw_texture_rect(tex, r, false)
-				draw_rect(Rect2(r.position + Vector2(6, 6), r.size - Vector2(12, 12)), Color(1, 1, 1, 0.9 * (1.0 - f)))
+				var x := idx % 8
+				var y := idx / 8
+				var hue := fposmod(game_time * 1.2 + float(x + y) * 0.10, 1.0)
+				var ra := 0.62 + 0.12 * sin(game_time * 9.0 + float(x + y) * 0.7)
+				_draw_rainbow_cell(r, hue, ra)
 			else:
-				var p := clampf((age - 0.06) / (float(ca.dur) - 0.06), 0.0, 1.0)
+				var p := clampf((age - 0.12) / (float(ca.dur) - 0.12), 0.0, 1.0)
 				var sc3 := 1.06 * (1.0 - _ease_out_cubic(p))
 				draw_set_transform(r.get_center(), 0.0, Vector2(sc3, sc3))
 				draw_texture_rect(tex, Rect2(-r.size * 0.5, r.size), false, Color(1, 1, 1, 1.0 - p))
@@ -1165,18 +1192,11 @@ func _draw_game() -> void:
 		var anchor := _drag_anchor(p, center)
 		if _can_place(p, anchor):
 			var full := _full_lines(board | _placement_mask(p, anchor))
-			if full != 0:
-				for y in 8:
-					if full & (0xFF << (y * 8)):
-						var rr := Rect2(BOARD_ORIGIN + Vector2(0, y * BOARD_CELL) + boff, Vector2(560, BOARD_CELL))
-						draw_rect(rr, Color(1, 1, 1, 0.14))
-				for x in 8:
-					if full & (DealerClass.COL0 << x):
-						var rr := Rect2(BOARD_ORIGIN + Vector2(x * BOARD_CELL, 0) + boff, Vector2(BOARD_CELL, 560))
-						draw_rect(rr, Color(1, 1, 1, 0.14))
 			for c in p.cells:
 				var r := Rect2(BOARD_ORIGIN + Vector2(anchor.x + c.x, anchor.y + c.y) * BOARD_CELL + boff, Vector2(BOARD_CELL, BOARD_CELL)).grow(-1)
 				draw_texture_rect(skin_tex[sid][int(p.ci) % COLOR_COUNT], r, false, Color(1, 1, 1, 0.38))
+			if full != 0:
+				_draw_rainbow_line(full, boff, game_time)
 		draw_set_transform(center, 0.0, Vector2(1.06, 1.06))
 		_draw_piece(p, Vector2.ZERO, BOARD_CELL, 1.0)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
@@ -1443,10 +1463,29 @@ func _setup_shot_state(args: PackedStringArray) -> void:
 			_apply_skin()
 		elif a.begins_with("--best="):
 			best = int(a.substr(7))
-	if args.has("--demo") or args.has("--over") or args.has("--over2") or args.has("--fx"):
+	if args.has("--demo") or args.has("--over") or args.has("--over2") or args.has("--fx") or args.has("--hover"):
 		screen = Screen.GAME
 		_start_run()
 		_demo_board()
+		if args.has("--hover"):
+			board = 0
+			colors.fill(-1)
+			for x in range(0, 7):
+				var ci3: int = 3 * 8 + x
+				board |= 1 << ci3
+				colors[ci3] = x % COLOR_COUNT
+			for piece in dealer.shapes:
+				if int(piece.count) == 1:
+					hand = [piece, piece, piece]
+					break
+			hand_used = [false, false, false]
+			drag_index = 0
+			drag_pick = Vector2.ZERO
+			var hover_center := BOARD_ORIGIN + Vector2(7, 3) * BOARD_CELL + Vector2(BOARD_CELL, BOARD_CELL) * 0.5
+			mouse_pos = hover_center + Vector2(0, 26)
+			score = 1280
+			display_score = 1280.0
+			wave_t = 1.0
 		if args.has("--fx"):
 			var cells: Array = []
 			var cis: Array = []
@@ -1464,7 +1503,7 @@ func _setup_shot_state(args: PackedStringArray) -> void:
 			for ci2 in cells:
 				board &= ~(1 << ci2)
 				colors[ci2] = -1
-			clear_anims.append({"cells": cells, "cis": cis, "t": 0.06, "dur": 0.26})
+			clear_anims.append({"cells": cells, "cis": cis, "t": 0.06, "dur": 0.32})
 			combo = 3
 			_show_callout(4)
 			score_pulse = 1.0

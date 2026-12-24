@@ -13,11 +13,13 @@ const TRAY_Y := 1014.0
 const SLOT_X: Array[float] = [120.0, 360.0, 600.0]
 const MAX_LIVES := 2
 const MAX_UNDOS := 2
+const MAX_REROLLS := 2
 const COLOR_COUNT := 6
 const CFG_PATH := "user://glowblocks.cfg"
 
 const R_GEAR := Rect2(636, 10, 76, 76)
 const R_UNDO := Rect2(24, 82, 60, 60)
+const R_REROLL := Rect2(648, 830, 56, 56)
 const R_MENU_PLAY := Rect2(160, 640, 400, 120)
 const R_MENU_SETTINGS := Rect2(190, 800, 340, 92)
 const R_SETTINGS_BACK := Rect2(170, 930, 380, 96)
@@ -107,6 +109,11 @@ var hand_used: Array = [false, false, false]
 var lives: int = MAX_LIVES
 var undo_left: int = MAX_UNDOS
 var undo_history: Array = []
+var reroll_left: int = MAX_REROLLS
+var reroll_phase: String = ""
+var reroll_t: float = 0.0
+var reroll_old_hand: Array = []
+var reroll_old_used: Array = []
 var score: int = 0
 var display_score: float = 0.0
 var best: int = 0
@@ -186,7 +193,7 @@ func _ready() -> void:
 	_track_sb = StyleBoxFlat.new()
 	_track_sb.bg_color = Color(0.14, 0.05, 0.03, 0.65)
 	_track_sb.set_corner_radius_all(10)
-	for k in ["play", "settings", "back", "gear", "undo", "skin_l", "skin_r", "vibrate", "ove_primary", "ove_secondary"]:
+	for k in ["play", "settings", "back", "gear", "undo", "reroll", "skin_l", "skin_r", "vibrate", "ove_primary", "ove_secondary"]:
 		hover_anim[k] = 0.0
 	if args.has("--selftest"):
 		_run_selftest()
@@ -411,6 +418,11 @@ func _start_run() -> void:
 	lives = MAX_LIVES
 	undo_left = MAX_UNDOS
 	undo_history.clear()
+	reroll_left = MAX_REROLLS
+	reroll_phase = ""
+	reroll_t = 0.0
+	reroll_old_hand.clear()
+	reroll_old_used.clear()
 	game_over = false
 	overlay_mode = ""
 	overlay_t = 0.0
@@ -621,6 +633,22 @@ func _try_undo() -> void:
 	drag_index = -1
 	_sfx("pick")
 
+func _try_reroll() -> void:
+	if reroll_left <= 0 or reroll_phase != "" or game_over or overlay_mode != "" or fever_t > 0.0:
+		return
+	reroll_old_hand = hand.duplicate()
+	reroll_old_used = hand_used.duplicate()
+	wave_t = 1.0
+	hand = dealer.generate_wave(board)
+	hand_used = [false, false, false]
+	reroll_left -= 1
+	undo_history.clear()
+	reroll_phase = "out"
+	reroll_t = 0.0
+	drag_index = -1
+	callout = {}
+	_sfx("pick")
+
 func _game_over() -> void:
 	if game_over:
 		return
@@ -805,6 +833,11 @@ func _on_press(pos: Vector2) -> void:
 		return
 	if fever_t > 0.0:
 		return
+	if reroll_phase != "":
+		return
+	if R_REROLL.has_point(pos):
+		_try_reroll()
+		return
 	if R_UNDO.has_point(pos):
 		_try_undo()
 		return
@@ -833,6 +866,8 @@ func _on_release(pos: Vector2) -> void:
 	if screen != Screen.GAME or overlay_mode != "":
 		return
 	if fever_t > 0.0:
+		return
+	if reroll_phase != "":
 		return
 	if drag_index < 0:
 		return
@@ -978,6 +1013,16 @@ func _process(delta: float) -> void:
 					fever_pieces.remove_at(i)
 		else:
 			fever_pieces.clear()
+	if reroll_phase != "":
+		reroll_t += delta
+		if reroll_phase == "out" and reroll_t >= 0.36:
+			reroll_phase = "in"
+			reroll_t = 0.0
+			reroll_old_hand.clear()
+			reroll_old_used.clear()
+		elif reroll_phase == "in" and reroll_t >= 0.54:
+			reroll_phase = ""
+			reroll_t = 0.0
 	if absf(display_score - float(score)) > 0.4:
 		display_score = lerpf(display_score, float(score), 1.0 - exp(-delta * 9.0))
 	else:
@@ -1044,6 +1089,8 @@ func _process(delta: float) -> void:
 			active = [["gear", R_GEAR]]
 	if screen == Screen.GAME and not transitioning and overlay_mode == "" and fever_t <= 0.0 and undo_left > 0 and not undo_history.is_empty():
 		active.append(["undo", R_UNDO])
+	if screen == Screen.GAME and not transitioning and overlay_mode == "" and fever_t <= 0.0 and reroll_phase == "" and reroll_left > 0:
+		active.append(["reroll", R_REROLL])
 	for item in active:
 		var key: String = item[0]
 		var rect: Rect2 = item[1]
@@ -1221,6 +1268,36 @@ func _draw_undo_button() -> void:
 	draw_circle(bc, 12.0, SKINS[skin_index].accent)
 	draw_string(font_bold, Vector2(bc.x - 30.0, bc.y + 7.0), str(undo_left), HORIZONTAL_ALIGNMENT_CENTER, 60.0, 18, C_DARK)
 
+func _draw_reroll_button() -> void:
+	var enabled := reroll_left > 0 and reroll_phase == "" and not game_over and overlay_mode == "" and fever_t <= 0.0
+	var h := float(hover_anim.get("reroll", 0.0)) if enabled else 0.0
+	var s := 1.0 + 0.06 * h
+	var c := R_REROLL.get_center()
+	var a := 1.0 if enabled else 0.35
+	draw_set_transform(c, 0.0, Vector2(s, s))
+	draw_texture_rect(tile_tex["pink"], Rect2(-R_REROLL.size * 0.5, R_REROLL.size), false, Color(1, 1, 1, a))
+	var outline := Color(0.12, 0.04, 0.02, 0.55 * a)
+	var arrow := Color(1.0, 0.96, 0.86, a)
+	var radius := 13.0
+	var a0 := -0.85 * PI
+	var a1 := 1.05 * PI
+	draw_arc(Vector2.ZERO, radius, a0, a1, 32, outline, 9.0, true)
+	draw_arc(Vector2.ZERO, radius, a0, a1, 32, arrow, 5.5, true)
+	var tip := Vector2(cos(a1), sin(a1)) * radius
+	var tangent := Vector2(-sin(a1), cos(a1))
+	var normal := Vector2(cos(a1), sin(a1))
+	var p1 := tip - tangent * 8.0 + normal * 6.0
+	var p2 := tip - tangent * 8.0 - normal * 6.0
+	draw_line(tip, p1, outline, 9.0, true)
+	draw_line(tip, p2, outline, 9.0, true)
+	draw_line(tip, p1, arrow, 5.5, true)
+	draw_line(tip, p2, arrow, 5.5, true)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var bc := R_REROLL.position + Vector2(R_REROLL.size.x - 4.0, 4.0)
+	draw_circle(bc + Vector2(0, 2), 12.5, Color(0, 0, 0, 0.35))
+	draw_circle(bc, 12.0, SKINS[skin_index].accent)
+	draw_string(font_bold, Vector2(bc.x - 30.0, bc.y + 7.0), str(reroll_left), HORIZONTAL_ALIGNMENT_CENTER, 60.0, 18, C_DARK)
+
 func _draw_hearts() -> void:
 	for i in MAX_LIVES:
 		var rect := Rect2(312.0 + i * 54.0, 26.0, 46.0, 46.0)
@@ -1335,20 +1412,47 @@ func _draw_game() -> void:
 				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if fever_t > 0.0:
 		_draw_fever_board(boff, clampf(fever_t / 0.5, 0.0, 1.0))
-	for i in 3:
-		if hand_used[i] or i >= hand.size() or drag_index == i:
-			continue
-		var p: Dictionary = hand[i]
-		var wd := i * 0.07
-		var wp := clampf((wave_t - wd) / 0.24, 0.0, 1.0)
-		if wp <= 0.0:
-			continue
-		var we := _ease_out_cubic(wp)
-		var center := Vector2(SLOT_X[i], TRAY_Y + (1.0 - we) * 44.0)
-		var ws := 0.82 + 0.18 * we
-		draw_set_transform(center, 0.0, Vector2(ws, ws))
-		_draw_piece(p, Vector2.ZERO, TRAY_CELL, we)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if reroll_phase == "out":
+		for i in 3:
+			if i >= reroll_old_hand.size() or reroll_old_used[i]:
+				continue
+			var p: Dictionary = reroll_old_hand[i]
+			var raw := clampf((reroll_t - float(i) * 0.035) / 0.28, 0.0, 1.0)
+			var e := _ease_out_cubic(raw)
+			var center := Vector2(SLOT_X[i], TRAY_Y - 230.0 * e)
+			var ws := 1.0 - 0.15 * raw
+			draw_set_transform(center, 0.0, Vector2(ws, ws))
+			_draw_piece(p, Vector2.ZERO, TRAY_CELL, 1.0 - raw)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	elif reroll_phase == "in":
+		for i in 3:
+			if i >= hand.size() or hand_used[i]:
+				continue
+			var p: Dictionary = hand[i]
+			var raw := clampf((reroll_t - float(i) * 0.06) / 0.40, 0.0, 1.0)
+			if raw <= 0.0:
+				continue
+			var e := _ease_out_cubic(raw)
+			var center := Vector2(SLOT_X[i], TRAY_Y + (1.0 - e) * 260.0)
+			var ws := 0.85 + 0.15 * e
+			draw_set_transform(center, 0.0, Vector2(ws, ws))
+			_draw_piece(p, Vector2.ZERO, TRAY_CELL, raw)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	else:
+		for i in 3:
+			if hand_used[i] or i >= hand.size() or drag_index == i:
+				continue
+			var p: Dictionary = hand[i]
+			var wd := i * 0.07
+			var wp := clampf((wave_t - wd) / 0.24, 0.0, 1.0)
+			if wp <= 0.0:
+				continue
+			var we := _ease_out_cubic(wp)
+			var center := Vector2(SLOT_X[i], TRAY_Y + (1.0 - we) * 44.0)
+			var ws := 0.82 + 0.18 * we
+			draw_set_transform(center, 0.0, Vector2(ws, ws))
+			_draw_piece(p, Vector2.ZERO, TRAY_CELL, we)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if drag_index >= 0 and drag_index < hand.size():
 		var p: Dictionary = hand[drag_index]
 		var center := mouse_pos - drag_pick + Vector2(0, -26)
@@ -1379,6 +1483,7 @@ func _draw_game() -> void:
 		_draw_fever_pieces(clampf(fever_t / 0.5, 0.0, 1.0))
 	_draw_best_badge()
 	_draw_undo_button()
+	_draw_reroll_button()
 	_draw_hearts()
 	_draw_gear()
 	draw_texture_rect(tex_diamond, Rect2(272, 64, 176, 176), false, Color(1, 1, 1, 0.24 + 0.05 * sin(game_time * 2.2)))
@@ -1557,6 +1662,11 @@ func _anchor_from_mask(piece: Dictionary, mask: int) -> Vector2i:
 	return Vector2i(-1, -1)
 
 func _run_machinetest() -> void:
+	if not _test_reroll():
+		print("MACHINETEST FAIL: reroll")
+		get_tree().quit(1)
+		return
+	print("MACHINETEST reroll=ok")
 	if not _test_undo():
 		print("MACHINETEST FAIL: undo")
 		get_tree().quit(1)
@@ -1652,6 +1762,14 @@ func _test_undo() -> bool:
 		return moved and board == before_board and score == before_score and same_used and undo_left == MAX_UNDOS - 1
 	return false
 
+func _test_reroll() -> bool:
+	_start_run()
+	screen = Screen.GAME
+	transitioning = false
+	overlay_mode = ""
+	_try_reroll()
+	return reroll_left == MAX_REROLLS - 1 and reroll_phase == "out" and reroll_old_hand.size() == 3 and hand.size() == 3 and not hand_used[0] and undo_history.is_empty()
+
 func _setup_shot_state(args: PackedStringArray) -> void:
 	trans_alpha = 0.0
 	transitioning = false
@@ -1663,7 +1781,7 @@ func _setup_shot_state(args: PackedStringArray) -> void:
 			_apply_skin()
 		elif a.begins_with("--best="):
 			best = int(a.substr(7))
-	if args.has("--demo") or args.has("--over") or args.has("--over2") or args.has("--fx") or args.has("--hover") or args.has("--fever"):
+	if args.has("--demo") or args.has("--over") or args.has("--over2") or args.has("--fx") or args.has("--hover") or args.has("--fever") or args.has("--reroll"):
 		screen = Screen.GAME
 		_start_run()
 		_demo_board()
@@ -1694,6 +1812,8 @@ func _setup_shot_state(args: PackedStringArray) -> void:
 			wave_t = 1.0
 			_show_callout(8)
 			_start_fever()
+		if args.has("--reroll"):
+			_try_reroll()
 		if args.has("--fx"):
 			var cells: Array = []
 			var cis: Array = []

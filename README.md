@@ -164,6 +164,7 @@ scripts/game.gd        меню, игра, настройки, жизни, ан�
 scripts/dealer.gd      формы, честный генератор троек, проверка решаемости
 tools/make_assets.py   генерация блоков, кнопок, иконок, логотипа
 tools/make_audio.py    синтез SFX и музыкального цикла
+LICENSE                лицензия MIT
 assets/ui/             сгенерированные UI-ассеты
 assets/blocks/         7 скинов × 6 цветов + пустые клетки
 assets/fonts/          Fredoka (OFL) + лицензия
@@ -171,8 +172,10 @@ assets/sounds/         сгенерированные звуки
 docs/                  скриншоты для README
 ```
 
-## Авторские права
+## Лицензия
 
-Звук, графика и название проекта — собственные. Вдохновение жанром и
-настроением, но никакие чужие спрайты, звуки, шрифты или ресурсы не
-используются. Fredoka распространяется по SIL Open Font License.
+Код и собственные ассеты игры распространяются по лицензии MIT — см.
+[LICENSE](LICENSE). Шрифт Fredoka — по SIL Open Font License
+(`assets/fonts/OFL-Fredoka.txt`), звуки Kenney Interface Sounds — CC0
+(`assets/sounds/Kenney-InterfaceSounds-License.txt`). Вдохновение жанром и
+настроением; чужие спрайты и звуки не используются.

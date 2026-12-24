@@ -172,6 +172,7 @@ var voice_player: AudioStreamPlayer
 var voice_streams: Dictionary = {}
 var _shot_mode: bool = false
 var _no_persist: bool = false
+var _touch_index: int = -1
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -562,7 +563,7 @@ func _place_piece(idx: int, anchor: Vector2i) -> void:
 		var gained := lines * 10 * combo
 		_add_score(gained)
 		_show_callout(lines)
-		if lines == 8:
+		if lines >= 6:
 			_start_fever()
 		clear_anims.append({"cells": cleared, "cis": cis, "t": 0.0, "dur": 0.32})
 		shake = minf(3.0, 1.0 + lines * 0.6)
@@ -602,7 +603,7 @@ func _show_callout(lines: int) -> void:
 	elif lines == 3:
 		key = "great"
 		col = Color(0.76, 1.0, 0.46)
-	elif lines < 8:
+	elif lines < 6:
 		key = "excellent"
 		col = Color(1.0, 0.84, 0.32)
 	else:
@@ -808,6 +809,23 @@ func _to_menu() -> void:
 
 func _input(event: InputEvent) -> void:
 	if _shot_mode:
+		return
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			if _touch_index == -1:
+				_touch_index = event.index
+				mouse_pos = event.position
+				_on_press(mouse_pos)
+		elif event.index == _touch_index:
+			_touch_index = -1
+			mouse_pos = event.position
+			_on_release(mouse_pos)
+		return
+	if event is InputEventScreenDrag:
+		if event.index == _touch_index:
+			mouse_pos = event.position
+			if dragging_slider >= 0:
+				_drag_slider(event.position.x)
 		return
 	if event is InputEventMouseMotion:
 		mouse_pos = event.position
@@ -1716,6 +1734,11 @@ func _run_machinetest() -> void:
 		get_tree().quit(1)
 		return
 	print("MACHINETEST drag=ok")
+	if not _test_touch():
+		print("MACHINETEST FAIL: touch")
+		get_tree().quit(1)
+		return
+	print("MACHINETEST touch=ok")
 	_start_run()
 	var placed := 0
 	var revives := 0
@@ -1779,6 +1802,41 @@ func _test_drag() -> bool:
 		return hand_used[i]
 	return false
 
+func _test_touch() -> bool:
+	_start_run()
+	screen = Screen.GAME
+	transitioning = false
+	overlay_mode = ""
+	_touch_index = -1
+	for i in 3:
+		var ps := dealer.placements(hand[i], board)
+		if ps.is_empty():
+			continue
+		var p: Dictionary = hand[i]
+		var anchor := _anchor_from_mask(p, ps[0])
+		if anchor.x < 0:
+			continue
+		var tray_center := Vector2(SLOT_X[i], TRAY_Y)
+		var desired := BOARD_ORIGIN + Vector2(anchor.x, anchor.y) * BOARD_CELL + Vector2(p.w, p.h) * BOARD_CELL * 0.5
+		var press := InputEventScreenTouch.new()
+		press.index = 0
+		press.pressed = true
+		press.position = tray_center
+		_input(press)
+		if drag_index != i:
+			continue
+		var drag := InputEventScreenDrag.new()
+		drag.index = 0
+		drag.position = desired + Vector2(0, 26)
+		_input(drag)
+		var release := InputEventScreenTouch.new()
+		release.index = 0
+		release.pressed = false
+		release.position = desired + Vector2(0, 26)
+		_input(release)
+		return hand_used[i]
+	return false
+
 func _test_undo() -> bool:
 	_start_run()
 	screen = Screen.GAME
@@ -1836,6 +1894,33 @@ func _test_callouts() -> bool:
 		if callout.is_empty() or str(callout.get("text", "")) != expected:
 			print("CALLTEXT n=%d got=%s want=%s" % [n, str(callout.get("text", "")), expected])
 			return false
+	_start_run()
+	screen = Screen.GAME
+	transitioning = false
+	overlay_mode = ""
+	board = 0
+	colors.fill(-1)
+	for y in 3:
+		for x in range(3, 8):
+			board |= 1 << (y * 8 + x)
+			colors[y * 8 + x] = 0
+	for y in range(3, 8):
+		for x in 3:
+			board |= 1 << (y * 8 + x)
+			colors[y * 8 + x] = 0
+	var square: Dictionary = {}
+	var one: Dictionary = {}
+	for s in dealer.shapes:
+		if s.w == 3 and s.h == 3 and s.count == 9:
+			square = s
+		if s.count == 1:
+			one = s
+	hand = [square, one, one]
+	hand_used = [false, false, true]
+	_place_piece(0, Vector2i(0, 0))
+	if callout.is_empty() or str(callout.get("text", "")) != _t("unbelievable") or fever_t <= 0.0:
+		print("CALLTEXT n=6 got=%s fever=%.2f" % [str(callout.get("text", "")), fever_t])
+		return false
 	return true
 
 func _test_voice_assets() -> bool:
@@ -1885,7 +1970,7 @@ func _setup_shot_state(args: PackedStringArray) -> void:
 			score = 37523
 			display_score = 37523.0
 			wave_t = 1.0
-			_show_callout(8)
+			_show_callout(6)
 			_start_fever()
 		if args.has("--reroll"):
 			_try_reroll()

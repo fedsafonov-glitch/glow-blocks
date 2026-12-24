@@ -28,7 +28,7 @@
 
 ![Радужная линия](docs/rainbow.png)
 
-Если выпадает «Потрясающе» (все 8 линий), включается пятисекундный праздник:
+Если выпадает «Потрясающе» (6 и больше линий), включается пятисекундный праздник:
 доска светится радугой, сверху одна за другой падают фигуры, затем всё
 возвращается в норму.
 
@@ -70,13 +70,13 @@
   цветов блоков на тёмно-синем поле.
 - **Пустые клетки почти сливаются с полем**: никаких рамок и «сетки»,
   которые раньше портили вид. Видны только блоки.
-- **Вызовы как в оригинале**: 2 линии — `Good`/`Хорошо`, 3 — `Great`/`Отлично`,
-  4–7 — `Excellent`/`Превосходно`, 8 — `Unbelievable`/`Потрясающе`.
+- **Вызовы за очистку линий**: 2 линии — `Good`/`Хорошо`, 3 — `Great`/`Отлично`,
+  4–5 — `Excellent`/`Превосходно`, 6+ — `Unbelievable`/`Потрясающе`.
   За одну линию слова не показываются.
 - **Озвучка и радуга**: каждое слово произносится мужским восклицательным
   голосом (EN — Guy, RU — Dmitry) и переливается радугой; подсветка-искра
   тоже переливается.
-- **«Потрясающе» — праздник на 5 секунд** при очистке 8 линий за один ход:
+- **«Потрясающе» — праздник на 5 секунд** при очистке 6+ линий за один ход:
   доска светится радугой, сверху одна за другой падают фигуры, ввод на это
   время заблокирован, потом всё приходит в норму.
 - **Эффекты очистки**: линия, которая вот-вот лопнет, сначала радужно
@@ -90,6 +90,8 @@
   что существует порядок, в котором все три можно поставить на поле.
   «Смертельных рук» не бывает по построению. 37 форм, крупные фигуры
   выпадают реже.
+- **Android**: портретная ориентация, сенсорное управление, вибрация,
+  APK под ARM/ARM64, Android 7+.
 - **Ассеты**: глянцевые блоки, кнопки, иконки и логотип генерируются
   `tools/make_assets.py` (Pillow/numpy). Звук установки блока —
   `place.ogg` из Kenney Interface Sounds (CC0, лицензия лежит рядом), остальные
@@ -99,11 +101,13 @@
 
 - Перетаскивание фигур мышью или пальцем.
 - Клик по шестерёнке (или `SETTINGS` в меню) открывает настройки.
-- В настройках флажки/слайдеры перетаскиваются мышью.
+- В настройках флажки/слайдеры перетаскиваются мышью или пальцем.
+- На Android управление идёт через события касания; эмуляция мыши из
+  касаний отключена, чтобы не было двойных нажатий.
 
 ## Запуск
 
-Открыть `project.godot` в Godot 4.7+ (Steam-версия подходит) и нажать F5.
+Открыть `project.godot` в Godot 4.8+ (Steam-версия подходит) и нажать F5.
 
 ```powershell
 & "$env:ProgramFiles(x86)\Steam\steamapps\common\Godot Engine\godot.windows.opt.tools.64.exe" --path .
@@ -123,7 +127,12 @@
 
 ```powershell
 & $godot --headless --path . -- --machinetest
+# MACHINETEST voice=ok
+# MACHINETEST callouts=ok
+# MACHINETEST reroll=ok
+# MACHINETEST undo=ok
 # MACHINETEST drag=ok
+# MACHINETEST touch=ok
 # MACHINETEST result=finished placed=157 revives=2 score=7190 lives=0
 ```
 
@@ -150,13 +159,40 @@ Windows-версия уже собрана: `build/GlowBlocks.exe` (один ф�
 & $godot --headless --path . --export-release "Windows Desktop" "build\GlowBlocks.exe"
 ```
 
-Для Android по-прежнему нужен Android SDK.
+Android-сборка (APK под ARM/ARM64, Android 7+, target SDK 36):
+
+```powershell
+& $godot --headless --path . --export-release "Android" "build\GlowBlocks.apk"
+```
+
+Для неё нужны JDK 17 и Android SDK: `platform-tools`, `platforms;android-36`,
+`build-tools;36.1.0`. Пути задаются в `Editor Settings → Export → Android`.
+Release-подпись настраивается в `Project → Export → Android` (в репозиторий
+ключ и пароль не коммитятся). В APK включено разрешение `VIBRATE`.
+
+Windows-установщик (NSIS, установка в профиль пользователя, без прав
+администратора):
+
+```powershell
+& "F:\Apps\NSIS\nsis-3.13\makensis.exe" installer\glowblocks.nsi
+```
+
+Статическая страница для скачивания лежит в `web/` и раздаётся по адресу
+http://109.248.161.218/glow-blocks/ (nginx, статические файлы).
+
+![Страница скачивания](docs/site.png)
+
+Установщик не подписан, поэтому Windows SmartScreen может предупредить о
+неизвестном издателе: «Подробнее» → «Выполнить в любом случае».
+
+Варианты установки:
 
 1. **Windows**: в Godot `Editor → Manage Export Templates` установить
-   шаблоны 4.7.2, затем `Project → Export → Add… → Windows Desktop`.
-2. **Android**: Android Studio/SDK (platform-tools, build-tools, JDK 17),
-   пути в `Editor Settings → Export → Android`, затем `Add… → Android`.
-   В проекте уже включены портретная ориентация и растяжение `canvas_items`.
+   шаблоны 4.8, затем `Project → Export → Add… → Windows Desktop`.
+2. **Android**: Android Studio/SDK (platform-tools, platforms;android-36,
+   build-tools;36.1.0, JDK 17), пути в `Editor Settings → Export → Android`,
+   затем `Add… → Android`. В проекте уже включены портретная ориентация,
+   растяжение `canvas_items` и обработка касаний.
 3. Сетевые разрешения игре не нужны.
 
 ## Структура
@@ -168,9 +204,12 @@ scripts/game.gd        меню, игра, настройки, жизни, ан�
 scripts/dealer.gd      формы, честный генератор троек, проверка решаемости
 tools/make_assets.py   генерация блоков, кнопок, иконок, логотипа
 tools/make_audio.py    синтез SFX и музыкального цикла
+installer/             NSIS-скрипт и картинки установщика
+web/                   статическая страница с кнопками скачивания
 LICENSE                лицензия MIT
 assets/ui/             сгенерированные UI-ассеты
 assets/blocks/         7 скинов × 6 цветов + пустые клетки
+assets/android/        иконки Android (обычная и adaptive)
 assets/fonts/          Fredoka (OFL) + лицензия
 assets/sounds/         сгенерированные звуки
 assets/voices/         мужские озвучки слов (EN/RU)

@@ -1,0 +1,340 @@
+@font-face {
+  font-family: "Fredoka";
+  src: url("assets/Fredoka.ttf") format("truetype");
+  font-weight: 300 700;
+  font-display: swap;
+}
+
+:root {
+  --cream: #fff5db;
+  --dark: #33100a;
+  --outline: #3b1208;
+  --accent: #cff25e;
+  --panel: rgba(59, 15, 9, 0.78);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  min-height: 100%;
+  margin: 0;
+}
+
+html {
+  background: #63170c;
+}
+
+body {
+  min-height: 100svh;
+  overflow-x: hidden;
+  color: var(--cream);
+  font-family: "Fredoka", "Segoe UI", system-ui, -apple-system, sans-serif;
+  background:
+    radial-gradient(ellipse at 50% 15%, rgba(255, 175, 80, 0.24), transparent 55%),
+    linear-gradient(180deg, #c44726 0%, #9b2914 54%, #63170c 100%);
+  background-attachment: fixed;
+}
+
+#blocks {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 32%, transparent 25%, rgba(45, 9, 4, 0.28) 100%),
+    linear-gradient(180deg, transparent 45%, rgba(35, 7, 3, 0.34) 100%);
+}
+
+.stage {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: min(1080px, 100%);
+  max-width: 100%;
+  min-height: 100svh;
+  margin: 0 auto;
+  padding: clamp(22px, 4vh, 52px) 18px 22px;
+  text-align: center;
+}
+
+.logo {
+  display: block;
+  width: min(640px, 88vw);
+  max-width: 100%;
+  height: auto;
+  filter: drop-shadow(0 12px 20px rgba(34, 7, 3, 0.38));
+  animation: logo-float 5.4s ease-in-out infinite;
+}
+
+@keyframes logo-float {
+  50% {
+    transform: translateY(-6px) rotate(-0.7deg);
+  }
+}
+
+.tagline {
+  margin: 14px 0 22px;
+  color: rgba(255, 245, 219, 0.92);
+  font-size: clamp(16px, 2.3vw, 22px);
+  font-weight: 500;
+  line-height: 1.35;
+  text-shadow: 0 2px 0 rgba(48, 11, 5, 0.55);
+}
+
+.panel {
+  width: min(570px, 100%);
+  max-width: 100%;
+  padding: clamp(18px, 3vw, 28px) clamp(14px, 3vw, 28px) clamp(14px, 2.4vw, 22px);
+  background:
+    linear-gradient(180deg, rgba(83, 24, 13, 0.82), rgba(48, 12, 7, 0.88));
+  border: 2px solid rgba(255, 245, 219, 0.15);
+  border-radius: 32px;
+  box-shadow:
+    0 22px 54px rgba(28, 5, 2, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+}
+
+.downloads {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.download {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: clamp(68px, 9.5vw, 84px);
+  padding: 0;
+  border: 0;
+  border-radius: 18px;
+  overflow: hidden;
+  color: var(--cream);
+  text-decoration: none;
+  outline: none;
+  transition: transform 0.16s ease, filter 0.16s ease;
+}
+
+.download:hover,
+.download:focus-visible {
+  transform: translateY(-3px) scale(1.012);
+  filter: brightness(1.06);
+}
+
+.download:active {
+  transform: translateY(1px) scale(0.992);
+}
+
+.download:focus-visible .tiles i {
+  box-shadow:
+    0 0 0 3px var(--cream),
+    0 7px 0 rgba(20, 4, 2, 0.3);
+}
+
+.tiles {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  gap: 5px;
+  pointer-events: none;
+}
+
+.tiles i {
+  display: block;
+  flex: 1;
+  height: 100%;
+  border-radius: 16px;
+  background-position: center;
+  background-size: 100% 100%;
+  box-shadow: 0 7px 0 rgba(20, 4, 2, 0.28);
+  transition: transform 0.24s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+
+.tiles i:nth-child(2n) {
+  transform: translateY(-4px);
+}
+
+.download:hover .tiles i:nth-child(1),
+.download:hover .tiles i:nth-child(3) {
+  transform: translateY(-3px) rotate(-1deg);
+}
+
+.download:hover .tiles i:nth-child(2),
+.download:hover .tiles i:nth-child(4) {
+  transform: translateY(1px) rotate(1deg);
+}
+
+.download--windows .tiles i {
+  background-image: url("assets/tile_blue.png");
+}
+
+.download--android .tiles i {
+  background-image: url("assets/tile_green.png");
+}
+
+.download__content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(8px, 1.8vw, 14px);
+  height: 100%;
+  padding: 0 16px;
+  color: var(--cream);
+  font-size: clamp(18px, 3.2vw, 28px);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow:
+    0 2px 0 rgba(49, 11, 5, 0.9),
+    2px 0 0 rgba(49, 11, 5, 0.55),
+    -2px 0 0 rgba(49, 11, 5, 0.55);
+}
+
+.platform {
+  flex: none;
+  width: clamp(24px, 3vw, 32px);
+  height: auto;
+  filter: drop-shadow(0 2px 0 rgba(49, 11, 5, 0.55));
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 18px;
+  margin-top: 22px;
+  color: rgba(255, 245, 219, 0.74);
+  font-size: clamp(12px, 1.7vw, 15px);
+  line-height: 1.4;
+}
+
+.meta b {
+  color: var(--cream);
+  font-weight: 600;
+}
+
+.hint {
+  margin: 10px 0 0;
+  color: rgba(255, 245, 219, 0.5);
+  font-size: clamp(11px, 1.5vw, 13px);
+  line-height: 1.45;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.badges li {
+  padding: 7px 14px;
+  color: rgba(255, 245, 219, 0.84);
+  font-size: clamp(12px, 1.7vw, 14px);
+  line-height: 1.2;
+  white-space: nowrap;
+  background: rgba(48, 12, 7, 0.36);
+  border: 1px solid rgba(255, 245, 219, 0.14);
+  border-radius: 999px;
+  text-shadow: 0 1px 0 rgba(40, 8, 4, 0.5);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+}
+
+footer {
+  margin-top: 20px;
+  color: rgba(255, 245, 219, 0.48);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+footer a {
+  color: rgba(255, 245, 219, 0.72);
+  text-underline-offset: 2px;
+}
+
+footer a:hover,
+footer a:focus-visible {
+  color: var(--cream);
+}
+
+@media (max-width: 540px) {
+  .stage {
+    justify-content: flex-start;
+    padding-top: 26px;
+  }
+
+  .logo {
+    width: min(470px, 94vw);
+  }
+
+  .tagline {
+    margin: 10px 0 18px;
+  }
+
+  .panel {
+    border-radius: 26px;
+  }
+
+  .download {
+    height: 68px;
+  }
+
+  .download__content {
+    gap: 8px;
+    padding: 0 10px;
+    font-size: clamp(14px, 4.2vw, 21px);
+  }
+
+  .badges li {
+    padding: 6px 11px;
+  }
+}
+
+@media (max-height: 720px) and (min-width: 700px) {
+  .stage {
+    justify-content: flex-start;
+    padding-top: 18px;
+  }
+
+  .logo {
+    width: min(480px, 70vh);
+  }
+
+  .tagline {
+    margin: 8px 0 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logo {
+    animation: none;
+  }
+
+  .download,
+  .tiles i {
+    transition: none;
+  }
+}

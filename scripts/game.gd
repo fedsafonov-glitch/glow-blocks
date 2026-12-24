@@ -128,15 +128,12 @@ var vib_anim: float = 0.0
 var skin_tex: Dictionary = {}
 var empty_tex: Dictionary = {}
 var tex_logo: Texture2D
-var tex_heart: Texture2D
-var tex_heart_empty: Texture2D
-var tex_crown: Texture2D
-var tex_gear: Texture2D
 var tex_diamond: Texture2D
 var tex_spark: Texture2D
 var tile_tex: Dictionary = {}
 var font_regular: Font
 var font_bold: Font
+var emoji_font: Font
 var _panel_sb: StyleBoxFlat
 var _track_sb: StyleBoxFlat
 var _fill_sb: StyleBoxFlat
@@ -265,10 +262,6 @@ func _load_textures() -> void:
 		skin_tex[sid] = arr
 		empty_tex[sid] = load("res://assets/blocks/%s_empty.png" % sid)
 	tex_logo = load("res://assets/ui/logo.png")
-	tex_heart = load("res://assets/ui/heart.png")
-	tex_heart_empty = load("res://assets/ui/heart_empty.png")
-	tex_crown = load("res://assets/ui/crown.png")
-	tex_gear = load("res://assets/ui/gear.png")
 	tex_diamond = load("res://assets/ui/diamond.png")
 	tex_spark = load("res://assets/ui/spark.png")
 	for n in ["green", "orange", "dark", "blue", "pink"]:
@@ -284,6 +277,10 @@ func _make_fonts() -> void:
 	fv.base_font = base
 	fv.variation_opentype = {2003265652: 700}
 	font_bold = fv
+	var sf := SystemFont.new()
+	sf.font_names = PackedStringArray(["Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", "Noto Emoji", "Segoe UI Symbol"])
+	sf.allow_system_fallback = true
+	emoji_font = sf
 
 func _apply_skin() -> void:
 	var sk: Dictionary = SKINS[skin_index]
@@ -957,6 +954,17 @@ func _text_local(baseline: float, text: String, size: int, col: Color, bold: boo
 		draw_string_outline(f, pos, text, HORIZONTAL_ALIGNMENT_CENTER, 580, size, outline, _a(C_OUTLINE, alpha))
 	draw_string(f, pos, text, HORIZONTAL_ALIGNMENT_CENTER, 580, size, cc)
 
+func _draw_emoji(emoji: String, center: Vector2, size: int, alpha := 1.0, scale := 1.0, rot := 0.0) -> void:
+	if emoji_font == null:
+		return
+	var ts := emoji_font.get_string_size(emoji, HORIZONTAL_ALIGNMENT_LEFT, -1, size)
+	var asc := emoji_font.get_ascent(size)
+	var desc := emoji_font.get_descent(size)
+	var base := Vector2(-ts.x * 0.5, (asc - desc) * 0.5)
+	draw_set_transform(center, rot, Vector2(scale, scale))
+	draw_string(emoji_font, base, emoji, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(1, 1, 1, alpha))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
 func _button_segments(width: float) -> int:
 	if width >= 300.0:
 		return 4
@@ -1011,35 +1019,29 @@ func _draw_overlay_block_button(rect: Rect2, key: String, color_name: String, la
 	draw_string(font_bold, Vector2(center.x - w * 0.5, baseline), label, HORIZONTAL_ALIGNMENT_CENTER, w, size, _a(text_col, alpha))
 
 func _draw_best_badge() -> void:
-	draw_texture_rect(tex_crown, Rect2(20, 24, 46, 46), false)
+	_draw_emoji("👑", Vector2(43, 47), 40)
 	_text(HORIZONTAL_ALIGNMENT_LEFT, 74, -1, 62, _t("best") % best, 24, C_CREAM, true, 4)
 
 func _draw_gear() -> void:
 	var h := float(hover_anim.get("gear", 0.0))
 	var c := R_GEAR.get_center()
 	var s := 1.0 + 0.10 * h
-	draw_set_transform(c, 0.12 * sin(bg_time * 1.3), Vector2(s, s))
-	draw_texture_rect(tex_gear, Rect2(-23, -23, 46, 46), false)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	_draw_emoji("⚙️", c, 42, 1.0, s, 0.12 * sin(bg_time * 1.3))
 
 func _draw_hearts() -> void:
 	for i in MAX_LIVES:
 		var rect := Rect2(312.0 + i * 54.0, 26.0, 46.0, 46.0)
 		if i < lives:
 			var sc := 1.0 + 0.04 * sin(game_time * 3.0 + i * 1.7)
-			draw_set_transform(rect.get_center(), 0.0, Vector2(sc, sc))
-			draw_texture_rect(tex_heart, Rect2(-rect.size * 0.5, rect.size), false)
-			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			_draw_emoji("❤️", rect.get_center(), 40, 1.0, sc)
 		else:
-			draw_texture_rect(tex_heart_empty, rect, false)
+			_draw_emoji("🤍", rect.get_center(), 40, 0.9)
 		if heart_break.has(i):
 			var age := float(heart_break[i])
 			if age < 0.55:
 				var p := age / 0.55
 				var sc2 := 1.0 + 0.55 * sin(p * PI)
-				draw_set_transform(rect.get_center() + Vector2(0, -36.0 * p), 0.5 * p, Vector2(sc2, sc2))
-				draw_texture_rect(tex_heart, Rect2(-rect.size * 0.5, rect.size), false, Color(1, 1, 1, 1.0 - p))
-				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+				_draw_emoji("❤️", rect.get_center() + Vector2(0, -36.0 * p), 40, 1.0 - p, sc2, 0.5 * p)
 
 func _draw_piece(piece: Dictionary, center: Vector2, cell: float, alpha := 1.0) -> void:
 	var origin := center - Vector2(piece.w, piece.h) * cell * 0.5

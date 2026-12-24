@@ -1140,7 +1140,7 @@ func _draw_overlay_block_button(rect: Rect2, key: String, color_name: String, la
 	draw_string(font_bold, Vector2(center.x - w * 0.5, baseline), label, HORIZONTAL_ALIGNMENT_CENTER, w, size, _a(text_col, alpha))
 
 func _draw_best_badge() -> void:
-	draw_texture_rect(tex_app_icon, Rect2(18, 21, 50, 50), false)
+	_draw_emoji("👑", Vector2(43, 47), 40)
 	_text(HORIZONTAL_ALIGNMENT_LEFT, 74, -1, 62, _t("best") % best, 24, C_CREAM, true, 4)
 
 func _draw_gear() -> void:

@@ -38,7 +38,6 @@ const LOCALE_TEXT := {
 		"play": "PLAY",
 		"settings": "SETTINGS",
 		"best": "BEST %d",
-		"game_footer": "Fair dealer  •  no ads  •  2 free lives",
 		"music": "MUSIC",
 		"sfx": "SOUND EFFECTS",
 		"vibration": "VIBRATION",
@@ -64,7 +63,6 @@ const LOCALE_TEXT := {
 		"play": "ИГРАТЬ",
 		"settings": "НАСТРОЙКИ",
 		"best": "РЕКОРД %d",
-		"game_footer": "Честный подбор  •  без рекламы  •  2 жизни",
 		"music": "МУЗЫКА",
 		"sfx": "ЗВУКИ",
 		"vibration": "ВИБРАЦИЯ",
@@ -148,6 +146,9 @@ var cell_pop: Dictionary = {}
 var heart_break: Dictionary = {}
 var callout: Dictionary = {}
 var wave_t: float = 0.0
+var fever_t: float = 0.0
+var fever_spawn_t: float = 0.0
+var fever_pieces: Array = []
 var score_pulse: float = 0.0
 var shake: float = 0.0
 var skin_pop_t: float = 1.0
@@ -411,6 +412,9 @@ func _start_run() -> void:
 	heart_break.clear()
 	callout = {}
 	wave_t = 0.0
+	fever_t = 0.0
+	fever_spawn_t = 0.0
+	fever_pieces.clear()
 	score_pulse = 0.0
 	shake = 0.0
 	dealer = DealerClass.new(int(Time.get_ticks_usec()) & 0x7FFFFFFF)
@@ -546,13 +550,20 @@ func _show_callout(lines: int) -> void:
 	elif lines == 3:
 		key = "great"
 		col = Color(0.76, 1.0, 0.46)
-	elif lines == 4:
+	elif lines < 8:
 		key = "excellent"
 		col = Color(1.0, 0.84, 0.32)
 	else:
 		key = "unbelievable"
 		col = Color(1.0, 0.58, 0.80)
 	callout = {"text": _t(key), "col": col, "t": 0.0, "dur": 1.1}
+	if lines >= 8:
+		_start_fever()
+
+func _start_fever() -> void:
+	fever_t = 5.0
+	fever_spawn_t = 0.0
+	fever_pieces.clear()
 
 func _game_over() -> void:
 	if game_over:
@@ -725,6 +736,8 @@ func _on_press(pos: Vector2) -> void:
 			elif R_OVER_SECONDARY_FINAL.has_point(pos):
 				_to_menu()
 		return
+	if fever_t > 0.0:
+		return
 	if R_GEAR.has_point(pos):
 		_open_settings()
 		return
@@ -748,6 +761,8 @@ func _on_release(pos: Vector2) -> void:
 		_save_progress()
 		return
 	if screen != Screen.GAME or overlay_mode != "":
+		return
+	if fever_t > 0.0:
 		return
 	if drag_index < 0:
 		return
@@ -874,6 +889,25 @@ func _process(delta: float) -> void:
 			var detected := _detect_language()
 			if detected != _lang:
 				_lang = detected
+	if fever_t > 0.0:
+		fever_t = maxf(0.0, fever_t - delta)
+		if fever_t > 0.0:
+			fever_spawn_t -= delta
+			if fever_spawn_t <= 0.0:
+				_spawn_fever_piece()
+				fever_spawn_t = randf_range(0.28, 0.42)
+			for i in range(fever_pieces.size() - 1, -1, -1):
+				var fp: Dictionary = fever_pieces[i]
+				var fv: Vector2 = fp.v
+				fv.y += 260.0 * delta
+				fp.v = fv
+				var fpos: Vector2 = fp.p
+				fp.p = fpos + fv * delta
+				fp.rot = float(fp.rot) + float(fp.spin) * delta
+				if float(fp.p.y) > H + 220.0:
+					fever_pieces.remove_at(i)
+		else:
+			fever_pieces.clear()
 	if absf(display_score - float(score)) > 0.4:
 		display_score = lerpf(display_score, float(score), 1.0 - exp(-delta * 9.0))
 	else:
@@ -988,6 +1022,47 @@ func _draw_rainbow_line(full: int, boff: Vector2, t: float) -> void:
 			for y in 8:
 				var r := Rect2(BOARD_ORIGIN + Vector2(x, y) * BOARD_CELL + boff, Vector2(BOARD_CELL, BOARD_CELL)).grow(-1)
 				_draw_rainbow_cell(r, fposmod(t * 1.1 + float(y) * 0.11 + float(x) * 0.03, 1.0), alpha)
+
+func _spawn_fever_piece() -> void:
+	if dealer == null or dealer.shapes.is_empty():
+		return
+	var base: Dictionary = dealer.shapes[randi() % dealer.shapes.size()]
+	var piece: Dictionary = base.duplicate()
+	piece.ci = randi() % COLOR_COUNT
+	var cell := randf_range(44.0, 58.0)
+	var h := float(piece.h) * cell
+	fever_pieces.append({
+		"piece": piece,
+		"p": Vector2(randf_range(110.0, 610.0), -h * 0.5 - randf_range(10.0, 140.0)),
+		"v": Vector2(randf_range(-35.0, 35.0), randf_range(360.0, 480.0)),
+		"rot": randf_range(-0.5, 0.5),
+		"spin": randf_range(-1.4, 1.4),
+		"cell": cell,
+	})
+
+func _draw_fever_board(boff: Vector2, alpha: float) -> void:
+	var t := game_time
+	for y in 8:
+		for x in 8:
+			var r := Rect2(BOARD_ORIGIN + Vector2(x, y) * BOARD_CELL + boff, Vector2(BOARD_CELL, BOARD_CELL)).grow(-1)
+			var hue := fposmod(t * 0.85 + float(x) * 0.07 + float(y) * 0.05, 1.0)
+			var a := (0.34 + 0.10 * sin(t * 6.0 + float(x + y) * 0.5)) * alpha
+			_draw_rainbow_cell(r, hue, a)
+	for k in 3:
+		var hue2 := fposmod(t * 0.9 + float(k) / 3.0, 1.0)
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0, 0, 0, 0)
+		sb.border_color = Color.from_hsv(hue2, 0.85, 1.0, 0.60 * alpha)
+		sb.set_border_width_all(4 + k * 2)
+		sb.set_corner_radius_all(30 + k * 3)
+		sb.anti_aliasing = true
+		draw_style_box(sb, Rect2(BOARD_ORIGIN + boff - Vector2(16, 16), Vector2(560, 560)).grow(6.0 + float(k) * 4.0))
+
+func _draw_fever_pieces(alpha: float) -> void:
+	for fp in fever_pieces:
+		draw_set_transform(fp.p, float(fp.rot), Vector2.ONE)
+		_draw_piece(fp.piece, Vector2.ZERO, float(fp.cell), 0.95 * alpha)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func _button_segments(width: float) -> int:
 	if width >= 300.0:
@@ -1118,14 +1193,6 @@ func _draw_menu() -> void:
 func _draw_game() -> void:
 	var sk: Dictionary = SKINS[skin_index]
 	var sid: String = sk.id
-	_draw_best_badge()
-	_draw_hearts()
-	_draw_gear()
-	draw_texture_rect(tex_diamond, Rect2(272, 64, 176, 176), false, Color(1, 1, 1, 0.24 + 0.05 * sin(game_time * 2.2)))
-	var sp := 1.0 + 0.06 * score_pulse
-	draw_set_transform(Vector2(360, 152), 0.0, Vector2(sp, sp))
-	_text(HORIZONTAL_ALIGNMENT_CENTER, -W * 0.5, W, 28, str(roundi(display_score)), 80, sk.accent, true, 10)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	var boff := Vector2(sin(game_time * 90.0), cos(game_time * 77.0)) * shake
 	draw_style_box(_panel_sb, Rect2(BOARD_ORIGIN + boff - Vector2(16, 16), Vector2(560, 560)))
 	for y in 8:
@@ -1172,6 +1239,8 @@ func _draw_game() -> void:
 				draw_set_transform(r.get_center(), 0.0, Vector2(sc3, sc3))
 				draw_texture_rect(tex, Rect2(-r.size * 0.5, r.size), false, Color(1, 1, 1, 1.0 - p))
 				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if fever_t > 0.0:
+		_draw_fever_board(boff, clampf(fever_t / 0.5, 0.0, 1.0))
 	for i in 3:
 		if hand_used[i] or i >= hand.size() or drag_index == i:
 			continue
@@ -1212,6 +1281,16 @@ func _draw_game() -> void:
 		draw_set_transform(c.p, float(c.rot), Vector2.ONE)
 		draw_texture_rect(skin_tex[sid][int(c.ci) % COLOR_COUNT], Rect2(-size * 0.5, -size * 0.5, size, size), false, Color(1, 1, 1, alpha))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if fever_t > 0.0:
+		_draw_fever_pieces(clampf(fever_t / 0.5, 0.0, 1.0))
+	_draw_best_badge()
+	_draw_hearts()
+	_draw_gear()
+	draw_texture_rect(tex_diamond, Rect2(272, 64, 176, 176), false, Color(1, 1, 1, 0.24 + 0.05 * sin(game_time * 2.2)))
+	var sp := 1.0 + 0.06 * score_pulse
+	draw_set_transform(Vector2(360, 152), 0.0, Vector2(sp, sp))
+	_text(HORIZONTAL_ALIGNMENT_CENTER, -W * 0.5, W, 28, str(roundi(display_score)), 80, sk.accent, true, 10)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if not callout.is_empty():
 		var t := float(callout.t)
 		var dur := float(callout.dur)
@@ -1230,7 +1309,6 @@ func _draw_game() -> void:
 			draw_string_outline(font_bold, Vector2(-360, 0), callout.text, HORIZONTAL_ALIGNMENT_CENTER, 720, 70, 14, _a(C_OUTLINE, a))
 			draw_string(font_bold, Vector2(-360, 0), callout.text, HORIZONTAL_ALIGNMENT_CENTER, 720, 70, Color(col.r, col.g, col.b, a))
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 1242, _t("game_footer"), 16, _a(C_CREAM, 0.32), false, 0)
 	if overlay_mode != "":
 		_draw_overlay()
 
@@ -1463,7 +1541,7 @@ func _setup_shot_state(args: PackedStringArray) -> void:
 			_apply_skin()
 		elif a.begins_with("--best="):
 			best = int(a.substr(7))
-	if args.has("--demo") or args.has("--over") or args.has("--over2") or args.has("--fx") or args.has("--hover"):
+	if args.has("--demo") or args.has("--over") or args.has("--over2") or args.has("--fx") or args.has("--hover") or args.has("--fever"):
 		screen = Screen.GAME
 		_start_run()
 		_demo_board()
@@ -1486,6 +1564,13 @@ func _setup_shot_state(args: PackedStringArray) -> void:
 			score = 1280
 			display_score = 1280.0
 			wave_t = 1.0
+		if args.has("--fever"):
+			board = 0
+			colors.fill(-1)
+			score = 37523
+			display_score = 37523.0
+			wave_t = 1.0
+			_show_callout(8)
 		if args.has("--fx"):
 			var cells: Array = []
 			var cis: Array = []

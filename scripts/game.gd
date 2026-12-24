@@ -26,7 +26,7 @@ const R_SETTINGS_BACK := Rect2(170, 930, 380, 96)
 const R_SETTINGS_MENU := Rect2(170, 1050, 380, 96)
 const R_SKIN_LEFT := Rect2(96, 700, 76, 110)
 const R_SKIN_RIGHT := Rect2(548, 700, 76, 110)
-const R_VIBRATION := Rect2(552, 418, 110, 56)
+const R_VIBRATION := Rect2(540, 418, 100, 56)
 const R_MUSIC_TRACK := Rect2(100, 272, 520, 18)
 const R_SFX_TRACK := Rect2(100, 372, 520, 18)
 const R_OVER_PRIMARY_LIFE := Rect2(160, 670, 400, 104)
@@ -168,6 +168,8 @@ var skin_pop_t: float = 1.0
 var hover_anim: Dictionary = {}
 var sfx_players: Dictionary = {}
 var music_player: AudioStreamPlayer
+var voice_player: AudioStreamPlayer
+var voice_streams: Dictionary = {}
 var _shot_mode: bool = false
 var _no_persist: bool = false
 
@@ -366,6 +368,13 @@ func _setup_audio() -> void:
 		music_player = AudioStreamPlayer.new()
 		music_player.stream = st
 		add_child(music_player)
+	voice_player = AudioStreamPlayer.new()
+	add_child(voice_player)
+	for lg in ["en", "ru"]:
+		for key in ["good", "great", "excellent", "unbelievable"]:
+			var vpath := "res://assets/voices/%s_%s.ogg" % [lg, key]
+			if ResourceLoader.exists(vpath):
+				voice_streams["%s_%s" % [lg, key]] = load(vpath)
 
 func _apply_audio() -> void:
 	for key in sfx_players:
@@ -378,12 +387,24 @@ func _apply_audio() -> void:
 			music_player.volume_db = linear_to_db(maxf(music_volume * 0.5, 0.0001))
 			if not music_player.playing:
 				music_player.play()
+	if voice_player:
+		voice_player.volume_db = linear_to_db(maxf(sfx_volume, 0.0001))
+		if sfx_volume <= 0.001:
+			voice_player.stop()
 
 func _sfx(name: String) -> void:
 	if sfx_volume <= 0.001:
 		return
 	if sfx_players.has(name):
 		sfx_players[name].play()
+
+func _say(key: String) -> void:
+	if voice_player == null or sfx_volume <= 0.001:
+		return
+	var vid := "%s_%s" % [_lang, key]
+	if voice_streams.has(vid):
+		voice_player.stream = voice_streams[vid]
+		voice_player.play()
 
 func _vibrate(ms: int) -> void:
 	if vibration and OS.has_feature("mobile"):
@@ -435,6 +456,8 @@ func _start_run() -> void:
 	cell_pop.clear()
 	heart_break.clear()
 	callout = {}
+	if voice_player:
+		voice_player.stop()
 	wave_t = 0.0
 	fever_t = 0.0
 	fever_spawn_t = 0.0
@@ -586,6 +609,7 @@ func _show_callout(lines: int) -> void:
 		key = "unbelievable"
 		col = Color(1.0, 0.58, 0.80)
 	callout = {"text": _t(key), "col": col, "t": 0.0, "dur": 1.1}
+	_say(key)
 
 func _start_fever() -> void:
 	fever_t = 5.0
@@ -628,6 +652,8 @@ func _try_undo() -> void:
 	fever_spawn_t = 0.0
 	fever_pieces.clear()
 	callout = {}
+	if voice_player:
+		voice_player.stop()
 	clear_anims.clear()
 	chips.clear()
 	sparks.clear()
@@ -650,6 +676,8 @@ func _try_reroll() -> void:
 	reroll_t = 0.0
 	drag_index = -1
 	callout = {}
+	if voice_player:
+		voice_player.stop()
 	_sfx("pick")
 
 func _game_over() -> void:
@@ -720,6 +748,8 @@ func _leave_game() -> void:
 	game_over = false
 	_clear_overlay()
 	drag_index = -1
+	if voice_player:
+		voice_player.stop()
 	_save_progress()
 
 
@@ -1338,6 +1368,27 @@ func _draw_menu() -> void:
 	_draw_block_button(R_MENU_PLAY, "play", "green", _t("play"), 48, C_DARK, e, 0)
 	_draw_block_button(R_MENU_SETTINGS, "settings", "dark", _t("settings"), 30, C_CREAM, e, 4)
 
+func _draw_callout_text(text: String, size: int, alpha: float) -> void:
+	var chars: Array = []
+	var widths: Array = []
+	var total := 0.0
+	for i in text.length():
+		var ch := text.substr(i, 1)
+		var w := font_bold.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+		chars.append(ch)
+		widths.append(w)
+		total += w
+	var x := -total * 0.5
+	for i in chars.size():
+		var ch: String = chars[i]
+		if ch != " ":
+			var hue := fposmod(game_time * 1.4 + float(i) * 0.14, 1.0)
+			var cc := Color.from_hsv(hue, 0.78, 1.0, alpha)
+			var yoff := sin(game_time * 9.0 + float(i) * 0.55) * 2.5
+			draw_string_outline(font_bold, Vector2(x, yoff), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 14, _a(C_OUTLINE, alpha))
+			draw_string(font_bold, Vector2(x, yoff), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size, cc)
+		x += float(widths[i])
+
 func _draw_game() -> void:
 	var sk: Dictionary = SKINS[skin_index]
 	var sid: String = sk.id
@@ -1480,11 +1531,11 @@ func _draw_game() -> void:
 			else:
 				s = 1.0 + 0.02 * sin(t * 21.0)
 			var a := 1.0 if t < dur - 0.32 else clampf((dur - t) / 0.32, 0.0, 1.0)
-			var col: Color = callout.col
+			var glow_hue := fposmod(game_time * 0.8 + t * 0.6, 1.0)
+			var glow_col := Color.from_hsv(glow_hue, 0.75, 1.0, 0.16 * a)
 			draw_set_transform(Vector2(360, 878.0 - 18.0 * t), 0.0, Vector2(s, s))
-			draw_texture_rect(tex_spark, Rect2(-330, -120, 660, 240), false, Color(col.r, col.g, col.b, 0.16 * a))
-			draw_string_outline(font_bold, Vector2(-360, 0), callout.text, HORIZONTAL_ALIGNMENT_CENTER, 720, 70, 14, _a(C_OUTLINE, a))
-			draw_string(font_bold, Vector2(-360, 0), callout.text, HORIZONTAL_ALIGNMENT_CENTER, 720, 70, Color(col.r, col.g, col.b, a))
+			draw_texture_rect(tex_spark, Rect2(-330, -120, 660, 240), false, glow_col)
+			_draw_callout_text(str(callout.text), 70, a)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if overlay_mode != "":
 		_draw_overlay()
@@ -1640,6 +1691,11 @@ func _anchor_from_mask(piece: Dictionary, mask: int) -> Vector2i:
 	return Vector2i(-1, -1)
 
 func _run_machinetest() -> void:
+	if not _test_voice_assets():
+		print("MACHINETEST FAIL: voice assets")
+		get_tree().quit(1)
+		return
+	print("MACHINETEST voice=ok")
 	if not _test_callouts():
 		print("MACHINETEST FAIL: callouts")
 		get_tree().quit(1)
@@ -1780,6 +1836,13 @@ func _test_callouts() -> bool:
 		if callout.is_empty() or str(callout.get("text", "")) != expected:
 			print("CALLTEXT n=%d got=%s want=%s" % [n, str(callout.get("text", "")), expected])
 			return false
+	return true
+
+func _test_voice_assets() -> bool:
+	for lg in ["en", "ru"]:
+		for key in ["good", "great", "excellent", "unbelievable"]:
+			if not voice_streams.has("%s_%s" % [lg, key]):
+				return false
 	return true
 
 func _setup_shot_state(args: PackedStringArray) -> void:

@@ -15,33 +15,38 @@ FONT = os.path.join(OUT, "fonts", "Fredoka.ttf")
 SKINS = {
     "amber": {
         "bg": (196, 71, 38),
-        "empty": (104, 30, 18),
-        "blocks": [(255, 150, 20), (255, 170, 44), (236, 124, 10), (255, 190, 78)],
+        "empty": (89, 24, 14),
+        "blocks": [(255, 150, 20), (255, 170, 44), (236, 124, 10), (255, 190, 78), (255, 210, 130), (218, 104, 8)],
     },
     "ocean": {
         "bg": (16, 108, 140),
-        "empty": (8, 58, 80),
-        "blocks": [(52, 184, 224), (82, 210, 238), (30, 148, 190), (128, 230, 246)],
+        "empty": (6, 47, 68),
+        "blocks": [(52, 184, 224), (82, 210, 238), (30, 148, 190), (128, 230, 246), (160, 236, 250), (16, 112, 158)],
     },
     "berry": {
         "bg": (150, 36, 92),
-        "empty": (82, 18, 54),
-        "blocks": [(240, 82, 144), (250, 122, 180), (200, 64, 174), (168, 92, 224)],
+        "empty": (71, 14, 47),
+        "blocks": [(240, 82, 144), (250, 122, 180), (200, 64, 174), (168, 92, 224), (252, 160, 198), (112, 60, 202)],
     },
     "mint": {
         "bg": (26, 118, 88),
-        "empty": (12, 62, 46),
-        "blocks": [(52, 200, 144), (90, 224, 170), (26, 158, 114), (140, 235, 186)],
+        "empty": (9, 54, 40),
+        "blocks": [(52, 200, 144), (90, 224, 170), (26, 158, 114), (140, 235, 186), (176, 246, 204), (18, 128, 90)],
     },
     "gold": {
         "bg": (78, 54, 22),
-        "empty": (42, 28, 10),
-        "blocks": [(244, 190, 64), (255, 216, 108), (214, 158, 40), (255, 230, 154)],
+        "empty": (40, 27, 10),
+        "blocks": [(244, 190, 64), (255, 216, 108), (214, 158, 40), (255, 230, 154), (255, 242, 196), (202, 140, 30)],
     },
     "lavender": {
         "bg": (94, 60, 142),
-        "empty": (50, 30, 80),
-        "blocks": [(168, 128, 242), (198, 158, 255), (136, 96, 216), (220, 188, 255)],
+        "empty": (47, 29, 80),
+        "blocks": [(168, 128, 242), (198, 158, 255), (136, 96, 216), (220, 188, 255), (234, 210, 255), (112, 82, 194)],
+    },
+    "classic": {
+        "bg": (45, 72, 130),
+        "empty": (26, 38, 75),
+        "blocks": [(45, 184, 230), (242, 140, 42), (156, 101, 236), (248, 196, 62), (76, 192, 104), (234, 74, 84)],
     },
 }
 
@@ -88,8 +93,8 @@ def make_tile(w, h, color, radius_ratio, pad_ratio=0.045, gloss=True, alpha=1.0)
     shade = np.clip(
         ((X - cx) / (hw + 1e-3) + (Y - cy) / (hh + 1e-3)) / 2.0, -1.0, 1.0
     )
-    light_a = np.clip(-shade, 0.0, 1.0) * ring * 0.45
-    dark_a = np.clip(shade, 0.0, 1.0) * ring * 0.50
+    light_a = np.clip(-shade, 0.0, 1.0) * ring * 0.62
+    dark_a = np.clip(shade, 0.0, 1.0) * ring * 0.58
     light_a += face * 0.06 * (1.0 - t)
     dark_a += face * 0.06 * t
 
@@ -101,7 +106,7 @@ def make_tile(w, h, color, radius_ratio, pad_ratio=0.045, gloss=True, alpha=1.0)
         gl2 = np.exp(-(((u - 0.62) / 0.16) ** 2 + ((v - 0.10) / 0.035) ** 2) * 1.5)
         light_a += face * gl2 * 0.16
 
-    dark_a += inside * smoothstep(-3.0, 0.0, d) * 0.28
+    dark_a += inside * smoothstep(-3.5, 0.0, d) * 0.36
     rgb = rgb * (1.0 - dark_a[..., None]) + np.array([0.14, 0.04, 0.02])[None, None, :] * dark_a[..., None]
     rgb = rgb * (1.0 - light_a[..., None]) + 1.0 * light_a[..., None]
 
@@ -119,6 +124,7 @@ def make_tile(w, h, color, radius_ratio, pad_ratio=0.045, gloss=True, alpha=1.0)
 def make_empty(color, size=128):
     ss = 3
     W = size * ss
+    H = W
     xs = np.arange(W, dtype=np.float32)[None, :] + 0.5
     ys = np.arange(W, dtype=np.float32)[:, None] + 0.5
     X = np.broadcast_to(xs, (W, W)).copy()
@@ -130,15 +136,17 @@ def make_empty(color, size=128):
     inside = smoothstep(1.0, -1.0, d)
     c = np.array(color, dtype=np.float32) / 255.0
     t = np.clip((Y - pad) / (W - 2.0 * pad), 0.0, 1.0)
-    rgb = c[None, None, :] * (0.72 + 0.28 * t[..., None])
-    # thin inner rim
-    rim = inside * smoothstep(-3.0, -0.5, d)
-    rgb = rgb * (1.0 - rim[..., None] * 0.20) + 1.0 * rim[..., None] * 0.16
-    # top inner shadow
-    shadow = inside * np.clip(1.0 - t / 0.35, 0.0, 1.0) * 0.28
+    # Almost flat dark inset: the board panel should show through, not a grid.
+    rgb = c[None, None, :] * (0.97 + 0.03 * t[..., None])
+    shadow = inside * np.clip(1.0 - t / 0.55, 0.0, 1.0) * 0.06
     rgb = rgb * (1.0 - shadow[..., None])
+    # extremely soft bottom-right lift, no rim line
+    lift = inside * np.clip((X - W * 0.36) / (W * 0.64), 0.0, 1.0) * np.clip(
+        (Y - H * 0.36) / (H * 0.64), 0.0, 1.0
+    )
+    rgb = rgb * (1.0 - lift[..., None] * 0.05) + 0.55 * lift[..., None] * 0.05
     out = np.concatenate(
-        [np.clip(rgb, 0.0, 1.0), (inside * 0.92)[..., None]], axis=2
+        [np.clip(rgb, 0.0, 1.0), (inside * 0.50)[..., None]], axis=2
     )
     img = Image.fromarray((out * 255.0).astype(np.uint8), "RGBA")
     return img.resize((size, size), Image.LANCZOS)
@@ -425,8 +433,6 @@ def make_logo():
 if __name__ == "__main__":
     make_blocks()
     make_buttons()
-    for skin in ["amber", "ocean", "berry", "mint", "gold", "lavender"]:
-        pass
     save(make_heart(128, empty=False), "ui", "heart.png")
     save(make_heart(128, empty=True), "ui", "heart_empty.png")
     save(make_crown(128), "ui", "crown.png")

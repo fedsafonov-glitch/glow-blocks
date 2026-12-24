@@ -15,6 +15,7 @@ const TRAY_CELL := 66.0
 const TRAY_Y := 1014.0
 const SLOT_X: Array[float] = [120.0, 360.0, 600.0]
 const MAX_LIVES := 2
+const COLOR_COUNT := 6
 const CFG_PATH := "user://glowblocks.cfg"
 
 const R_GEAR := Rect2(636, 10, 76, 76)
@@ -102,10 +103,17 @@ var hover_anim: Dictionary = {}
 var sfx_players: Dictionary = {}
 var music_player: AudioStreamPlayer
 var _shot_mode: bool = false
+var _no_persist: bool = false
 
 func _ready() -> void:
 	_init_skins()
-	_load_progress()
+	var args := OS.get_cmdline_user_args()
+	for a in args:
+		if a.begins_with("--shot="):
+			_shot_mode = true
+	_no_persist = _shot_mode or args.has("--selftest") or args.has("--machinetest")
+	if not _no_persist:
+		_load_progress()
 	_load_textures()
 	_make_fonts()
 	_init_decor()
@@ -117,16 +125,12 @@ func _ready() -> void:
 	_track_sb.set_corner_radius_all(10)
 	for k in ["play", "settings", "back", "gear", "skin_l", "skin_r", "vibrate", "ove_primary", "ove_secondary"]:
 		hover_anim[k] = 0.0
-	if OS.get_cmdline_user_args().has("--selftest"):
+	if args.has("--selftest"):
 		_run_selftest()
 		return
-	var args := OS.get_cmdline_user_args()
 	if args.has("--machinetest"):
 		_run_machinetest()
 		return
-	for a in args:
-		if a.begins_with("--shot="):
-			_shot_mode = true
 	if _shot_mode:
 		_setup_shot_state(args)
 		call_deferred("_auto_shot")
@@ -144,44 +148,51 @@ func _init_skins() -> void:
 		{
 			"id": "amber", "name": "Amber",
 			"bg_top": Color(0.769, 0.278, 0.149), "bg_bot": Color(0.47, 0.12, 0.06),
-			"panel": Color(0.38, 0.10, 0.06, 0.90), "empty": Color(0.408, 0.118, 0.071),
+			"panel": Color(0.38, 0.10, 0.06, 0.90), "empty": Color(0.349, 0.094, 0.055),
 			"accent": Color(0.81, 0.95, 0.37),
-			"blocks": [Color(1.0, 0.588, 0.078), Color(1.0, 0.667, 0.173), Color(0.925, 0.486, 0.039), Color(1.0, 0.745, 0.306)],
+			"blocks": [Color(1.0, 0.588, 0.078), Color(1.0, 0.667, 0.173), Color(0.925, 0.486, 0.039), Color(1.0, 0.745, 0.306), Color(1.0, 0.824, 0.510), Color(0.855, 0.408, 0.031)],
 		},
 		{
 			"id": "ocean", "name": "Ocean",
 			"bg_top": Color(0.063, 0.424, 0.549), "bg_bot": Color(0.02, 0.17, 0.24),
-			"panel": Color(0.028, 0.20, 0.29, 0.90), "empty": Color(0.031, 0.227, 0.314),
+			"panel": Color(0.028, 0.20, 0.29, 0.90), "empty": Color(0.024, 0.184, 0.267),
 			"accent": Color(0.84, 0.97, 1.0),
-			"blocks": [Color(0.204, 0.722, 0.878), Color(0.322, 0.824, 0.933), Color(0.118, 0.580, 0.745), Color(0.502, 0.902, 0.965)],
+			"blocks": [Color(0.204, 0.722, 0.878), Color(0.322, 0.824, 0.933), Color(0.118, 0.580, 0.745), Color(0.502, 0.902, 0.965), Color(0.627, 0.925, 0.980), Color(0.063, 0.439, 0.620)],
 		},
 		{
 			"id": "berry", "name": "Berry",
 			"bg_top": Color(0.588, 0.141, 0.361), "bg_bot": Color(0.26, 0.05, 0.18),
-			"panel": Color(0.30, 0.06, 0.20, 0.90), "empty": Color(0.322, 0.071, 0.212),
+			"panel": Color(0.30, 0.06, 0.20, 0.90), "empty": Color(0.278, 0.055, 0.184),
 			"accent": Color(1.0, 0.86, 0.90),
-			"blocks": [Color(0.941, 0.322, 0.565), Color(0.980, 0.478, 0.706), Color(0.784, 0.251, 0.682), Color(0.659, 0.361, 0.878)],
+			"blocks": [Color(0.941, 0.322, 0.565), Color(0.980, 0.478, 0.706), Color(0.784, 0.251, 0.682), Color(0.659, 0.361, 0.878), Color(0.988, 0.627, 0.776), Color(0.439, 0.235, 0.792)],
 		},
 		{
 			"id": "mint", "name": "Mint",
 			"bg_top": Color(0.102, 0.463, 0.345), "bg_bot": Color(0.03, 0.20, 0.15),
-			"panel": Color(0.04, 0.23, 0.17, 0.90), "empty": Color(0.047, 0.243, 0.180),
+			"panel": Color(0.04, 0.23, 0.17, 0.90), "empty": Color(0.035, 0.212, 0.157),
 			"accent": Color(0.82, 1.0, 0.80),
-			"blocks": [Color(0.204, 0.784, 0.565), Color(0.353, 0.878, 0.667), Color(0.102, 0.620, 0.447), Color(0.549, 0.922, 0.729)],
+			"blocks": [Color(0.204, 0.784, 0.565), Color(0.353, 0.878, 0.667), Color(0.102, 0.620, 0.447), Color(0.549, 0.922, 0.729), Color(0.690, 0.965, 0.800), Color(0.071, 0.502, 0.353)],
 		},
 		{
 			"id": "gold", "name": "Gold",
 			"bg_top": Color(0.306, 0.212, 0.086), "bg_bot": Color(0.10, 0.065, 0.025),
-			"panel": Color(0.17, 0.115, 0.045, 0.90), "empty": Color(0.165, 0.110, 0.039),
+			"panel": Color(0.17, 0.115, 0.045, 0.90), "empty": Color(0.157, 0.106, 0.039),
 			"accent": Color(1.0, 0.93, 0.65),
-			"blocks": [Color(0.957, 0.745, 0.251), Color(1.0, 0.847, 0.424), Color(0.839, 0.620, 0.157), Color(1.0, 0.902, 0.604)],
+			"blocks": [Color(0.957, 0.745, 0.251), Color(1.0, 0.847, 0.424), Color(0.839, 0.620, 0.157), Color(1.0, 0.902, 0.604), Color(1.0, 0.949, 0.769), Color(0.792, 0.549, 0.118)],
 		},
 		{
 			"id": "lavender", "name": "Lavender",
 			"bg_top": Color(0.369, 0.235, 0.557), "bg_bot": Color(0.16, 0.09, 0.28),
-			"panel": Color(0.20, 0.12, 0.34, 0.90), "empty": Color(0.196, 0.118, 0.314),
+			"panel": Color(0.20, 0.12, 0.34, 0.90), "empty": Color(0.184, 0.114, 0.314),
 			"accent": Color(0.93, 0.88, 1.0),
-			"blocks": [Color(0.659, 0.502, 0.949), Color(0.776, 0.620, 1.0), Color(0.533, 0.376, 0.847), Color(0.863, 0.737, 1.0)],
+			"blocks": [Color(0.659, 0.502, 0.949), Color(0.776, 0.620, 1.0), Color(0.533, 0.376, 0.847), Color(0.863, 0.737, 1.0), Color(0.918, 0.824, 1.0), Color(0.439, 0.322, 0.761)],
+		},
+		{
+			"id": "classic", "name": "Classic",
+			"bg_top": Color(0.176, 0.282, 0.510), "bg_bot": Color(0.09, 0.14, 0.30),
+			"panel": Color(0.11, 0.157, 0.318, 0.90), "empty": Color(0.102, 0.149, 0.294),
+			"accent": Color(0.98, 0.98, 1.0),
+			"blocks": [Color(0.176, 0.722, 0.902), Color(0.949, 0.549, 0.165), Color(0.612, 0.396, 0.925), Color(0.973, 0.769, 0.243), Color(0.298, 0.753, 0.408), Color(0.918, 0.290, 0.329)],
 		},
 	]
 
@@ -189,7 +200,7 @@ func _load_textures() -> void:
 	for sk in SKINS:
 		var sid: String = sk.id
 		var arr: Array = []
-		for i in 4:
+		for i in COLOR_COUNT:
 			arr.append(load("res://assets/blocks/%s_%d.png" % [sid, i]))
 		skin_tex[sid] = arr
 		empty_tex[sid] = load("res://assets/blocks/%s_empty.png" % sid)
@@ -249,6 +260,8 @@ func _load_progress() -> void:
 		vibration = bool(cfg.get_value("game", "vibration", true))
 
 func _save_progress() -> void:
+	if _no_persist:
+		return
 	var cfg := ConfigFile.new()
 	cfg.set_value("game", "best", best)
 	cfg.set_value("game", "skin", skin_index)
@@ -308,7 +321,7 @@ func _init_decor() -> void:
 			"x": rng.randf_range(-40.0, 760.0),
 			"y": rng.randf_range(20.0, 1260.0),
 			"size": rng.randf_range(48.0, 124.0),
-			"ci": rng.randi_range(0, 3),
+			"ci": rng.randi_range(0, COLOR_COUNT - 1),
 			"alpha": rng.randf_range(0.07, 0.18),
 			"speed": rng.randf_range(0.25, 0.7),
 			"phase": rng.randf_range(0.0, TAU),
@@ -371,7 +384,7 @@ func _demo_board() -> void:
 			if row.substr(x, 1) == "X":
 				var ci: int = y * 8 + x
 				board |= 1 << ci
-				colors[ci] = (x + y * 2) % 4
+				colors[ci] = (x + y * 2) % COLOR_COUNT
 	hand = dealer.generate_wave(board)
 	hand_used = [false, false, false]
 	wave_t = 1.0
@@ -725,7 +738,7 @@ func _burst(cells: Array, cis: Array) -> void:
 	var sk: Dictionary = SKINS[skin_index]
 	for k in cells.size():
 		var idx: int = cells[k]
-		var col: Color = sk.blocks[int(cis[k]) % 4]
+		var col: Color = sk.blocks[int(cis[k]) % COLOR_COUNT]
 		var center := BOARD_ORIGIN + Vector2(float(idx % 8) + 0.5, float(idx / 8) + 0.5) * BOARD_CELL
 		for j in 5:
 			var ang := randf() * TAU
@@ -741,7 +754,7 @@ func _burst(cells: Array, cis: Array) -> void:
 
 func _emit_place_sparks(piece: Dictionary, anchor: Vector2i) -> void:
 	var sk: Dictionary = SKINS[skin_index]
-	var col: Color = sk.blocks[int(piece.ci) % 4]
+	var col: Color = sk.blocks[int(piece.ci) % COLOR_COUNT]
 	for c in piece.cells:
 		var center := BOARD_ORIGIN + Vector2(anchor.x + c.x + 0.5, anchor.y + c.y + 0.5) * BOARD_CELL
 		for j in 2:
@@ -1000,10 +1013,10 @@ func _draw_game() -> void:
 			if pop < 1.0:
 				var sc := 0.55 + 0.45 * _ease_out_back(pop)
 				draw_set_transform(r.get_center(), 0.0, Vector2(sc, sc))
-				draw_texture_rect(skin_tex[sid][int(colors[idx]) % 4], Rect2(-r.size * 0.5, r.size), false)
+				draw_texture_rect(skin_tex[sid][int(colors[idx]) % COLOR_COUNT], Rect2(-r.size * 0.5, r.size), false)
 				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			else:
-				draw_texture_rect(skin_tex[sid][int(colors[idx]) % 4], r, false)
+				draw_texture_rect(skin_tex[sid][int(colors[idx]) % COLOR_COUNT], r, false)
 	# clear animations
 	for ca in clear_anims:
 		var cells: Array = ca.cells
@@ -1014,7 +1027,7 @@ func _draw_game() -> void:
 				continue
 			var idx: int = cells[k]
 			var r := Rect2(BOARD_ORIGIN + Vector2(idx % 8, idx / 8) * BOARD_CELL + boff, Vector2(BOARD_CELL, BOARD_CELL)).grow(-1)
-			var tex: Texture2D = skin_tex[sid][int(cis[k]) % 4]
+			var tex: Texture2D = skin_tex[sid][int(cis[k]) % COLOR_COUNT]
 			if age < 0.10:
 				draw_texture_rect(tex, r, false)
 				var wa := 0.85 * (1.0 - age / 0.10)
@@ -1067,7 +1080,7 @@ func _draw_game() -> void:
 						draw_rect(rr, Color(1, 1, 1, 0.14))
 			for c in p.cells:
 				var r := Rect2(BOARD_ORIGIN + Vector2(anchor.x + c.x, anchor.y + c.y) * BOARD_CELL + boff, Vector2(BOARD_CELL, BOARD_CELL)).grow(-1)
-				draw_texture_rect(skin_tex[sid][int(p.ci) % 4], r, false, Color(1, 1, 1, 0.38))
+				draw_texture_rect(skin_tex[sid][int(p.ci) % COLOR_COUNT], r, false, Color(1, 1, 1, 0.38))
 		draw_set_transform(center, 0.0, Vector2(1.06, 1.06))
 		_draw_piece(p, Vector2.ZERO, BOARD_CELL, 1.0)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
@@ -1163,10 +1176,10 @@ func _draw_settings() -> void:
 	if skin_pop_t < 0.3:
 		pop = sin(skin_pop_t / 0.3 * PI) * 0.12
 	draw_set_transform(Vector2(360, 760), 0.0, Vector2(1.0 + pop, 1.0 + pop))
-	for i in 4:
-		var rx := -66.0 + float(i % 2) * 66.0
-		var ry := -66.0 + float(i / 2) * 66.0
-		draw_texture_rect(skin_tex[sid][i % 4], Rect2(rx, ry, 66, 66), false)
+	for i in COLOR_COUNT:
+		var rx := -84.0 + float(i % 3) * 56.0
+		var ry := -56.0 + float(i / 3) * 56.0
+		draw_texture_rect(skin_tex[sid][i % COLOR_COUNT], Rect2(rx, ry, 56, 56), false)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_draw_arrow(R_SKIN_LEFT, true, "skin_l")
 	_draw_arrow(R_SKIN_RIGHT, false, "skin_r")
@@ -1337,6 +1350,8 @@ func _setup_shot_state(args: PackedStringArray) -> void:
 		if a.begins_with("--skin="):
 			skin_index = clampi(int(a.substr(7)), 0, SKINS.size() - 1)
 			_apply_skin()
+		elif a.begins_with("--best="):
+			best = int(a.substr(7))
 	if args.has("--demo") or args.has("--over") or args.has("--over2") or args.has("--fx"):
 		screen = Screen.GAME
 		_start_run()

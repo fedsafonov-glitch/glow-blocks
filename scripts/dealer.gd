@@ -9,7 +9,7 @@ extends RefCounted
 const N := 8
 const COL0 := 0x0101010101010101
 
-const COLOR_VARIANTS := 4
+const COLOR_VARIANTS := 6
 
 var rng := RandomNumberGenerator.new()
 var shapes: Array = []

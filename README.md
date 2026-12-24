@@ -2,9 +2,14 @@
 
 Честный клон жанра Block Blast на Godot 4: поле 8×8, по три фигуры за ход,
 очистка строк и столбцов, комбо. **Без рекламы, без аналитики, полностью
-офлайн.** Свой дизайн, свои звуки, шесть скинов блоков.
+офлайн.** Свой дизайн, свои звуки, семь скинов блоков.
 
-![Игра](docs/game.png)
+![Classic](docs/classic.png)
+
+Скин `Classic` — тёмно-синее поле и разноцветные блоки, ближе всего к
+оригинальному Block Blast. Остальные скины — авторские:
+
+![Amber](docs/game.png)
 
 | Главное меню | Настройки |
 | --- | --- |
@@ -24,8 +29,11 @@
   экран `GAME OVER` с кнопками `PLAY AGAIN` и `MAIN MENU`. Рекламы нет.
 - **Настройки**: громкость музыки, громкость эффектов, переключатель
   вибрации и выбор скина блоков. Всё сохраняется автоматически.
-- **Шесть скинов**: Amber, Ocean, Berry, Mint, Gold, Lavender. Скин меняет
-  и блоки, и фон, и акцентные цвета.
+- **Семь скинов**: Amber, Ocean, Berry, Mint, Gold, Lavender и Classic.
+  Скин меняет блоки, фон и акцентные цвета. В `Classic` — шесть разных
+  цветов блоков на тёмно-синем поле.
+- **Пустые клетки почти сливаются с полем**: никаких рамок и «сетки»,
+  которые раньше портили вид. Видны только блоки.
 - **Красивые вызовы** за очистку: 1 линия — `Good`, 2 — `Great`,
   3 — `Excellent`, 4+ — `Unbelievable`; серия очисток показывает
   `COMBO xN`.
@@ -69,15 +77,17 @@
 
 ```powershell
 & $godot --headless --path . -- --machinetest
-# MACHINETEST result=finished placed=93 revives=2 score=4429 lives=0
+# MACHINETEST drag=ok
+# MACHINETEST result=finished placed=157 revives=2 score=7190 lives=0
 ```
 
 Скриншоты интерфейса без ручного тыканья (флаги работают вместе с
 `--shot=файл.png`):
 
 ```powershell
-& $godot --path . -- --shot=menu.png
+& $godot --path . -- --best=12840 --shot=menu.png
 & $godot --path . -- --demo --shot=game.png
+& $godot --path . -- --demo --skin=6 --shot=classic.png
 & $godot --path . -- --settings --shot=settings.png
 & $godot --path . -- --demo --over --shot=life.png
 & $godot --path . -- --demo --over2 --shot=gameover.png
@@ -107,7 +117,7 @@ scripts/dealer.gd      формы, честный генератор троек,
 tools/make_assets.py   генерация блоков, кнопок, иконок, логотипа
 tools/make_audio.py    синтез SFX и музыкального цикла
 assets/ui/             сгенерированные UI-ассеты
-assets/blocks/         6 скинов × 4 цвета + пустые клетки
+assets/blocks/         7 скинов × 6 цветов + пустые клетки
 assets/fonts/          Fredoka (OFL) + лицензия
 assets/sounds/         сгенерированные звуки
 docs/                  скриншоты для README

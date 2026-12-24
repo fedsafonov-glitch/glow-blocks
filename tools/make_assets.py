@@ -1,7 +1,3 @@
-"""Generates the Glow Blocks art kit: glossy tiles, buttons, icons and logo.
-
-Everything is drawn procedurally with Pillow/numpy — no third-party images.
-"""
 import os
 import random
 
@@ -136,11 +132,9 @@ def make_empty(color, size=128):
     inside = smoothstep(1.0, -1.0, d)
     c = np.array(color, dtype=np.float32) / 255.0
     t = np.clip((Y - pad) / (W - 2.0 * pad), 0.0, 1.0)
-    # Almost flat dark inset: the board panel should show through, not a grid.
     rgb = c[None, None, :] * (0.97 + 0.03 * t[..., None])
     shadow = inside * np.clip(1.0 - t / 0.55, 0.0, 1.0) * 0.06
     rgb = rgb * (1.0 - shadow[..., None])
-    # extremely soft bottom-right lift, no rim line
     lift = inside * np.clip((X - W * 0.36) / (W * 0.64), 0.0, 1.0) * np.clip(
         (Y - H * 0.36) / (H * 0.64), 0.0, 1.0
     )
@@ -186,7 +180,6 @@ def make_blocks():
         save(make_empty(spec["empty"]), "blocks", "%s_empty.png" % sid)
 
 
-# ----------------------------------------------------------------- icons
 def draw_shape_mask(size, draw_fn, ss=4):
     S = size * ss
     mask = Image.new("L", (S, S), 0)
@@ -216,7 +209,6 @@ def make_heart(size, empty=False):
     out = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     outer = heart_mask(S, 0.018).resize((size, size), Image.LANCZOS)
     if not empty:
-        # shadow
         shadow = Image.new("RGBA", (size, size), (0, 0, 0, 0))
         sh_mask = Image.new("L", (size, size), 0)
         sh_mask.paste(outer, (0, 4))
@@ -289,7 +281,6 @@ def make_crown(size):
     out = Image.alpha_composite(out, edge)
     grad = gradient_image(size, size, (255, 236, 150), (232, 168, 42)).convert("RGBA")
     out.paste(grad, (0, 0), mask)
-    # jewels
     draw = ImageDraw.Draw(out)
     for jx, jy, col in [
         (0.41, 0.30, (230, 60, 70)), (0.59, 0.30, (70, 180, 230)),
@@ -319,7 +310,6 @@ def make_gear(size):
 
     outer = draw_shape_mask(size, draw_mask)
     inner = draw_shape_mask(size, draw_mask)
-    # cut the hole
     hole = Image.new("L", (size, size), 0)
     hd = ImageDraw.Draw(hole)
     hd.ellipse((size * 0.39, size * 0.39, size * 0.61, size * 0.61), fill=255)
@@ -394,19 +384,16 @@ def make_logo():
             fill=fill, stroke_width=stroke, stroke_fill=fill,
         )
 
-    # text mask
     mask = Image.new("L", canvas.size, 0)
     md = ImageDraw.Draw(mask)
     draw_centered(md, "GLOW", 150)
     draw_centered(md, "BLOCKS", 350)
 
-    # outline
     outline = Image.new("L", canvas.size, 0)
     od = ImageDraw.Draw(outline)
     draw_centered(od, "GLOW", 150, stroke=26)
     draw_centered(od, "BLOCKS", 350, stroke=26)
 
-    # shadow
     shadow = Image.new("L", canvas.size, 0)
     shadow.paste(outline, (0, 18 * SS))
     shadow = shadow.filter(ImageFilter.GaussianBlur(16))
@@ -419,7 +406,6 @@ def make_logo():
     canvas = Image.alpha_composite(canvas, edge)
 
     grad = gradient_image(W * SS, H * SS, (255, 249, 226), (255, 196, 74)).convert("RGBA")
-    # orange lower third
     lower = gradient_image(W * SS, H * SS, (255, 196, 74), (255, 150, 44)).convert("RGBA")
     blend = Image.new("L", canvas.size, 0)
     bd = ImageDraw.Draw(blend)

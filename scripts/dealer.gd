@@ -1,10 +1,5 @@
 class_name Dealer
 extends RefCounted
-## Fair piece dealer for Glow Blocks.
-##
-## The important rule: every wave of three pieces is generated such that there
-## exists an order in which all three can be placed on the current board.
-## No "death hands" by construction.
 
 const N := 8
 const COL0 := 0x0101010101010101
@@ -124,7 +119,6 @@ func _random_piece() -> Dictionary:
 			return p
 	return shapes[shapes.size() - 1]
 
-## Returns every valid placement mask of a piece on a board.
 func placements(piece: Dictionary, board: int) -> Array:
 	var out: Array = []
 	var w: int = piece.w
@@ -152,7 +146,6 @@ static func clear_lines(mask: int) -> int:
 			full |= col
 	return mask & ~full
 
-## Generates three pieces that are guaranteed to be fully playable in some order.
 func generate_wave(board: int) -> Array:
 	for attempt in 160:
 		var hand: Array = []
@@ -168,7 +161,6 @@ func generate_wave(board: int) -> Array:
 			hand.append(p)
 		if ok:
 			return hand
-	# Extremely tight board fallback: at least one fitting piece.
 	var safe: Array = []
 	for attempt in 400:
 		var p := _random_piece()
@@ -184,7 +176,6 @@ func generate_wave(board: int) -> Array:
 		safe.append(_random_piece())
 	return safe
 
-## Brute-force check that a hand can be played out (used by the self test).
 func wave_solvable(board: int, hand: Array) -> bool:
 	return _solve(board, hand, 0)
 

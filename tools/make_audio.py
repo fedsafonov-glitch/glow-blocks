@@ -1,4 +1,3 @@
-"""Generates all Glow Blocks sounds procedurally (no third-party assets)."""
 import math
 import os
 import random
@@ -120,7 +119,6 @@ def make_revive():
 
 
 def make_music():
-    # 8 second loop, 120 bpm, gentle C - Am - F - G arpeggio.
     beat = 0.5
     total = 8.0
     s = silence(total)
@@ -132,7 +130,6 @@ def make_music():
     ]
     for bar, chord in enumerate(chords):
         base_t = bar * 2.0
-        # soft bass
         mix(s, tone(chord[0] / 2, 1.9, 0.16, attack=0.05, decay=1.2), base_t)
         for step in range(8):
             f = chord[(step * 3 + bar) % len(chord)]

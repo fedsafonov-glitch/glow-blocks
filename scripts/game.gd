@@ -1260,6 +1260,11 @@ func _anchor_from_mask(piece: Dictionary, mask: int) -> Vector2i:
 	return Vector2i(-1, -1)
 
 func _run_machinetest() -> void:
+	if not _test_drag():
+		print("MACHINETEST FAIL: drag/drop")
+		get_tree().quit(1)
+		return
+	print("MACHINETEST drag=ok")
 	_start_run()
 	var placed := 0
 	var revives := 0
@@ -1297,6 +1302,31 @@ func _run_machinetest() -> void:
 		last_score = score
 	print("MACHINETEST result=%s placed=%d revives=%d score=%d lives=%d" % [result, placed, revives, score, lives])
 	get_tree().quit(0)
+
+func _test_drag() -> bool:
+	_start_run()
+	screen = Screen.GAME
+	transitioning = false
+	overlay_mode = ""
+	for i in 3:
+		var ps := dealer.placements(hand[i], board)
+		if ps.is_empty():
+			continue
+		var p: Dictionary = hand[i]
+		var anchor := _anchor_from_mask(p, ps[0])
+		if anchor.x < 0:
+			continue
+		var tray_center := Vector2(SLOT_X[i], TRAY_Y)
+		var desired := BOARD_ORIGIN + Vector2(anchor.x, anchor.y) * BOARD_CELL + Vector2(p.w, p.h) * BOARD_CELL * 0.5
+		mouse_pos = tray_center
+		_on_press(tray_center)
+		if drag_index != i:
+			continue
+		var release_pos := desired + Vector2(0, 26)
+		mouse_pos = release_pos
+		_on_release(release_pos)
+		return hand_used[i]
+	return false
 
 func _setup_shot_state(args: PackedStringArray) -> void:
 	trans_alpha = 0.0

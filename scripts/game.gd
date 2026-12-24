@@ -9,6 +9,8 @@ const H := 1280.0
 const BOARD_CELL := 66.0
 const BOARD_ORIGIN := Vector2(96, 250)
 const TRAY_CELL := 66.0
+const TRAY_SLOT_WIDTH := 198.0
+const TRAY_MAX_HEIGHT := 240.0
 const TRAY_Y := 1014.0
 const DRAG_CLEARANCE := 70.0
 var SLOT_X: Array[float] = [120.0, 360.0, 600.0]
@@ -17,6 +19,17 @@ const MAX_UNDOS := 2
 const MAX_REROLLS := 2
 const COLOR_COUNT := 6
 const CFG_PATH := "user://glowblocks.cfg"
+const CUSTOM_SKIN_PATH := "user://custom_skin.png"
+const CUSTOM_MUSIC_BASE := "user://custom_music"
+const CUSTOM_MUSIC_EXTS := ["ogg", "mp3", "wav"]
+const MUSIC_DEFS := [
+	{"id": "glow", "name": "Glow", "name_ru": "Свечение", "path": "res://assets/sounds/music.wav"},
+	{"id": "morning", "name": "Morning", "name_ru": "Утро", "path": "res://assets/sounds/music_morning.ogg"},
+	{"id": "night", "name": "Night", "name_ru": "Ночь", "path": "res://assets/sounds/music_night.ogg"},
+	{"id": "space", "name": "Space", "name_ru": "Космос", "path": "res://assets/sounds/music_space.ogg"},
+	{"id": "retro", "name": "Retro", "name_ru": "Ретро", "path": "res://assets/sounds/music_retro.ogg"},
+	{"id": "rain", "name": "Rain", "name_ru": "Дождь", "path": "res://assets/sounds/music_rain.ogg"},
+]
 
 var R_GEAR := Rect2(636, 10, 76, 76)
 var R_UNDO := Rect2(24, 82, 60, 60)
@@ -25,11 +38,18 @@ const R_MENU_PLAY := Rect2(160, 640, 400, 120)
 const R_MENU_SETTINGS := Rect2(190, 800, 340, 92)
 const R_SETTINGS_BACK := Rect2(170, 930, 380, 96)
 const R_SETTINGS_MENU := Rect2(170, 1050, 380, 96)
-const R_SKIN_LEFT := Rect2(96, 700, 76, 110)
-const R_SKIN_RIGHT := Rect2(548, 700, 76, 110)
-const R_VIBRATION := Rect2(540, 418, 100, 56)
-const R_MUSIC_TRACK := Rect2(100, 272, 520, 18)
-const R_SFX_TRACK := Rect2(100, 372, 520, 18)
+const R_TAB_AUDIO := Rect2(130, 184, 220, 64)
+const R_TAB_SKINS := Rect2(370, 184, 220, 64)
+const R_SKIN_LEFT := Rect2(96, 486, 76, 110)
+const R_SKIN_RIGHT := Rect2(548, 486, 76, 110)
+const R_VIBRATION := Rect2(540, 738, 100, 56)
+const R_NARRATOR := Rect2(540, 654, 100, 56)
+const R_MUSIC_TRACK := Rect2(100, 344, 520, 18)
+const R_SFX_TRACK := Rect2(100, 624, 520, 18)
+const R_MUSIC_PREV := Rect2(100, 408, 64, 64)
+const R_MUSIC_NEXT := Rect2(556, 408, 64, 64)
+const R_MUSIC_CUSTOM := Rect2(210, 486, 300, 58)
+const R_SKIN_UPLOAD := Rect2(190, 676, 340, 64)
 const R_OVER_PRIMARY_LIFE := Rect2(160, 670, 400, 104)
 const R_OVER_SECONDARY_LIFE := Rect2(245, 796, 230, 72)
 const R_OVER_PRIMARY_FINAL := Rect2(160, 694, 400, 104)
@@ -43,12 +63,18 @@ const LOCALE_TEXT := {
 	"en": {
 		"play": "PLAY",
 		"settings": "SETTINGS",
+		"tab_audio": "SOUND",
+		"tab_skins": "BLOCKS",
 		"best": "BEST %d",
 		"music": "MUSIC",
+		"track": "TRACK",
+		"load_music": "LOAD YOUR OWN",
 		"sfx": "SOUND EFFECTS",
+		"narrator": "VOICE",
 		"vibration": "VIBRATION",
 		"skin": "BLOCK SKIN",
 		"skin_hint": "tap arrows to change",
+		"skin_upload": "LOAD IMAGE",
 		"back": "BACK",
 		"settings_saved": "Changes are saved automatically",
 		"no_moves": "NO MOVES LEFT",
@@ -64,16 +90,32 @@ const LOCALE_TEXT := {
 		"great": "Great",
 		"excellent": "Excellent",
 		"unbelievable": "Unbelievable",
+		"pick_music": "Choose music",
+		"pick_image": "Choose image",
+		"music_loaded": "Your music has been added",
+		"music_error": "Could not load this audio file",
+		"skin_loaded": "Image loaded",
+		"skin_error": "Could not load this image",
+		"custom_skin": "Custom image",
+		"custom_music": "My music",
+		"formats_audio": "OGG · MP3 · WAV",
+		"formats_image": "PNG · JPG · WEBP · BMP",
 	},
 	"ru": {
 		"play": "ИГРАТЬ",
 		"settings": "НАСТРОЙКИ",
+		"tab_audio": "ЗВУК",
+		"tab_skins": "БЛОКИ",
 		"best": "РЕКОРД %d",
 		"music": "МУЗЫКА",
+		"track": "ТРЕК",
+		"load_music": "ЗАГРУЗИТЬ СВОЮ",
 		"sfx": "ЗВУКИ",
+		"narrator": "ДИКТОР",
 		"vibration": "ВИБРАЦИЯ",
 		"skin": "СКИН БЛОКОВ",
 		"skin_hint": "листайте стрелками",
+		"skin_upload": "ЗАГРУЗИТЬ КАРТИНКУ",
 		"back": "НАЗАД",
 		"settings_saved": "Настройки сохраняются автоматически",
 		"no_moves": "ХОДОВ НЕТ",
@@ -89,6 +131,16 @@ const LOCALE_TEXT := {
 		"great": "Отлично",
 		"excellent": "Превосходно",
 		"unbelievable": "Потрясающе",
+		"pick_music": "Выберите музыку",
+		"pick_image": "Выберите картинку",
+		"music_loaded": "Своя музыка добавлена",
+		"music_error": "Не удалось загрузить аудио",
+		"skin_loaded": "Картинка загружена",
+		"skin_error": "Не удалось загрузить картинку",
+		"custom_skin": "Своя картинка",
+		"custom_music": "Своя музыка",
+		"formats_audio": "OGG · MP3 · WAV",
+		"formats_image": "PNG · JPG · WEBP · BMP",
 	},
 }
 
@@ -131,6 +183,16 @@ var bg_time: float = 0.0
 
 var music_volume: float = 0.65
 var sfx_volume: float = 0.85
+var voice_enabled: bool = true
+var voice_anim: float = 1.0
+var MUSIC_TRACKS: Array = []
+var music_track_index: int = 0
+var _saved_music_id: String = ""
+var _saved_skin_id: String = ""
+var settings_tab: int = 0
+var _file_dialog: FileDialog
+var _notice_text: String = ""
+var _notice_t: float = 0.0
 var skin_index: int = 0
 var vibration: bool = true
 var dragging_slider: int = -1
@@ -199,14 +261,18 @@ func _ready() -> void:
 		_load_progress()
 	_load_textures()
 	_make_fonts()
+	_load_custom_skin_from_disk()
+	_restore_skin_selection()
+	_init_music_tracks()
 	_init_decor()
 	_apply_skin()
 	_setup_audio()
 	_apply_audio()
+	voice_anim = 1.0 if voice_enabled else 0.0
 	_track_sb = StyleBoxFlat.new()
 	_track_sb.bg_color = Color(0.14, 0.05, 0.03, 0.65)
 	_track_sb.set_corner_radius_all(10)
-	for k in ["play", "settings", "back", "settings_menu", "gear", "undo", "reroll", "skin_l", "skin_r", "vibrate", "ove_primary", "ove_secondary"]:
+	for k in ["play", "settings", "back", "settings_menu", "gear", "undo", "reroll", "skin_l", "skin_r", "vibrate", "ove_primary", "ove_secondary", "tab_audio", "tab_skins", "music_prev", "music_next", "music_custom", "narrator", "skin_upload"]:
 		hover_anim[k] = 0.0
 	if args.has("--selftest"):
 		_run_selftest()
@@ -223,7 +289,7 @@ func _ready() -> void:
 		_setup_shot_state(args)
 		call_deferred("_auto_shot")
 	else:
-		if not OS.has_feature("mobile"):
+		if not OS.has_feature("mobile") and DisplayServer.get_name() != "headless":
 			get_window().set_icon(tex_app_icon)
 			_fit_window()
 		_apply_mobile_layout()
@@ -306,6 +372,168 @@ func _load_textures() -> void:
 	for n in ["green", "orange", "dark", "blue", "pink", "red"]:
 		tile_tex[n] = load("res://assets/ui/tile_%s.png" % n)
 
+func _load_custom_skin_from_disk() -> void:
+	if not FileAccess.file_exists(CUSTOM_SKIN_PATH):
+		return
+	var bytes := FileAccess.get_file_as_bytes(CUSTOM_SKIN_PATH)
+	if bytes.is_empty():
+		return
+	var img := _load_image_from_bytes(bytes, "png")
+	if img != null:
+		_install_custom_skin(img, 256, false, false)
+
+func _restore_skin_selection() -> void:
+	if _saved_skin_id != "":
+		for i in SKINS.size():
+			if str(SKINS[i].id) == _saved_skin_id:
+				skin_index = i
+				return
+	skin_index = clampi(skin_index, 0, SKINS.size() - 1)
+
+func _load_image_from_bytes(bytes: PackedByteArray, hint_ext := "") -> Image:
+	if bytes.is_empty():
+		return null
+	var ext := hint_ext.to_lower().trim_prefix(".")
+	var loaders: Array = []
+	if ext == "png":
+		loaders = ["load_png_from_buffer"]
+	elif ext == "jpg" or ext == "jpeg":
+		loaders = ["load_jpg_from_buffer"]
+	elif ext == "webp":
+		loaders = ["load_webp_from_buffer"]
+	elif ext == "bmp":
+		loaders = ["load_bmp_from_buffer"]
+	else:
+		loaders = ["load_png_from_buffer", "load_jpg_from_buffer", "load_webp_from_buffer", "load_bmp_from_buffer"]
+	for method in loaders:
+		var img := Image.new()
+		var err := ERR_UNAVAILABLE
+		match method:
+			"load_png_from_buffer":
+				err = img.load_png_from_buffer(bytes)
+			"load_jpg_from_buffer":
+				err = img.load_jpg_from_buffer(bytes)
+			"load_webp_from_buffer":
+				err = img.load_webp_from_buffer(bytes)
+			"load_bmp_from_buffer":
+				err = img.load_bmp_from_buffer(bytes)
+		if err == OK and img.get_width() > 0 and img.get_height() > 0:
+			return img
+	return null
+
+func _center_square(img: Image, size: int) -> Image:
+	var w := img.get_width()
+	var h := img.get_height()
+	var side := mini(w, h)
+	var region := Rect2i((w - side) / 2, (h - side) / 2, side, side)
+	var out := img.get_region(region)
+	out.convert(Image.FORMAT_RGBA8)
+	out.resize(size, size, Image.INTERPOLATE_LANCZOS)
+	return out
+
+func _image_average(img: Image) -> Color:
+	var w := img.get_width()
+	var h := img.get_height()
+	if w <= 0 or h <= 0:
+		return Color(0.3, 0.3, 0.3)
+	var r := 0.0
+	var g := 0.0
+	var b := 0.0
+	var count := 0.0
+	var step := 8
+	for y in range(0, h, step):
+		for x in range(0, w, step):
+			var c := img.get_pixel(x, y)
+			if c.a < 0.15:
+				continue
+			r += c.r
+			g += c.g
+			b += c.b
+			count += 1.0
+	if count <= 0.0:
+		return Color(0.3, 0.3, 0.3)
+	return Color(r / count, g / count, b / count, 1.0)
+
+func _install_custom_skin(img: Image, _storage_size: int, select := true, persist := true) -> bool:
+	var source := _center_square(img, 256)
+	var tile_source := _center_square(source, 128)
+	var white_img: Image = tex_white.get_image()
+	var tile_base: Image = skin_tex["amber"][0].get_image()
+	var empty_base: Image = empty_tex["amber"].get_image()
+	if white_img == null or tile_base == null or empty_base == null:
+		return false
+	var average := _image_average(source)
+	var tiles: Array = []
+	var palette: Array = []
+	for i in COLOR_COUNT:
+		var variant: Image = tile_source.duplicate()
+		variant.adjust_bcs(1.0 + (float(i) - 2.5) * 0.035, 1.0, 1.0)
+		var tile := Image.create_empty(128, 128, false, Image.FORMAT_RGBA8)
+		for y in 128:
+			for x in 128:
+				var c := variant.get_pixel(x, y)
+				var shade := white_img.get_pixel(x, y)
+				var mask := tile_base.get_pixel(x, y)
+				var mix := 0.22 * shade.a
+				tile.set_pixel(x, y, Color(
+					lerpf(c.r, shade.r, mix),
+					lerpf(c.g, shade.g, mix),
+					lerpf(c.b, shade.b, mix),
+					mask.a
+				))
+		tile.generate_mipmaps()
+		tiles.append(ImageTexture.create_from_image(tile))
+		palette.append(_image_average(tile))
+	var dark := average.darkened(0.78)
+	var empty_img := Image.create_empty(128, 128, false, Image.FORMAT_RGBA8)
+	for y in 128:
+		for x in 128:
+			var shade2 := white_img.get_pixel(x, y)
+			var mask2 := empty_base.get_pixel(x, y)
+			var mix2 := 0.10 * shade2.a
+			empty_img.set_pixel(x, y, Color(
+				lerpf(dark.r, shade2.r, mix2),
+				lerpf(dark.g, shade2.g, mix2),
+				lerpf(dark.b, shade2.b, mix2),
+				mask2.a
+			))
+	empty_img.generate_mipmaps()
+	var bg_top := average.darkened(0.60)
+	var bg_bot := average.darkened(0.82)
+	var panel := average.darkened(0.70)
+	panel.a = 0.90
+	var accent := average.lerp(Color(1, 1, 1), 0.55)
+	var skin := {
+		"id": "custom",
+		"name": "Custom image",
+		"name_ru": "Своя картинка",
+		"bg_top": bg_top,
+		"bg_bot": bg_bot,
+		"panel": panel,
+		"empty": dark,
+		"accent": accent,
+		"blocks": palette,
+	}
+	var idx := -1
+	for i in SKINS.size():
+		if str(SKINS[i].id) == "custom":
+			idx = i
+			break
+	if idx < 0:
+		SKINS.append(skin)
+		idx = SKINS.size() - 1
+	else:
+		SKINS[idx] = skin
+	skin_tex["custom"] = tiles
+	empty_tex["custom"] = ImageTexture.create_from_image(empty_img)
+	if select:
+		skin_index = idx
+		_apply_skin()
+		skin_pop_t = 0.0
+	if persist:
+		source.save_png(CUSTOM_SKIN_PATH)
+	return true
+
 func _make_fonts() -> void:
 	var base: Font = load("res://assets/fonts/Fredoka.ttf")
 	var fr := FontVariation.new()
@@ -351,8 +579,11 @@ func _load_progress() -> void:
 		best = int(cfg.get_value("game", "best", 0))
 		music_volume = clampf(float(cfg.get_value("audio", "music", 0.65)), 0.0, 1.0)
 		sfx_volume = clampf(float(cfg.get_value("audio", "sfx", 0.85)), 0.0, 1.0)
+		voice_enabled = bool(cfg.get_value("audio", "voice", true))
 		skin_index = clampi(int(cfg.get_value("game", "skin", 0)), 0, SKINS.size() - 1)
 		vibration = bool(cfg.get_value("game", "vibration", true))
+		_saved_skin_id = str(cfg.get_value("game", "skin_id", ""))
+		_saved_music_id = str(cfg.get_value("audio", "track_id", ""))
 
 func _save_progress() -> void:
 	if _no_persist:
@@ -360,10 +591,121 @@ func _save_progress() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("game", "best", best)
 	cfg.set_value("game", "skin", skin_index)
+	cfg.set_value("game", "skin_id", str(SKINS[skin_index].id) if skin_index >= 0 and skin_index < SKINS.size() else "amber")
 	cfg.set_value("game", "vibration", vibration)
 	cfg.set_value("audio", "music", music_volume)
 	cfg.set_value("audio", "sfx", sfx_volume)
+	cfg.set_value("audio", "voice", voice_enabled)
+	cfg.set_value("audio", "track_id", _current_music_id())
 	cfg.save(CFG_PATH)
+
+func _init_music_tracks() -> void:
+	MUSIC_TRACKS.clear()
+	for d in MUSIC_DEFS:
+		if not ResourceLoader.exists(d.path):
+			continue
+		var st = load(d.path)
+		if st == null:
+			continue
+		_configure_music_loop(st)
+		MUSIC_TRACKS.append({
+			"id": d.id,
+			"name": d.name,
+			"name_ru": d.name_ru,
+			"stream": st,
+		})
+	var custom := _load_custom_music_from_disk()
+	if not custom.is_empty():
+		MUSIC_TRACKS.append(custom)
+	music_track_index = 0
+	if _saved_music_id != "":
+		for i in MUSIC_TRACKS.size():
+			if str(MUSIC_TRACKS[i].id) == _saved_music_id:
+				music_track_index = i
+				break
+
+func _configure_music_loop(stream) -> void:
+	if stream is AudioStreamWAV:
+		stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		stream.loop_begin = 0
+		stream.loop_end = int(stream.get_length() * stream.mix_rate)
+	elif stream is AudioStreamOggVorbis:
+		stream.loop = true
+	elif stream is AudioStreamMP3:
+		stream.loop = true
+
+func _load_audio_from_bytes(bytes: PackedByteArray, hint_ext := "") -> Dictionary:
+	if bytes.is_empty():
+		return {}
+	var ext := hint_ext.to_lower().trim_prefix(".")
+	var tries: Array = []
+	if ext == "ogg" or ext == "oga":
+		tries = ["ogg", "mp3", "wav"]
+	elif ext == "mp3":
+		tries = ["mp3", "ogg", "wav"]
+	elif ext == "wav":
+		tries = ["wav", "ogg", "mp3"]
+	else:
+		tries = ["ogg", "mp3", "wav"]
+	for kind in tries:
+		var st = null
+		if kind == "ogg":
+			st = AudioStreamOggVorbis.load_from_buffer(bytes)
+		elif kind == "mp3":
+			st = AudioStreamMP3.load_from_buffer(bytes)
+		else:
+			st = AudioStreamWAV.load_from_buffer(bytes)
+		if st != null and st.get_length() > 0.05:
+			_configure_music_loop(st)
+			return {"stream": st, "ext": kind}
+	return {}
+
+func _load_custom_music_from_disk() -> Dictionary:
+	for ext in CUSTOM_MUSIC_EXTS:
+		var path := "%s.%s" % [CUSTOM_MUSIC_BASE, ext]
+		if not FileAccess.file_exists(path):
+			continue
+		var bytes := FileAccess.get_file_as_bytes(path)
+		var loaded := _load_audio_from_bytes(bytes, ext)
+		if not loaded.is_empty():
+			return {
+				"id": "custom",
+				"name": "My music",
+				"name_ru": "Своя музыка",
+				"stream": loaded.stream,
+			}
+	return {}
+
+func _current_music_id() -> String:
+	if MUSIC_TRACKS.is_empty() or music_track_index < 0 or music_track_index >= MUSIC_TRACKS.size():
+		return ""
+	return str(MUSIC_TRACKS[music_track_index].id)
+
+func _current_music_name() -> String:
+	if MUSIC_TRACKS.is_empty() or music_track_index < 0 or music_track_index >= MUSIC_TRACKS.size():
+		return "—"
+	var track: Dictionary = MUSIC_TRACKS[music_track_index]
+	if _lang == "ru":
+		return str(track.get("name_ru", track.name))
+	return str(track.get("name", "—"))
+
+func _set_music_track(index: int, save := true) -> void:
+	if MUSIC_TRACKS.is_empty():
+		return
+	var n := MUSIC_TRACKS.size()
+	music_track_index = ((index % n) + n) % n
+	if music_player:
+		music_player.stream = MUSIC_TRACKS[music_track_index].stream
+		_apply_audio()
+	if save:
+		_save_progress()
+	queue_redraw()
+
+func _cycle_music_track(dir: int) -> void:
+	if MUSIC_TRACKS.is_empty():
+		return
+	_set_music_track(music_track_index + dir)
+	_sfx("pick")
 
 func _setup_audio() -> void:
 	for n in ["pick", "place", "clear", "combo", "gameover", "revive"]:
@@ -375,16 +717,10 @@ func _setup_audio() -> void:
 			p.stream = load(path)
 			add_child(p)
 			sfx_players[n] = p
-	var mpath := "res://assets/sounds/music.wav"
-	if ResourceLoader.exists(mpath):
-		var st = load(mpath)
-		if st is AudioStreamWAV:
-			st.loop_mode = AudioStreamWAV.LOOP_FORWARD
-			st.loop_begin = 0
-			st.loop_end = int(st.get_length() * st.mix_rate)
-		music_player = AudioStreamPlayer.new()
-		music_player.stream = st
-		add_child(music_player)
+	music_player = AudioStreamPlayer.new()
+	add_child(music_player)
+	if not MUSIC_TRACKS.is_empty():
+		music_player.stream = MUSIC_TRACKS[music_track_index].stream
 	voice_player = AudioStreamPlayer.new()
 	add_child(voice_player)
 	for lg in ["en", "ru"]:
@@ -398,7 +734,7 @@ func _apply_audio() -> void:
 		var p: AudioStreamPlayer = sfx_players[key]
 		p.volume_db = linear_to_db(maxf(sfx_volume, 0.0001))
 	if music_player:
-		if music_volume <= 0.001:
+		if music_volume <= 0.001 or music_player.stream == null:
 			music_player.stop()
 		else:
 			music_player.volume_db = linear_to_db(maxf(music_volume * 0.5, 0.0001))
@@ -406,7 +742,7 @@ func _apply_audio() -> void:
 				music_player.play()
 	if voice_player:
 		voice_player.volume_db = linear_to_db(maxf(sfx_volume, 0.0001))
-		if sfx_volume <= 0.001:
+		if sfx_volume <= 0.001 or not voice_enabled:
 			voice_player.stop()
 
 func _sfx(name: String) -> void:
@@ -416,7 +752,7 @@ func _sfx(name: String) -> void:
 		sfx_players[name].play()
 
 func _say(key: String) -> void:
-	if voice_player == null or sfx_volume <= 0.001:
+	if voice_player == null or sfx_volume <= 0.001 or not voice_enabled:
 		return
 	var vid := "%s_%s" % [_lang, key]
 	if voice_streams.has(vid):
@@ -836,7 +1172,7 @@ func _apply_mobile_layout() -> void:
 		_best_icon_center = Vector2(left + 36.0, 47.0)
 		_best_text_x = left + 70.0
 		_tray_hit_grow = 4.0
-		var half := 99.0
+		var half := 104.0
 		SLOT_X = [left + half, 360.0, right - half]
 
 func _is_mobile_layout() -> bool:
@@ -849,6 +1185,12 @@ func _drag_lift(piece: Dictionary) -> float:
 	if not _is_mobile_layout():
 		return 26.0
 	return DRAG_CLEARANCE + float(piece.h) * BOARD_CELL * 0.5 * 1.06
+
+func _tray_cell_for_hand(pieces: Array) -> float:
+	var cell := TRAY_CELL
+	for piece in pieces:
+		cell = minf(cell, minf(TRAY_SLOT_WIDTH / maxf(float(piece.w), 1.0), TRAY_MAX_HEIGHT / maxf(float(piece.h), 1.0)))
+	return cell
 
 func _play_pressed() -> void:
 	_sfx("pick")
@@ -919,20 +1261,40 @@ func _on_press(pos: Vector2) -> void:
 			_close_settings()
 		elif R_SETTINGS_MENU.has_point(pos):
 			_to_menu()
-		elif R_SKIN_LEFT.has_point(pos):
-			_cycle_skin(-1)
-		elif R_SKIN_RIGHT.has_point(pos):
-			_cycle_skin(1)
-		elif R_VIBRATION.has_point(pos):
-			_toggle_vibration()
-		elif R_MUSIC_TRACK.grow(24).has_point(pos):
-			dragging_slider = 0
-			_drag_slider(pos.x)
+		elif R_TAB_AUDIO.has_point(pos):
+			settings_tab = 0
 			_sfx("pick")
-		elif R_SFX_TRACK.grow(24).has_point(pos):
-			dragging_slider = 1
-			_drag_slider(pos.x)
+		elif R_TAB_SKINS.has_point(pos):
+			settings_tab = 1
 			_sfx("pick")
+		elif settings_tab == 0:
+			if R_MUSIC_PREV.has_point(pos):
+				_cycle_music_track(-1)
+			elif R_MUSIC_NEXT.has_point(pos):
+				_cycle_music_track(1)
+			elif R_MUSIC_CUSTOM.has_point(pos):
+				_sfx("pick")
+				_pick_music_file()
+			elif R_NARRATOR.has_point(pos):
+				_toggle_narrator()
+			elif R_VIBRATION.has_point(pos):
+				_toggle_vibration()
+			elif R_MUSIC_TRACK.grow(24).has_point(pos):
+				dragging_slider = 0
+				_drag_slider(pos.x)
+				_sfx("pick")
+			elif R_SFX_TRACK.grow(24).has_point(pos):
+				dragging_slider = 1
+				_drag_slider(pos.x)
+				_sfx("pick")
+		else:
+			if R_SKIN_LEFT.has_point(pos):
+				_cycle_skin(-1)
+			elif R_SKIN_RIGHT.has_point(pos):
+				_cycle_skin(1)
+			elif R_SKIN_UPLOAD.has_point(pos):
+				_sfx("pick")
+				_pick_skin_file()
 		return
 	if overlay_mode != "":
 		if not game_over or overlay_t < 0.8:
@@ -970,7 +1332,8 @@ func _on_press(pos: Vector2) -> void:
 			continue
 		var p: Dictionary = hand[i]
 		var center := Vector2(SLOT_X[i], TRAY_Y)
-		var rect := Rect2(center - Vector2(p.w, p.h) * TRAY_CELL * 0.5, Vector2(p.w, p.h) * TRAY_CELL).grow(_tray_hit_grow)
+		var cell := _tray_cell_for_hand(hand)
+		var rect := Rect2(center - Vector2(p.w, p.h) * cell * 0.5, Vector2(p.w, p.h) * cell).grow(_tray_hit_grow)
 		if rect.has_point(pos):
 			drag_index = i
 			drag_pick = pos - center
@@ -1024,6 +1387,116 @@ func _toggle_vibration() -> void:
 	_sfx("pick")
 	_vibrate(15)
 	_save_progress()
+
+func _toggle_narrator() -> void:
+	voice_enabled = not voice_enabled
+	if not voice_enabled and voice_player:
+		voice_player.stop()
+	_sfx("pick")
+	_save_progress()
+
+func _show_notice(text: String) -> void:
+	_notice_text = text
+	_notice_t = 3.0
+	queue_redraw()
+
+func _ensure_picker_permissions() -> void:
+	if OS.get_name() == "Android" and not DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG_FILE):
+		await OS.request_permissions()
+
+func _pick_music_file() -> void:
+	if _file_dialog != null and is_instance_valid(_file_dialog):
+		return
+	await _ensure_picker_permissions()
+	_show_file_dialog(true)
+
+func _pick_skin_file() -> void:
+	if _file_dialog != null and is_instance_valid(_file_dialog):
+		return
+	await _ensure_picker_permissions()
+	_show_file_dialog(false)
+
+func _show_file_dialog(for_music: bool) -> void:
+	if _file_dialog != null and is_instance_valid(_file_dialog):
+		return
+	var dlg := FileDialog.new()
+	_file_dialog = dlg
+	dlg.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	dlg.access = FileDialog.ACCESS_FILESYSTEM
+	dlg.use_native_dialog = DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG_FILE)
+	dlg.title = _t("pick_music") if for_music else _t("pick_image")
+	if for_music:
+		dlg.filters = PackedStringArray(["*.ogg,*.mp3,*.wav;Audio;audio/ogg,audio/mpeg,audio/wav"])
+		var music_dir := OS.get_system_dir(OS.SYSTEM_DIR_MUSIC)
+		if music_dir != "":
+			dlg.current_dir = music_dir
+		dlg.file_selected.connect(_on_music_file_selected)
+	else:
+		dlg.filters = PackedStringArray(["*.png,*.jpg,*.jpeg,*.webp,*.bmp;Images;image/png,image/jpeg,image/webp,image/bmp"])
+		var picture_dir := OS.get_system_dir(OS.SYSTEM_DIR_PICTURES)
+		if picture_dir != "":
+			dlg.current_dir = picture_dir
+		dlg.file_selected.connect(_on_image_file_selected)
+	dlg.canceled.connect(_close_file_dialog)
+	get_tree().root.add_child(dlg)
+	dlg.popup_centered(Vector2i(920, 620))
+
+func _close_file_dialog() -> void:
+	if _file_dialog != null and is_instance_valid(_file_dialog):
+		_file_dialog.queue_free()
+	_file_dialog = null
+
+func _save_custom_music(bytes: PackedByteArray, ext: String) -> bool:
+	if not CUSTOM_MUSIC_EXTS.has(ext):
+		return false
+	var dir := DirAccess.open("user://")
+	if dir != null:
+		for e in CUSTOM_MUSIC_EXTS:
+			dir.remove("custom_music.%s" % e)
+	var f := FileAccess.open("%s.%s" % [CUSTOM_MUSIC_BASE, ext], FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_buffer(bytes)
+	f.close()
+	return true
+
+func _on_music_file_selected(path: String) -> void:
+	var bytes := FileAccess.get_file_as_bytes(path)
+	var loaded := _load_audio_from_bytes(bytes, path.get_extension())
+	if loaded.is_empty() or not _save_custom_music(bytes, str(loaded.ext)):
+		_show_notice(_t("music_error"))
+		_close_file_dialog()
+		return
+	var track := {
+		"id": "custom",
+		"name": "My music",
+		"name_ru": "Своя музыка",
+		"stream": loaded.stream,
+	}
+	var idx := -1
+	for i in MUSIC_TRACKS.size():
+		if str(MUSIC_TRACKS[i].id) == "custom":
+			idx = i
+			break
+	if idx < 0:
+		MUSIC_TRACKS.append(track)
+		idx = MUSIC_TRACKS.size() - 1
+	else:
+		MUSIC_TRACKS[idx] = track
+	_set_music_track(idx)
+	_show_notice(_t("music_loaded"))
+	_close_file_dialog()
+
+func _on_image_file_selected(path: String) -> void:
+	var bytes := FileAccess.get_file_as_bytes(path)
+	var img := _load_image_from_bytes(bytes, path.get_extension())
+	if img == null or not _install_custom_skin(img, 256, true, true):
+		_show_notice(_t("skin_error"))
+		_close_file_dialog()
+		return
+	_save_progress()
+	_show_notice(_t("skin_loaded"))
+	_close_file_dialog()
 
 
 func _burst(cells: Array, cis: Array) -> void:
@@ -1191,13 +1664,22 @@ func _process(delta: float) -> void:
 		if float(heart_break[key]) > 0.55:
 			heart_break.erase(key)
 	vib_anim = lerpf(vib_anim, 1.0 if vibration else 0.0, 1.0 - exp(-delta * 16.0))
+	voice_anim = lerpf(voice_anim, 1.0 if voice_enabled else 0.0, 1.0 - exp(-delta * 16.0))
+	_notice_t = maxf(0.0, _notice_t - delta)
 	for k in hover_anim.keys():
 		hover_anim[k] = lerpf(float(hover_anim[k]), 0.0, 1.0 - exp(-delta * 14.0))
 	var active: Array = []
 	if screen == Screen.MENU and not transitioning:
 		active = [["play", R_MENU_PLAY], ["settings", R_MENU_SETTINGS], ["gear", R_GEAR]]
 	elif screen == Screen.SETTINGS and not transitioning:
-		active = [["back", R_SETTINGS_BACK], ["settings_menu", R_SETTINGS_MENU], ["skin_l", R_SKIN_LEFT], ["skin_r", R_SKIN_RIGHT], ["vibrate", R_VIBRATION]]
+		active = [
+			["back", R_SETTINGS_BACK], ["settings_menu", R_SETTINGS_MENU],
+			["tab_audio", R_TAB_AUDIO], ["tab_skins", R_TAB_SKINS],
+			["music_prev", R_MUSIC_PREV], ["music_next", R_MUSIC_NEXT],
+			["music_custom", R_MUSIC_CUSTOM], ["narrator", R_NARRATOR],
+			["vibrate", R_VIBRATION], ["skin_l", R_SKIN_LEFT],
+			["skin_r", R_SKIN_RIGHT], ["skin_upload", R_SKIN_UPLOAD],
+		]
 	elif screen == Screen.GAME and not transitioning:
 		if overlay_mode != "" and game_over:
 			if overlay_mode == "life":
@@ -1536,7 +2018,7 @@ func _draw_game() -> void:
 			var center := Vector2(SLOT_X[i], TRAY_Y - 230.0 * e)
 			var ws := 1.0 - 0.15 * raw
 			draw_set_transform(center, 0.0, Vector2(ws, ws))
-			_draw_piece(p, Vector2.ZERO, TRAY_CELL, 1.0 - raw)
+			_draw_piece(p, Vector2.ZERO, _tray_cell_for_hand(reroll_old_hand), 1.0 - raw)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	elif reroll_phase == "in":
 		for i in 3:
@@ -1550,7 +2032,7 @@ func _draw_game() -> void:
 			var center := Vector2(SLOT_X[i], TRAY_Y + (1.0 - e) * 260.0)
 			var ws := 0.85 + 0.15 * e
 			draw_set_transform(center, 0.0, Vector2(ws, ws))
-			_draw_piece(p, Vector2.ZERO, TRAY_CELL, raw)
+			_draw_piece(p, Vector2.ZERO, _tray_cell_for_hand(hand), raw)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	else:
 		for i in 3:
@@ -1565,7 +2047,7 @@ func _draw_game() -> void:
 			var center := Vector2(SLOT_X[i], TRAY_Y + (1.0 - we) * 44.0)
 			var ws := 0.82 + 0.18 * we
 			draw_set_transform(center, 0.0, Vector2(ws, ws))
-			_draw_piece(p, Vector2.ZERO, TRAY_CELL, we)
+			_draw_piece(p, Vector2.ZERO, _tray_cell_for_hand(hand), we)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if drag_index >= 0 and drag_index < hand.size():
 		var p: Dictionary = hand[drag_index]
@@ -1661,36 +2143,76 @@ func _draw_overlay() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func _draw_settings() -> void:
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 148, _t("settings"), 54, C_CREAM, true, 10)
+	_draw_pill(R_TAB_AUDIO, _t("tab_audio"), settings_tab == 0, "tab_audio", 26)
+	_draw_pill(R_TAB_SKINS, _t("tab_skins"), settings_tab == 1, "tab_skins", 26)
+	draw_style_box(_panel_sb, Rect2(60, 270, 600, 610))
+	if settings_tab == 0:
+		_draw_settings_audio()
+	else:
+		_draw_settings_skins()
+	_draw_block_button(R_SETTINGS_BACK, "back", "orange", _t("back"), 32, C_CREAM, 1.0, 4)
+	_draw_block_button(R_SETTINGS_MENU, "settings_menu", "red", _t("main_menu"), 28, C_CREAM, 1.0, 4)
+	if _notice_t > 0.0:
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 1216, _notice_text, 20, SKINS[skin_index].accent, true, 4)
+	else:
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 1216, _t("settings_saved"), 18, _a(C_CREAM, 0.4), false, 0)
+
+func _draw_settings_audio() -> void:
+	_text(HORIZONTAL_ALIGNMENT_LEFT, 100, -1, 326, _t("music"), 26, C_CREAM, true, 0)
+	_text(HORIZONTAL_ALIGNMENT_RIGHT, 220, 400, 326, "%d%%" % roundi(music_volume * 100.0), 20, _a(C_CREAM, 0.6), false, 0)
+	_draw_slider(R_MUSIC_TRACK, music_volume)
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 398, _t("track"), 18, _a(C_CREAM, 0.55), false, 0)
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 164, 392, 456, _current_music_name(), 30, C_CREAM, true, 6)
+	_draw_arrow(R_MUSIC_PREV, true, "music_prev")
+	_draw_arrow(R_MUSIC_NEXT, false, "music_next")
+	_draw_pill(R_MUSIC_CUSTOM, _t("load_music"), false, "music_custom", 22)
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 574, _t("formats_audio"), 16, _a(C_CREAM, 0.35), false, 0)
+	_text(HORIZONTAL_ALIGNMENT_LEFT, 100, -1, 606, _t("sfx"), 26, C_CREAM, true, 0)
+	_text(HORIZONTAL_ALIGNMENT_RIGHT, 220, 400, 606, "%d%%" % roundi(sfx_volume * 100.0), 20, _a(C_CREAM, 0.6), false, 0)
+	_draw_slider(R_SFX_TRACK, sfx_volume)
+	_text(HORIZONTAL_ALIGNMENT_LEFT, 100, -1, 692, _t("narrator"), 26, C_CREAM, true, 0)
+	_draw_switch(R_NARRATOR, voice_anim)
+	_text(HORIZONTAL_ALIGNMENT_LEFT, 100, -1, 776, _t("vibration"), 26, C_CREAM, true, 0)
+	_draw_switch(R_VIBRATION, vib_anim)
+
+func _draw_settings_skins() -> void:
 	var sk: Dictionary = SKINS[skin_index]
 	var sid: String = sk.id
-	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 148, _t("settings"), 54, C_CREAM, true, 10)
-	draw_style_box(_panel_sb, Rect2(60, 190, 600, 292))
-	_text(HORIZONTAL_ALIGNMENT_LEFT, 100, -1, 250, _t("music"), 26, C_CREAM, true, 0)
-	_text(HORIZONTAL_ALIGNMENT_RIGHT, 220, 400, 250, "%d%%" % roundi(music_volume * 100.0), 20, _a(C_CREAM, 0.6), false, 0)
-	_draw_slider(R_MUSIC_TRACK, music_volume)
-	_text(HORIZONTAL_ALIGNMENT_LEFT, 100, -1, 350, _t("sfx"), 26, C_CREAM, true, 0)
-	_text(HORIZONTAL_ALIGNMENT_RIGHT, 220, 400, 350, "%d%%" % roundi(sfx_volume * 100.0), 20, _a(C_CREAM, 0.6), false, 0)
-	_draw_slider(R_SFX_TRACK, sfx_volume)
-	_text(HORIZONTAL_ALIGNMENT_LEFT, 100, -1, 452, _t("vibration"), 26, C_CREAM, true, 0)
-	_draw_switch(R_VIBRATION)
-	draw_style_box(_panel_sb, Rect2(60, 500, 600, 380))
-	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 556, _t("skin"), 22, _a(C_CREAM, 0.65), false, 0)
-	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 626, _skin_name(sk).to_upper(), 38, C_CREAM, true, 8)
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 330, _t("skin"), 22, _a(C_CREAM, 0.65), false, 0)
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 402, _skin_name(sk).to_upper(), 38, C_CREAM, true, 8)
 	var pop := 0.0
 	if skin_pop_t < 0.3:
 		pop = sin(skin_pop_t / 0.3 * PI) * 0.12
-	draw_set_transform(Vector2(360, 760), 0.0, Vector2(1.0 + pop, 1.0 + pop))
+	draw_set_transform(Vector2(360, 544), 0.0, Vector2(1.0 + pop, 1.0 + pop))
 	for i in COLOR_COUNT:
-		var rx := -84.0 + float(i % 3) * 56.0
-		var ry := -56.0 + float(i / 3) * 56.0
-		draw_texture_rect(skin_tex[sid][i % COLOR_COUNT], Rect2(rx, ry, 56, 56), false)
+		var rx := -96.0 + float(i % 3) * 64.0
+		var ry := -64.0 + float(i / 3) * 64.0
+		draw_texture_rect(skin_tex[sid][i % COLOR_COUNT], Rect2(rx, ry, 64, 64), false)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_draw_arrow(R_SKIN_LEFT, true, "skin_l")
 	_draw_arrow(R_SKIN_RIGHT, false, "skin_r")
-	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 862, _t("skin_hint"), 18, _a(C_CREAM, 0.4), false, 0)
-	_draw_block_button(R_SETTINGS_BACK, "back", "orange", _t("back"), 32, C_CREAM, 1.0, 4)
-	_draw_block_button(R_SETTINGS_MENU, "settings_menu", "red", _t("main_menu"), 28, C_CREAM, 1.0, 4)
-	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 1216, _t("settings_saved"), 18, _a(C_CREAM, 0.4), false, 0)
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 638, _t("skin_hint"), 18, _a(C_CREAM, 0.4), false, 0)
+	_draw_pill(R_SKIN_UPLOAD, _t("skin_upload"), false, "skin_upload", 24)
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 782, _t("formats_image"), 16, _a(C_CREAM, 0.35), false, 0)
+
+func _draw_pill(rect: Rect2, label: String, selected: bool, key: String, size: int) -> void:
+	var h := float(hover_anim.get(key, 0.0))
+	var sk: Dictionary = SKINS[skin_index]
+	var sb := StyleBoxFlat.new()
+	if selected:
+		sb.bg_color = sk.accent
+	else:
+		sb.bg_color = Color(0.12, 0.04, 0.03, 0.75).lerp(Color(sk.accent.r, sk.accent.g, sk.accent.b, 0.65), 0.25 + 0.35 * h)
+	sb.set_corner_radius_all(24)
+	sb.border_color = Color(1, 1, 1, 0.16)
+	sb.set_border_width_all(2)
+	sb.shadow_color = Color(0, 0, 0, 0.20)
+	sb.shadow_size = 6
+	sb.shadow_offset = Vector2(0, 3)
+	draw_style_box(sb, rect)
+	var col := C_DARK if selected else C_CREAM
+	_text(HORIZONTAL_ALIGNMENT_CENTER, rect.position.x, rect.size.x, rect.position.y + rect.size.y * 0.5 + size * 0.34, label, size, col, true, 0)
 
 func _draw_slider(track: Rect2, value: float) -> void:
 	draw_style_box(_track_sb, track)
@@ -1703,9 +2225,9 @@ func _draw_slider(track: Rect2, value: float) -> void:
 	draw_circle(Vector2(cx, cy), 22.0, C_CREAM)
 	draw_circle(Vector2(cx - 7, cy - 7), 7.0, Color(1, 1, 1, 0.55))
 
-func _draw_switch(rect: Rect2) -> void:
+func _draw_switch(rect: Rect2, on_value: float) -> void:
 	var sk: Dictionary = SKINS[skin_index]
-	var on := clampf(vib_anim, 0.0, 1.0)
+	var on := clampf(on_value, 0.0, 1.0)
 	var sb := StyleBoxFlat.new()
 	var c := Color(0.16, 0.06, 0.04, 0.75).lerp(Color(sk.accent.r, sk.accent.g, sk.accent.b, 0.90), on)
 	sb.bg_color = c
@@ -1851,6 +2373,38 @@ func _run_machinetest() -> void:
 		get_tree().quit(1)
 		return
 	print("MACHINETEST touch=ok")
+	if MUSIC_TRACKS.size() < 6:
+		print("MACHINETEST FAIL: music tracks=%d" % MUSIC_TRACKS.size())
+		get_tree().quit(1)
+		return
+	for track in MUSIC_TRACKS:
+		var music_stream = track.stream
+		if music_stream.get_length() < 1.0:
+			print("MACHINETEST FAIL: music length")
+			get_tree().quit(1)
+			return
+		if music_stream is AudioStreamWAV and music_stream.loop_mode == AudioStreamWAV.LOOP_DISABLED:
+			print("MACHINETEST FAIL: wav loop")
+			get_tree().quit(1)
+			return
+		if music_stream is AudioStreamOggVorbis and not music_stream.loop:
+			print("MACHINETEST FAIL: ogg loop")
+			get_tree().quit(1)
+			return
+	if not _test_custom_assets():
+		print("MACHINETEST FAIL: custom assets")
+		get_tree().quit(1)
+		return
+	var wide_cell := _tray_cell_for_hand([{"w": 5, "h": 1}, {"w": 3, "h": 3}])
+	if wide_cell * 5.0 > TRAY_SLOT_WIDTH + 0.01:
+		print("MACHINETEST FAIL: tray fit")
+		get_tree().quit(1)
+		return
+	if not _test_settings():
+		print("MACHINETEST FAIL: settings")
+		get_tree().quit(1)
+		return
+	print("MACHINETEST music=%d custom_assets=ok trayfit=ok settings=ok" % MUSIC_TRACKS.size())
 	_start_run()
 	var placed := 0
 	var revives := 0
@@ -1948,6 +2502,47 @@ func _test_touch() -> bool:
 		_input(release)
 		return hand_used[i]
 	return false
+
+func _test_custom_assets() -> bool:
+	if FileAccess.file_exists("res://assets/sounds/music.wav"):
+		var wav_bytes := FileAccess.get_file_as_bytes("res://assets/sounds/music.wav")
+		if _load_audio_from_bytes(wav_bytes, "wav").is_empty():
+			return false
+	if FileAccess.file_exists("res://assets/sounds/music_morning.ogg"):
+		var ogg_bytes := FileAccess.get_file_as_bytes("res://assets/sounds/music_morning.ogg")
+		if _load_audio_from_bytes(ogg_bytes, "ogg").is_empty():
+			return false
+	var img := Image.create_empty(64, 64, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.85, 0.4, 0.2, 1.0))
+	var png_bytes := img.save_png_to_buffer()
+	var test_img := _load_image_from_bytes(png_bytes, "png")
+	return test_img != null and _install_custom_skin(test_img, 256, false, false)
+
+func _test_settings() -> bool:
+	screen = Screen.SETTINGS
+	transitioning = false
+	settings_tab = 0
+	var before_track := music_track_index
+	_on_press(R_MUSIC_NEXT.get_center())
+	if music_track_index == before_track:
+		return false
+	var before_voice := voice_enabled
+	_on_press(R_NARRATOR.get_center())
+	if voice_enabled == before_voice:
+		return false
+	_on_press(R_NARRATOR.get_center())
+	if voice_enabled != before_voice:
+		return false
+	_on_press(R_TAB_SKINS.get_center())
+	if settings_tab != 1:
+		return false
+	var before_skin := skin_index
+	_on_press(R_SKIN_RIGHT.get_center())
+	if skin_index == before_skin:
+		return false
+	_on_press(R_SKIN_LEFT.get_center())
+	_on_press(R_TAB_AUDIO.get_center())
+	return settings_tab == 0
 
 func _test_undo() -> bool:
 	_start_run()
@@ -2053,10 +2648,30 @@ func _setup_shot_state(args: PackedStringArray) -> void:
 			_apply_skin()
 		elif a.begins_with("--best="):
 			best = int(a.substr(7))
-	if args.has("--demo") or args.has("--over") or args.has("--over2") or args.has("--fx") or args.has("--hover") or args.has("--fever") or args.has("--reroll"):
+		elif a.begins_with("--customskin="):
+			var skin_path := a.substr(13)
+			var skin_bytes := FileAccess.get_file_as_bytes(skin_path)
+			var skin_img := _load_image_from_bytes(skin_bytes, skin_path.get_extension())
+			if skin_img != null:
+				_install_custom_skin(skin_img, 256, true, false)
+		elif a.begins_with("--tab="):
+			settings_tab = 1 if int(a.substr(6)) == 1 else 0
+	if args.has("--demo") or args.has("--over") or args.has("--over2") or args.has("--fx") or args.has("--hover") or args.has("--fever") or args.has("--reroll") or args.has("--traytest"):
 		screen = Screen.GAME
 		_start_run()
 		_demo_board()
+		if args.has("--traytest"):
+			var row5: Dictionary = {}
+			var square3: Dictionary = {}
+			for shape in dealer.shapes:
+				if row5.is_empty() and int(shape.w) == 5 and int(shape.h) == 1:
+					row5 = shape
+				if square3.is_empty() and int(shape.w) == 3 and int(shape.h) == 3:
+					square3 = shape
+			if not row5.is_empty() and not square3.is_empty():
+				hand = [row5, square3, row5]
+				hand_used = [false, false, false]
+				wave_t = 1.0
 		if args.has("--hover"):
 			board = 0
 			colors.fill(-1)

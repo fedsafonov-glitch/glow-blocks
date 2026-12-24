@@ -111,8 +111,14 @@
 
 ## Сборка
 
-Export Templates и Android SDK на этой машине пока не установлены, поэтому
-готовых `.exe`/`.apk` нет — проект к экспорту готов.
+Windows-версия уже собрана: `build/GlowBlocks.exe` (один файл, PCK внутри).
+Пересобрать одной командой:
+
+```powershell
+& $godot --headless --path . --export-release "Windows Desktop" "build\GlowBlocks.exe"
+```
+
+Для Android по-прежнему нужен Android SDK.
 
 1. **Windows**: в Godot `Editor → Manage Export Templates` установить
    шаблоны 4.7.2, затем `Project → Export → Add… → Windows Desktop`.

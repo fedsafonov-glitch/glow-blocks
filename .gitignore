@@ -1,4 +1,7 @@
 .godot/
+build/
+.buildtools/
+.appdata/
 shot.png
 /*.png
 /*.png.import

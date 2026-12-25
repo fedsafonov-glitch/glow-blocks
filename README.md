@@ -1,4 +1,4 @@
-# Glow Blocks 3.9
+# Glow Blocks 3.9.1
 
 Честный клон жанра Block Blast на Godot 4: поле 8×8, по три фигуры за ход,
 очистка строк и столбцов, комбо. **Без рекламы, без аналитики, полностью
@@ -123,7 +123,9 @@
   проигрыше появляется окно «NO MOVES LEFT» с выбором `USE A LIFE` (после
   этого сверху остаётся одно сердце) или `GIVE UP`. Когда жизни кончились —
   экран `GAME OVER` с кнопками `PLAY AGAIN` и `MAIN MENU`. В заданиях жизнь
-  даёт повторную попытку текущего уровня. Рекламы нет.
+  продолжает текущий уровень без сброса прогресса: собранные самоцветы,
+  здоровье босса и поле сохраняются; для пушки возвращает поле до выстрела,
+  для рисунка даёт новую попытку с теми же фигурами. Рекламы нет.
 - **Настройки**: три вкладки — «Звук», «Блоки» и «Аккаунт». На вкладке «Звук»:
   громкость музыки, переключение фонового трека, загрузка своей музыки,
   громкость эффектов, переключатель диктора и вибрации. На вкладке «Блоки»:
@@ -337,8 +339,8 @@
 & $godot --path . -- --level=14 --shot=level_controls.png
 & $godot --path . -- --monsterevent --shot=level_monster.png --shot-delay=1.4
 & $godot --path . -- --scorefx --shot=level_score.png --shot-delay=0.18
-& $godot --path . -- --updatecheck --updatelocal=3.8 --shot=update_prompt.png
-& $godot --path . -- --updatecheck --updatelocal=3.8 --updatestay --shot=update_reminder.png
+& $godot --path . -- --updatecheck --updatelocal=3.9 --shot=update_prompt.png
+& $godot --path . -- --updatecheck --updatelocal=3.9 --updatestay --shot=update_reminder.png
 ```
 
 `--updatecheck` и `--updatelocal=…` нужны только для локальной проверки окна

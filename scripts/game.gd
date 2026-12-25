@@ -226,7 +226,7 @@ const LOCALE_TEXT := {
 		"level_win_picture": "Picture complete",
 		"level_fail_cannon": "The cannon destroyed the board",
 		"level_fail_picture": "The picture can no longer be completed",
-		"level_life_q": "Use a life to try this level again?",
+		"level_life_q": "Use a life to continue this level?",
 		"picture_fixed_deck": "This level uses a fixed deck",
 		"level_picture_hint": "FINISH THE PICTURE",
 		"picture_cells_left": "CELLS LEFT: %d · DECK: %d",
@@ -357,7 +357,7 @@ const LOCALE_TEXT := {
 		"level_win_picture": "Рисунок завершён",
 		"level_fail_cannon": "Пушка разнесла доску",
 		"level_fail_picture": "Рисунок уже не собрать",
-		"level_life_q": "Потратить жизнь и пройти уровень заново?",
+		"level_life_q": "Потратить жизнь и продолжить уровень?",
 		"picture_fixed_deck": "В этом задании фиксированная колода",
 		"level_picture_hint": "ДОРИСУЙТЕ КАРТИНКУ",
 		"picture_cells_left": "ОСТАЛОСЬ КЛЕТОК: %d · КОЛОДА: %d",
@@ -574,6 +574,7 @@ var monster_event_flyers: Array = []
 var monster_event_hitter: Dictionary = {}
 var level_cannon_fired: bool = false
 var level_cannon_impact_done: bool = false
+var cannon_life_snapshot: Dictionary = {}
 var skin_pop_t: float = 1.0
 var hover_anim: Dictionary = {}
 var sfx_players: Dictionary = {}
@@ -1415,6 +1416,7 @@ func _reset_level_state() -> void:
 	level_cannon_fire_t = 0.0
 	level_cannon_fired = false
 	level_cannon_impact_done = false
+	cannon_life_snapshot.clear()
 	level_fail_reason = ""
 
 func _setup_level(index: int) -> void:
@@ -1896,6 +1898,16 @@ func _level_begin_end(win: bool, reason: String, delay: float) -> void:
 func _level_cannon_fail() -> void:
 	if game_over or level_ending:
 		return
+	if lives > 0:
+		cannon_life_snapshot = {
+			"board": board,
+			"colors": colors.duplicate(),
+			"level_gems": level_gems.duplicate(),
+			"level_collected": level_collected.duplicate(),
+			"level_moves": level_moves,
+			"score": score,
+			"combo": combo,
+		}
 	level_cannon_fire_t = 0.0
 	level_cannon_fired = false
 	level_cannon_impact_done = false
@@ -2541,11 +2553,38 @@ func _use_level_life() -> void:
 		return
 	var remaining := lives - 1
 	var level_index := current_level
+	var fail_reason := level_fail_reason
 	game_over = false
 	_clear_overlay()
+	drag_index = -1
+	dragging_slider = -1
+	level_ending = false
+	level_end_win = false
+	level_end_reason = ""
+	level_end_delay = 0.0
+	level_fail_reason = ""
+	level_cannon_fire_t = 0.0
+	level_cannon_fired = false
+	level_cannon_impact_done = false
+	level_picture_wrong_mask = 0
+	level_gem_pops.clear()
 	_sfx("revive")
 	_vibrate(30)
-	_start_run(level_index)
+	if fail_reason == "cannon" and not cannon_life_snapshot.is_empty():
+		board = int(cannon_life_snapshot.get("board", board))
+		colors = cannon_life_snapshot.get("colors", colors).duplicate()
+		level_gems = cannon_life_snapshot.get("level_gems", level_gems).duplicate()
+		level_collected = cannon_life_snapshot.get("level_collected", level_collected).duplicate()
+		level_moves = int(cannon_life_snapshot.get("level_moves", level_moves))
+		if level_moves <= 0:
+			level_moves = maxi(1, level_moves_max)
+		score = float(cannon_life_snapshot.get("score", score))
+		display_score = score
+		combo = int(cannon_life_snapshot.get("combo", combo))
+		cannon_life_snapshot.clear()
+	elif fail_reason == "cannon":
+		_start_run(level_index)
+	_new_hand()
 	lives = remaining
 	if remaining >= 0 and remaining < MAX_LIVES:
 		heart_break[remaining] = 0.0
@@ -5837,18 +5876,58 @@ func _level_rules_selftest() -> int:
 				print("LEVELRULES FAIL: picture dead move overlay")
 			game_over = false
 			_clear_overlay()
-		# A task life restarts the current level after a failure.
+		# A task life continues the level instead of wiping its progress.
 		_start_run(picture_index)
 		screen = Screen.GAME
 		lives = 2
+		var life_board := board
+		var life_deck := level_picture_deck.size()
 		_level_fail("picture_mistake")
 		if not game_over or overlay_mode != "level_life":
 			fails += 1
 			print("LEVELRULES FAIL: level life prompt")
 		_use_level_life()
-		if game_over or overlay_mode != "" or lives != 1 or not level_mode or current_level != picture_index:
+		if game_over or overlay_mode != "" or lives != 1 or not level_mode or current_level != picture_index or board != life_board or level_picture_deck.size() != life_deck or not _any_piece_fits():
 			fails += 1
-			print("LEVELRULES FAIL: level life restart")
+			print("LEVELRULES FAIL: picture life continue")
+		# A gem task keeps collected gems and the board on a life.
+		_start_run(gem_index)
+		screen = Screen.GAME
+		var gem_life_cell := -1
+		for i in 64:
+			var gem_type := int(level_gems[i])
+			if gem_type >= 0 and int(level_targets[gem_type]) > 0:
+				gem_life_cell = i
+				break
+		if gem_life_cell < 0:
+			fails += 1
+			print("LEVELRULES FAIL: gem life missing gem")
+		else:
+			_level_collect_gems([gem_life_cell])
+			var gem_life_board := board
+			var gem_life_gems := level_gems.duplicate()
+			var gem_life_collected := level_collected.duplicate()
+			_level_fail("no_moves")
+			_use_level_life()
+			if game_over or overlay_mode != "" or board != gem_life_board or level_gems != gem_life_gems or level_collected != gem_life_collected or not _any_piece_fits():
+				fails += 1
+				print("LEVELRULES FAIL: gem life continue")
+		# A cannon task restores the pre-shot board and gems on a life.
+		_start_run(cannon_index)
+		screen = Screen.GAME
+		var cannon_life_board := board
+		var cannon_life_gems := level_gems.duplicate()
+		var cannon_life_collected := level_collected.duplicate()
+		level_moves = 0
+		_level_cannon_fail()
+		_level_tick(3.0)
+		if overlay_mode != "level_life":
+			fails += 1
+			print("LEVELRULES FAIL: cannon life prompt")
+		_use_level_life()
+		if game_over or overlay_mode != "" or board != cannon_life_board or level_gems != cannon_life_gems or level_collected != cannon_life_collected or level_moves <= 0 or not _any_piece_fits():
+			fails += 1
+			print("LEVELRULES FAIL: cannon life continue")
 		# Undo works in a task and restores its level-specific state.
 		_start_run(picture_index)
 		screen = Screen.GAME

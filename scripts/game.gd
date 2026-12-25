@@ -1,8 +1,9 @@
 extends Node2D
 
 const DealerClass := preload("res://scripts/dealer.gd")
+const LevelsData := preload("res://scripts/levels.gd")
 
-enum Screen { MENU, GAME, SETTINGS }
+enum Screen { MENU, GAME, SETTINGS, LEVELS }
 
 const W := 720.0
 const H := 1280.0
@@ -21,6 +22,26 @@ const COLOR_COUNT := 6
 const CFG_PATH := "user://glowblocks.cfg"
 const API_BASE_DEFAULT := "https://109-248-161-218.sslip.io:8443/glow-api"
 const REPO_URL := "https://github.com/fedsafonov-glitch/glow-blocks"
+const LEVEL_COUNT := 20
+const GEM_COUNT := 4
+const GEM_EMERALD := 0
+const GEM_RUBY := 1
+const GEM_DIAMOND := 2
+const GEM_GOLD := 3
+const LEVEL_GRID_ORIGIN := Vector2(75, 238)
+const LEVEL_TILE_SIZE := Vector2(132, 146)
+const LEVEL_TILE_STEP := Vector2(146, 158)
+const GEM_CHARS := {"E": 0, "R": 1, "D": 2, "G": 3}
+const GEM_KEYS := ["gem_emerald", "gem_ruby", "gem_diamond", "gem_gold"]
+const BOSS_COLORS := {
+	"blue": {"color": Color(0.20, 0.55, 1.0), "label": "color_blue", "rainbow": false},
+	"red": {"color": Color(1.0, 0.27, 0.27), "label": "color_red", "rainbow": false},
+	"green": {"color": Color(0.25, 0.82, 0.38), "label": "color_green", "rainbow": false},
+	"purple": {"color": Color(0.66, 0.42, 1.0), "label": "color_purple", "rainbow": false},
+	"gold": {"color": Color(1.0, 0.78, 0.22), "label": "color_gold", "rainbow": false},
+	"rainbow": {"color": Color(1.0, 0.78, 0.22), "label": "color_rainbow", "rainbow": true},
+}
+const BOSS_FACE_ROWS := ["11111", "12121", "11111", "13331"]
 const CUSTOM_SKIN_PATH := "user://custom_skin.png"
 const CUSTOM_MUSIC_BASE := "user://custom_music"
 const CUSTOM_MUSIC_EXTS := ["ogg", "mp3", "wav"]
@@ -36,8 +57,11 @@ const MUSIC_DEFS := [
 var R_GEAR := Rect2(636, 10, 76, 76)
 var R_UNDO := Rect2(24, 82, 60, 60)
 var R_REROLL := Rect2(648, 830, 56, 56)
-const R_MENU_PLAY := Rect2(160, 640, 400, 120)
-const R_MENU_SETTINGS := Rect2(190, 800, 340, 92)
+var R_LEVEL_BACK := Rect2(24, 10, 76, 76)
+const R_MENU_PLAY := Rect2(160, 610, 400, 120)
+const R_MENU_TASKS := Rect2(190, 760, 340, 92)
+const R_MENU_SETTINGS := Rect2(190, 878, 340, 92)
+const R_LEVELS_BACK := Rect2(170, 1080, 380, 96)
 const R_SETTINGS_BACK := Rect2(170, 930, 380, 96)
 const R_SETTINGS_MENU := Rect2(170, 1050, 380, 96)
 const R_TAB_AUDIO := Rect2(70, 184, 180, 64)
@@ -143,6 +167,36 @@ const LOCALE_TEXT := {
 		"repo_link": "SOURCE CODE ON GITHUB",
 		"repo_heading": "Source code",
 		"session_expired": "Session expired — sign in again",
+		"tasks": "TASKS",
+		"level": "LEVEL %d",
+		"levels_progress": "COMPLETED %d / %d",
+		"level_unlock_hint": "Complete the previous level first",
+		"gem_emerald": "EMERALD",
+		"gem_ruby": "RUBY",
+		"gem_diamond": "DIAMOND",
+		"gem_gold": "GOLD",
+		"gem_mixed": "GEMS",
+		"level_type_boss": "BOSS",
+		"level_type_cannon": "CANNON",
+		"level_collect": "COLLECT",
+		"level_moves": "MOVES LEFT: %d",
+		"boss_lines": "LINES LEFT: %d",
+		"boss_stunned": "STUNNED",
+		"level_win": "LEVEL COMPLETE",
+		"level_lose": "LEVEL FAILED",
+		"level_win_boss": "Boss defeated",
+		"level_win_gems": "All gems collected",
+		"level_win_cannon": "All emeralds collected",
+		"level_fail_cannon": "The cannon destroyed the board",
+		"next_level": "NEXT LEVEL",
+		"to_tasks": "TO TASKS",
+		"all_levels_done": "ALL LEVELS COMPLETE",
+		"color_blue": "BLUE",
+		"color_red": "RED",
+		"color_green": "GREEN",
+		"color_purple": "PURPLE",
+		"color_gold": "GOLD",
+		"color_rainbow": "RAINBOW",
 	},
 	"ru": {
 		"play": "ИГРАТЬ",
@@ -217,6 +271,36 @@ const LOCALE_TEXT := {
 		"repo_link": "ИСХОДНЫЙ КОД НА GITHUB",
 		"repo_heading": "Исходный код",
 		"session_expired": "Сессия истекла — войдите снова",
+		"tasks": "ЗАДАНИЯ",
+		"level": "УРОВЕНЬ %d",
+		"levels_progress": "ПРОЙДЕНО %d / %d",
+		"level_unlock_hint": "Сначала пройдите предыдущий уровень",
+		"gem_emerald": "ИЗУМРУД",
+		"gem_ruby": "РУБИН",
+		"gem_diamond": "АЛМАЗ",
+		"gem_gold": "ЗОЛОТО",
+		"gem_mixed": "САМОЦВЕТЫ",
+		"level_type_boss": "БОСС",
+		"level_type_cannon": "ПУШКА",
+		"level_collect": "СОБЕРИТЕ",
+		"level_moves": "ОСТАЛОСЬ ХОДОВ: %d",
+		"boss_lines": "ОСТАЛОСЬ ЛИНИЙ: %d",
+		"boss_stunned": "ОГЛУШЁН",
+		"level_win": "УРОВЕНЬ ПРОЙДЕН",
+		"level_lose": "УРОВЕНЬ ПРОВАЛЕН",
+		"level_win_boss": "Босс повержен",
+		"level_win_gems": "Все самоцветы собраны",
+		"level_win_cannon": "Все изумруды собраны",
+		"level_fail_cannon": "Пушка разнесла доску",
+		"next_level": "СЛЕДУЮЩИЙ УРОВЕНЬ",
+		"to_tasks": "К ЗАДАНИЯМ",
+		"all_levels_done": "ВСЕ ЗАДАНИЯ ПРОЙДЕНЫ",
+		"color_blue": "СИНИЙ",
+		"color_red": "КРАСНЫЙ",
+		"color_green": "ЗЕЛЁНЫЙ",
+		"color_purple": "ФИОЛЕТОВЫЙ",
+		"color_gold": "ЗОЛОТОЙ",
+		"color_rainbow": "РАДУЖНЫЙ",
 	},
 }
 
@@ -230,6 +314,32 @@ var transitioning: bool = true
 var trans_alpha: float = 1.0
 var enter_t: float = 1.0
 var settings_return: int = Screen.MENU
+var level_progress: int = 0
+var level_mode: bool = false
+var current_level: int = -1
+var level_type: String = ""
+var level_gems: Array = []
+var level_targets: Array = [0, 0, 0, 0]
+var level_collected: Array = [0, 0, 0, 0]
+var level_moves: int = 0
+var level_moves_max: int = 0
+var level_boss_hp: int = 0
+var level_boss_max_hp: int = 0
+var level_boss_color: String = ""
+var level_boss_throw: int = 1
+var level_boss_stun: int = 0
+var level_boss_hit_t: float = 0.0
+var level_boss_cast_t: float = 0.0
+var boss_cells: int = 0
+var boss_bombs: Array = []
+var level_gem_pops: Array = []
+var level_ending: bool = false
+var level_end_win: bool = false
+var level_end_reason: String = ""
+var level_end_delay: float = 0.0
+var level_cannon_fire_t: float = 0.0
+var level_fail_reason: String = ""
+var level_seed_override: int = 0
 
 var dealer: DealerClass
 var board: int = 0
@@ -303,11 +413,14 @@ var tex_white: Texture2D
 var tex_app_icon: Texture2D
 var tex_github_mark: Texture2D
 var tex_google_g: Texture2D
+var tex_cannon: Texture2D
+var gem_tex: Array = []
 var tile_tex: Dictionary = {}
 var font_regular: Font
 var font_bold: Font
 var emoji_font: Font
 var _panel_sb: StyleBoxFlat
+var _hud_sb: StyleBoxFlat
 var _track_sb: StyleBoxFlat
 var _fill_sb: StyleBoxFlat
 var _bg_tex: GradientTexture2D
@@ -349,7 +462,11 @@ func _ready() -> void:
 		if a.begins_with("--shot="):
 			_shot_mode = true
 	_force_mobile_layout = args.has("--mobile") or args.has("--mobiletest")
-	_no_persist = _shot_mode or args.has("--selftest") or args.has("--machinetest") or args.has("--mobiletest")
+	var has_seedsearch := false
+	for a in args:
+		if a.begins_with("--seedsearch="):
+			has_seedsearch = true
+	_no_persist = _shot_mode or args.has("--selftest") or args.has("--machinetest") or args.has("--mobiletest") or args.has("--leveltest") or has_seedsearch
 	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND if _is_mobile_layout() else Window.CONTENT_SCALE_ASPECT_KEEP
 	for a in args:
 		if a.begins_with("--lang="):
@@ -372,8 +489,10 @@ func _ready() -> void:
 	_track_sb = StyleBoxFlat.new()
 	_track_sb.bg_color = Color(0.14, 0.05, 0.03, 0.65)
 	_track_sb.set_corner_radius_all(10)
-	for k in ["play", "settings", "back", "settings_menu", "gear", "undo", "reroll", "skin_l", "skin_r", "vibrate", "ove_primary", "ove_secondary", "tab_audio", "tab_skins", "tab_account", "music_prev", "music_next", "music_custom", "narrator", "skin_upload", "auth_google", "auth_github", "auth_open", "auth_cancel", "account_sync", "account_logout", "account_repo"]:
+	for k in ["play", "tasks", "settings", "back", "settings_menu", "levels_back", "level_back", "gear", "undo", "reroll", "skin_l", "skin_r", "vibrate", "ove_primary", "ove_secondary", "tab_audio", "tab_skins", "tab_account", "music_prev", "music_next", "music_custom", "narrator", "skin_upload", "auth_google", "auth_github", "auth_open", "auth_cancel", "account_sync", "account_logout", "account_repo"]:
 		hover_anim[k] = 0.0
+	for i in LEVEL_COUNT:
+		hover_anim["level_%d" % i] = 0.0
 	if args.has("--selftest"):
 		_run_selftest()
 		return
@@ -383,6 +502,13 @@ func _ready() -> void:
 	if args.has("--mobiletest"):
 		call_deferred("_run_mobiletest")
 		return
+	if args.has("--leveltest"):
+		_run_leveltest()
+		return
+	for a in args:
+		if a.begins_with("--seedsearch="):
+			_run_seedsearch(clampi(int(a.substr(13)) - 1, 0, LEVEL_COUNT - 1))
+			return
 	if _shot_mode:
 		_apply_mobile_layout()
 		get_viewport().size_changed.connect(_apply_mobile_layout)
@@ -472,6 +598,13 @@ func _load_textures() -> void:
 	tex_app_icon = load("res://assets/icon.png")
 	tex_github_mark = load("res://assets/ui/github-mark-white.png")
 	tex_google_g = load("res://assets/ui/google-g.png")
+	tex_cannon = load("res://assets/ui/cannon.png")
+	gem_tex = [
+		load("res://assets/ui/gem_emerald.png"),
+		load("res://assets/ui/gem_ruby.png"),
+		load("res://assets/ui/gem_diamond.png"),
+		load("res://assets/ui/gem_gold.png"),
+	]
 	for n in ["green", "orange", "dark", "blue", "pink", "red"]:
 		tile_tex[n] = load("res://assets/ui/tile_%s.png" % n)
 
@@ -662,6 +795,14 @@ func _apply_skin() -> void:
 	_panel_sb.shadow_color = Color(0, 0, 0, 0.32)
 	_panel_sb.shadow_size = 16
 	_panel_sb.shadow_offset = Vector2(0, 8)
+	_hud_sb = StyleBoxFlat.new()
+	_hud_sb.bg_color = Color(sk.panel.r, sk.panel.g, sk.panel.b, 0.96)
+	_hud_sb.set_corner_radius_all(24)
+	_hud_sb.border_color = Color(1, 1, 1, 0.10)
+	_hud_sb.set_border_width_all(2)
+	_hud_sb.shadow_color = Color(0, 0, 0, 0.28)
+	_hud_sb.shadow_size = 10
+	_hud_sb.shadow_offset = Vector2(0, 4)
 	_fill_sb = StyleBoxFlat.new()
 	_fill_sb.bg_color = sk.accent
 	_fill_sb.set_corner_radius_all(10)
@@ -691,6 +832,7 @@ func _load_progress() -> void:
 		auth_provider = str(cfg.get_value("account", "provider", ""))
 		auth_name = str(cfg.get_value("account", "name", ""))
 		auth_login = str(cfg.get_value("account", "login", ""))
+		level_progress = clampi(int(cfg.get_value("levels", "progress", 0)), 0, LEVEL_COUNT)
 
 func _save_progress() -> void:
 	if _no_persist:
@@ -708,6 +850,7 @@ func _save_progress() -> void:
 	cfg.set_value("account", "provider", auth_provider)
 	cfg.set_value("account", "name", auth_name)
 	cfg.set_value("account", "login", auth_login)
+	cfg.set_value("levels", "progress", level_progress)
 	cfg.save(CFG_PATH)
 
 func _init_music_tracks() -> void:
@@ -893,7 +1036,7 @@ func _init_decor() -> void:
 		})
 
 
-func _start_run() -> void:
+func _start_run(level_index: int = -1) -> void:
 	board = 0
 	colors = []
 	colors.resize(64)
@@ -928,8 +1071,95 @@ func _start_run() -> void:
 	fever_pieces.clear()
 	score_pulse = 0.0
 	shake = 0.0
-	dealer = DealerClass.new(int(Time.get_ticks_usec()) & 0x7FFFFFFF)
+	level_mode = level_index >= 0
+	_reset_level_state()
+	if level_mode:
+		current_level = clampi(level_index, 0, LEVEL_COUNT - 1)
+		lives = 0
+		undo_left = 0
+		reroll_left = 0
+		_setup_level(current_level)
+	else:
+		current_level = -1
+		dealer = DealerClass.new(int(Time.get_ticks_usec()) & 0x7FFFFFFF)
 	_new_hand()
+
+func _reset_level_state() -> void:
+	level_type = ""
+	level_gems.clear()
+	level_gems.resize(64)
+	level_gems.fill(-1)
+	level_targets = [0, 0, 0, 0]
+	level_collected = [0, 0, 0, 0]
+	level_moves = 0
+	level_moves_max = 0
+	level_boss_hp = 0
+	level_boss_max_hp = 0
+	level_boss_color = ""
+	level_boss_throw = 1
+	level_boss_stun = 0
+	level_boss_hit_t = 0.0
+	level_boss_cast_t = 0.0
+	boss_cells = 0
+	boss_bombs.clear()
+	level_gem_pops.clear()
+	level_ending = false
+	level_end_win = false
+	level_end_reason = ""
+	level_end_delay = 0.0
+	level_cannon_fire_t = 0.0
+	level_fail_reason = ""
+
+func _setup_level(index: int) -> void:
+	if index < 0 or index >= LevelsData.LEVELS.size():
+		return
+	var def: Dictionary = LevelsData.LEVELS[index]
+	level_type = str(def.get("type", "gems"))
+	var rows: Array = def.get("board", [])
+	for y in 8:
+		if y >= rows.size():
+			break
+		var row := str(rows[y])
+		for x in 8:
+			if x >= row.length():
+				break
+			var ch := row.substr(x, 1)
+			if ch == "." or ch == "":
+				continue
+			var ci: int = y * 8 + x
+			board |= 1 << ci
+			colors[ci] = int(ch) % COLOR_COUNT
+	var gem_rows: Array = def.get("gems", [])
+	for y in 8:
+		if y >= gem_rows.size():
+			break
+		var grow := str(gem_rows[y])
+		for x in 8:
+			if x >= grow.length():
+				break
+			var gch := grow.substr(x, 1)
+			if not GEM_CHARS.has(gch):
+				continue
+			var ci: int = y * 8 + x
+			if board & (1 << ci):
+				level_gems[ci] = int(GEM_CHARS[gch])
+	var raw_targets: Array = def.get("targets", [0, 0, 0, 0])
+	for g in GEM_COUNT:
+		level_targets[g] = int(raw_targets[g]) if g < raw_targets.size() else 0
+	level_collected = [0, 0, 0, 0]
+	level_moves = int(def.get("moves", 0))
+	level_moves_max = level_moves
+	if level_type == "boss":
+		var boss: Dictionary = def.get("boss", {})
+		level_boss_hp = int(boss.get("hp", 0))
+		level_boss_max_hp = level_boss_hp
+		level_boss_color = str(boss.get("color", "blue"))
+		level_boss_throw = maxi(1, int(boss.get("throw", 1)))
+		level_boss_stun = 0
+	var seed_value := int(def.get("seed", 1000 + index))
+	if level_seed_override != 0:
+		seed_value = level_seed_override
+	dealer = DealerClass.new(seed_value)
 
 func _new_hand() -> void:
 	hand = dealer.generate_wave(board)
@@ -993,11 +1223,12 @@ func _any_piece_fits() -> bool:
 func _add_score(n: int) -> void:
 	score += n
 	score_pulse = 1.0
-	if score > best:
+	if not level_mode and score > best:
 		best = score
 
 func _place_piece(idx: int, anchor: Vector2i) -> void:
-	_push_undo_snapshot()
+	if not level_mode:
+		_push_undo_snapshot()
 	var piece: Dictionary = hand[idx]
 	var mask := _placement_mask(piece, anchor)
 	for c in piece.cells:
@@ -1010,23 +1241,30 @@ func _place_piece(idx: int, anchor: Vector2i) -> void:
 	_sfx("place")
 	_vibrate(6)
 	var full := _full_lines(board)
+	var lines := 0
+	var cleared: Array = []
 	if full != 0:
-		var cleared: Array = []
 		var cis: Array = []
 		for i in 64:
 			if full & (1 << i):
 				cleared.append(i)
 				cis.append(colors[i])
-		var lines := _count_lines(full)
+		lines = _count_lines(full)
+		if level_mode:
+			_level_collect_gems(cleared)
 		_burst(cleared, cis)
 		board &= ~full
+		if level_mode:
+			boss_cells &= ~full
 		for i in cleared:
 			colors[i] = -1
+			if level_mode:
+				level_gems[i] = -1
 		combo += 1
 		var gained := lines * 10 * combo
 		_add_score(gained)
 		_show_callout(lines)
-		if lines >= 6:
+		if not level_mode and lines >= 6:
 			_start_fever()
 		clear_anims.append({"cells": cleared, "cis": cis, "t": 0.0, "dur": 0.32})
 		shake = minf(3.0, 1.0 + lines * 0.6)
@@ -1036,12 +1274,206 @@ func _place_piece(idx: int, anchor: Vector2i) -> void:
 		_vibrate(12 + lines * 6)
 	else:
 		combo = 0
+	if level_mode:
+		if level_type == "cannon":
+			level_moves -= 1
+			if lines > 0:
+				level_moves += lines * 2
+		if level_type == "boss" and lines > 0:
+			_level_damage_boss(lines, full)
+		if _level_objective_complete():
+			_level_begin_end(true, "win", 0.8 if level_type == "boss" else 0.35)
+		elif level_type == "cannon" and level_moves <= 0:
+			_level_cannon_fail()
+		if level_ending or game_over:
+			return
 	if hand_used[0] and hand_used[1] and hand_used[2]:
 		_new_hand()
+	if level_mode:
+		_level_enemy_turn(lines)
+		if level_ending or game_over:
+			return
 		if not _any_piece_fits():
-			_game_over()
+			if level_type == "cannon":
+				_level_cannon_fail()
+			else:
+				_level_begin_end(false, "no_moves", 0.05)
 	elif not _any_piece_fits():
 		_game_over()
+
+func _level_collect_gems(cells: Array) -> void:
+	for ci in cells:
+		var g: int = int(level_gems[ci])
+		if g < 0:
+			continue
+		if g < GEM_COUNT and int(level_targets[g]) > 0:
+			level_collected[g] = mini(int(level_collected[g]) + 1, int(level_targets[g]))
+		level_gems[ci] = -1
+		var pos := BOARD_ORIGIN + Vector2(ci % 8 + 0.5, ci / 8 + 0.5) * BOARD_CELL
+		level_gem_pops.append({"gem": g, "p": pos, "t": 0.0})
+
+func _level_damage_boss(lines: int, full: int) -> void:
+	if level_boss_hp <= 0:
+		return
+	level_boss_hp = maxi(0, level_boss_hp - lines)
+	level_boss_stun = maxi(level_boss_stun, lines)
+	level_boss_hit_t = 0.35
+	var centers: Array = []
+	for y in 8:
+		var row: int = 0xFF << (y * 8)
+		if (full & row) == row:
+			centers.append(BOARD_ORIGIN + Vector2(3.5, y + 0.5) * BOARD_CELL)
+	for x in 8:
+		var col: int = DealerClass.COL0 << x
+		if (full & col) == col:
+			centers.append(BOARD_ORIGIN + Vector2(x + 0.5, 3.5) * BOARD_CELL)
+	for ci in centers:
+		boss_bombs.append({"start": ci, "t": 0.0, "dur": 0.48, "delay": 0.0})
+
+func _boss_pick_cell() -> int:
+	var best := -1
+	var best_score := 1000000
+	for ci in 64:
+		if board & (1 << ci):
+			continue
+		var cand := board | (1 << ci)
+		if _full_lines(cand) != 0:
+			continue
+		var score := 0
+		for i in 3:
+			if i < hand.size() and not hand_used[i]:
+				score += dealer.placements(hand[i], cand).size()
+		if score < best_score:
+			best_score = score
+			best = ci
+	return best
+
+func _boss_throw_blocks(count: int) -> int:
+	var placed := 0
+	for k in count:
+		var ci := _boss_pick_cell()
+		if ci < 0:
+			break
+		board |= 1 << ci
+		colors[ci] = 0
+		boss_cells |= 1 << ci
+		cell_pop[ci] = 0.0
+		placed += 1
+	if placed > 0:
+		level_boss_cast_t = 0.45
+		_sfx("place")
+	return placed
+
+func _level_enemy_turn(lines: int) -> void:
+	if level_ending or game_over:
+		return
+	if level_type == "boss" and level_boss_hp > 0:
+		if lines == 0:
+			if level_boss_stun > 0:
+				level_boss_stun -= 1
+			else:
+				_boss_throw_blocks(level_boss_throw)
+
+func _level_objective_complete() -> bool:
+	if level_type == "boss":
+		return level_boss_hp <= 0
+	var has_target := false
+	for g in GEM_COUNT:
+		if int(level_targets[g]) <= 0:
+			continue
+		has_target = true
+		if int(level_collected[g]) < int(level_targets[g]):
+			return false
+	return has_target
+
+func _level_begin_end(win: bool, reason: String, delay: float) -> void:
+	if game_over or level_ending:
+		return
+	level_ending = true
+	level_end_win = win
+	level_end_reason = reason
+	level_end_delay = maxf(0.0, delay)
+
+func _level_cannon_fail() -> void:
+	if game_over or level_ending:
+		return
+	var cells: Array = []
+	var cis: Array = []
+	for i in 64:
+		if board & (1 << i):
+			cells.append(i)
+			cis.append(colors[i])
+	if not cells.is_empty():
+		_burst(cells, cis)
+	board = 0
+	colors.fill(-1)
+	boss_cells = 0
+	level_gems.fill(-1)
+	level_cannon_fire_t = 0.0
+	shake = 4.0
+	_sfx("clear")
+	_vibrate(45)
+	_level_begin_end(false, "cannon", 0.9)
+
+func _level_win() -> void:
+	if game_over:
+		return
+	game_over = true
+	level_ending = false
+	level_fail_reason = ""
+	undo_history.clear()
+	drag_index = -1
+	level_progress = maxi(level_progress, current_level + 1)
+	_save_progress()
+	_sfx("combo")
+	_vibrate(40)
+	overlay_mode = "level_win"
+	overlay_t = 0.0
+	var tw := create_tween()
+	tw.tween_property(self, "overlay_t", 1.0, 0.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+func _level_fail(reason: String) -> void:
+	if game_over:
+		return
+	game_over = true
+	level_ending = false
+	level_fail_reason = reason
+	undo_history.clear()
+	drag_index = -1
+	_sfx("gameover")
+	_vibrate(45)
+	overlay_mode = "level_lose"
+	overlay_t = 0.0
+	var tw := create_tween()
+	tw.tween_property(self, "overlay_t", 1.0, 0.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+func _level_tick(delta: float) -> void:
+	if not level_mode or screen != Screen.GAME:
+		return
+	level_boss_hit_t = maxf(0.0, level_boss_hit_t - delta)
+	level_boss_cast_t = maxf(0.0, level_boss_cast_t - delta)
+	for i in range(boss_bombs.size() - 1, -1, -1):
+		var b: Dictionary = boss_bombs[i]
+		b.delay = float(b.delay) - delta
+		if float(b.delay) > 0.0:
+			continue
+		b.t = float(b.t) + delta
+		if float(b.t) >= float(b.dur):
+			boss_bombs.remove_at(i)
+	for i in range(level_gem_pops.size() - 1, -1, -1):
+		var gp: Dictionary = level_gem_pops[i]
+		gp.t = float(gp.t) + delta
+		if float(gp.t) >= 0.62:
+			level_gem_pops.remove_at(i)
+	if level_ending and not game_over:
+		if level_end_reason == "cannon":
+			level_cannon_fire_t += delta
+		level_end_delay -= delta
+		if level_end_delay <= 0.0:
+			if level_end_win:
+				_level_win()
+			else:
+				_level_fail(level_end_reason)
 
 func _count_lines(full: int) -> int:
 	var n := 0
@@ -1207,7 +1639,18 @@ func _restart_run() -> void:
 	_sfx("pick")
 	_clear_overlay()
 	game_over = false
-	_start_run()
+	_start_run(current_level if level_mode else -1)
+
+func _next_level_pressed() -> void:
+	if transitioning:
+		return
+	var next_level := current_level + 1
+	if next_level >= LEVEL_COUNT:
+		return
+	_sfx("pick")
+	_clear_overlay()
+	game_over = false
+	_transition_to(Screen.GAME, Callable(_start_run).bind(next_level))
 
 func _leave_game() -> void:
 	_sfx("pick")
@@ -1217,6 +1660,9 @@ func _leave_game() -> void:
 	if voice_player:
 		voice_player.stop()
 	_save_progress()
+	level_mode = false
+	current_level = -1
+	level_ending = false
 
 
 func _transition_to(target: int, action: Callable = Callable()) -> void:
@@ -1272,6 +1718,7 @@ func _apply_mobile_layout() -> void:
 	var left := -position.x / k
 	var right := left + vp.x / k
 	R_GEAR = Rect2(636, 10, 76, 76)
+	R_LEVEL_BACK = Rect2(24, 10, 76, 76)
 	R_UNDO = Rect2(24, 82, 60, 60)
 	R_REROLL = Rect2(648, 830, 56, 56)
 	SLOT_X = [120.0, 360.0, 600.0]
@@ -1279,6 +1726,7 @@ func _apply_mobile_layout() -> void:
 	_best_icon_center = Vector2(43, 47)
 	_best_text_x = 74.0
 	if mobile and k > 1.001:
+		R_LEVEL_BACK = Rect2(left + 2.0, 8.0, 96.0, 96.0)
 		R_UNDO = Rect2(left + 2.0, 82.0, 84.0, 84.0)
 		R_GEAR = Rect2(right - 8.0 - 96.0, 8.0, 96.0, 96.0)
 		R_REROLL = Rect2(right - 8.0 - 84.0 - 12.0, 798.0, 84.0, 84.0)
@@ -1309,6 +1757,28 @@ func _play_pressed() -> void:
 	_sfx("pick")
 	_transition_to(Screen.GAME, Callable(_start_run))
 
+func _open_levels() -> void:
+	_sfx("pick")
+	_transition_to(Screen.LEVELS)
+
+func _level_tile_rect(index: int) -> Rect2:
+	return Rect2(
+		LEVEL_GRID_ORIGIN + Vector2(index % 4, index / 4) * LEVEL_TILE_STEP,
+		LEVEL_TILE_SIZE
+	)
+
+func _level_start_pressed(index: int) -> void:
+	if transitioning:
+		return
+	if index < 0 or index >= LEVEL_COUNT:
+		return
+	if index > level_progress:
+		_sfx("pick")
+		_show_notice(_t("level_unlock_hint"))
+		return
+	_sfx("pick")
+	_transition_to(Screen.GAME, Callable(_start_run).bind(index))
+
 func _open_settings() -> void:
 	_sfx("pick")
 	settings_return = screen
@@ -1327,6 +1797,12 @@ func _to_menu() -> void:
 	if auth_login_active:
 		_auth_cancel_login()
 	_transition_to(Screen.MENU, Callable(_leave_game))
+
+func _to_levels() -> void:
+	_sfx("pick")
+	if auth_login_active:
+		_auth_cancel_login()
+	_transition_to(Screen.LEVELS, Callable(_leave_game))
 
 
 func _input(event: InputEvent) -> void:
@@ -1370,8 +1846,19 @@ func _on_press(pos: Vector2) -> void:
 	if screen == Screen.MENU:
 		if R_MENU_PLAY.has_point(pos):
 			_play_pressed()
+		elif R_MENU_TASKS.has_point(pos):
+			_open_levels()
 		elif R_MENU_SETTINGS.has_point(pos) or R_GEAR.has_point(pos):
 			_open_settings()
+		return
+	if screen == Screen.LEVELS:
+		if R_LEVELS_BACK.has_point(pos):
+			_to_menu()
+			return
+		for i in LEVEL_COUNT:
+			if _level_tile_rect(i).has_point(pos):
+				_level_start_pressed(i)
+				return
 		return
 	if screen == Screen.SETTINGS:
 		if R_SETTINGS_BACK.has_point(pos):
@@ -1442,6 +1929,8 @@ func _on_press(pos: Vector2) -> void:
 				_sfx("pick")
 				_open_repo()
 		return
+	if level_mode and level_ending:
+		return
 	if overlay_mode != "":
 		if not game_over or overlay_t < 0.8:
 			return
@@ -1452,6 +1941,22 @@ func _on_press(pos: Vector2) -> void:
 			elif R_OVER_SECONDARY_LIFE.has_point(pos):
 				_sfx("pick")
 				_open_final_overlay()
+		elif overlay_mode == "level_win":
+			if current_level >= LEVEL_COUNT - 1:
+				if R_OVER_PRIMARY_FINAL.has_point(pos):
+					_to_levels()
+				elif R_OVER_SECONDARY_FINAL.has_point(pos):
+					_to_menu()
+			else:
+				if R_OVER_PRIMARY_FINAL.has_point(pos):
+					_next_level_pressed()
+				elif R_OVER_SECONDARY_FINAL.has_point(pos):
+					_to_levels()
+		elif overlay_mode == "level_lose":
+			if R_OVER_PRIMARY_FINAL.has_point(pos):
+				_restart_run()
+			elif R_OVER_SECONDARY_FINAL.has_point(pos):
+				_to_levels()
 		else:
 			if R_OVER_PRIMARY_FINAL.has_point(pos):
 				_restart_run()
@@ -1462,12 +1967,16 @@ func _on_press(pos: Vector2) -> void:
 		return
 	if reroll_phase != "":
 		return
-	if R_REROLL.has_point(pos):
-		_try_reroll()
+	if level_mode and R_LEVEL_BACK.has_point(pos):
+		_to_levels()
 		return
-	if R_UNDO.has_point(pos):
-		_try_undo()
-		return
+	if not level_mode:
+		if R_REROLL.has_point(pos):
+			_try_reroll()
+			return
+		if R_UNDO.has_point(pos):
+			_try_undo()
+			return
 	if R_GEAR.has_point(pos):
 		_open_settings()
 		return
@@ -1492,6 +2001,8 @@ func _on_release(pos: Vector2) -> void:
 		_save_progress()
 		return
 	if screen != Screen.GAME or overlay_mode != "":
+		return
+	if level_mode and (level_ending or game_over):
 		return
 	if fever_t > 0.0:
 		return
@@ -1975,6 +2486,7 @@ func _detect_language() -> String:
 func _process(delta: float) -> void:
 	game_time += delta
 	bg_time += delta
+	_level_tick(delta)
 	if _lang_fixed == "":
 		_lang_poll -= delta
 		if _lang_poll <= 0.0:
@@ -2066,7 +2578,11 @@ func _process(delta: float) -> void:
 		hover_anim[k] = lerpf(float(hover_anim[k]), 0.0, 1.0 - exp(-delta * 14.0))
 	var active: Array = []
 	if screen == Screen.MENU and not transitioning:
-		active = [["play", R_MENU_PLAY], ["settings", R_MENU_SETTINGS], ["gear", R_GEAR]]
+		active = [["play", R_MENU_PLAY], ["tasks", R_MENU_TASKS], ["settings", R_MENU_SETTINGS], ["gear", R_GEAR]]
+	elif screen == Screen.LEVELS and not transitioning:
+		active = [["levels_back", R_LEVELS_BACK]]
+		for i in LEVEL_COUNT:
+			active.append(["level_%d" % i, _level_tile_rect(i)])
 	elif screen == Screen.SETTINGS and not transitioning:
 		active = [
 			["back", R_SETTINGS_BACK], ["settings_menu", R_SETTINGS_MENU],
@@ -2088,9 +2604,11 @@ func _process(delta: float) -> void:
 				active = [["ove_primary", R_OVER_PRIMARY_FINAL], ["ove_secondary", R_OVER_SECONDARY_FINAL]]
 		elif overlay_mode == "":
 			active = [["gear", R_GEAR]]
-	if screen == Screen.GAME and not transitioning and overlay_mode == "" and fever_t <= 0.0 and undo_left > 0 and not undo_history.is_empty():
+			if level_mode and not level_ending:
+				active.append(["level_back", R_LEVEL_BACK])
+	if screen == Screen.GAME and not transitioning and not level_mode and overlay_mode == "" and fever_t <= 0.0 and undo_left > 0 and not undo_history.is_empty():
 		active.append(["undo", R_UNDO])
-	if screen == Screen.GAME and not transitioning and overlay_mode == "" and fever_t <= 0.0 and reroll_phase == "" and reroll_left > 0:
+	if screen == Screen.GAME and not transitioning and not level_mode and overlay_mode == "" and fever_t <= 0.0 and reroll_phase == "" and reroll_left > 0:
 		active.append(["reroll", R_REROLL])
 	for item in active:
 		var key: String = item[0]
@@ -2301,6 +2819,8 @@ func _draw() -> void:
 	_draw_background()
 	if screen == Screen.MENU:
 		_draw_menu()
+	elif screen == Screen.LEVELS:
+		_draw_levels()
 	elif screen == Screen.SETTINGS:
 		_draw_settings()
 	else:
@@ -2334,7 +2854,278 @@ func _draw_menu() -> void:
 	draw_texture_rect(tex_logo, Rect2(-logo_size * 0.5, logo_size), false, Color(1, 1, 1, e))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_draw_block_button(R_MENU_PLAY, "play", "green", _t("play"), 48, C_DARK, e, 0)
+	_draw_block_button(R_MENU_TASKS, "tasks", "orange", _t("tasks"), 32, C_CREAM, e, 4)
 	_draw_block_button(R_MENU_SETTINGS, "settings", "dark", _t("settings"), 30, C_CREAM, e, 4)
+
+func _level_def(index: int) -> Dictionary:
+	if index < 0 or index >= LevelsData.LEVELS.size():
+		return {}
+	return LevelsData.LEVELS[index]
+
+func _level_active_targets(def: Dictionary) -> Array:
+	var out: Array = []
+	var targets: Array = def.get("targets", [])
+	for g in GEM_COUNT:
+		if g < targets.size() and int(targets[g]) > 0:
+			out.append(g)
+	return out
+
+func _level_type_label(index: int) -> String:
+	var def := _level_def(index)
+	var tp := str(def.get("type", "gems"))
+	if tp == "boss":
+		return _t("level_type_boss")
+	if tp == "cannon":
+		return _t("level_type_cannon")
+	var active := _level_active_targets(def)
+	if active.size() == 1:
+		return _t(str(GEM_KEYS[int(active[0])]))
+	return _t("gem_mixed")
+
+func _level_type_color(index: int) -> Color:
+	var def := _level_def(index)
+	var tp := str(def.get("type", "gems"))
+	if tp == "boss":
+		var boss: Dictionary = def.get("boss", {})
+		return _boss_color_info(str(boss.get("color", "blue"))).color
+	if tp == "cannon":
+		return Color(0.26, 0.58, 0.95)
+	var active := _level_active_targets(def)
+	if active.size() == 1:
+		match int(active[0]):
+			0:
+				return Color(0.24, 0.76, 0.36)
+			1:
+				return Color(0.92, 0.28, 0.31)
+			2:
+				return Color(0.30, 0.70, 0.98)
+			3:
+				return Color(0.96, 0.73, 0.22)
+	return Color(0.95, 0.63, 0.24)
+
+func _boss_color_info(color_name: String) -> Dictionary:
+	return BOSS_COLORS.get(color_name, BOSS_COLORS["blue"])
+
+func _boss_color_for(color_name: String, cell_index: int) -> Color:
+	var info := _boss_color_info(color_name)
+	if bool(info.get("rainbow", false)):
+		return Color.from_hsv(fposmod(game_time * 0.26 + float(cell_index) * 0.13, 1.0), 0.70, 1.0, 1.0)
+	return info.color
+
+func _boss_block_color(cell_index: int) -> Color:
+	return _boss_color_for(level_boss_color, cell_index)
+
+func _level_boss_center() -> Vector2:
+	return Vector2(360.0, 152.0)
+
+func _draw_gem_icon(g: int, center: Vector2, size: float, alpha := 1.0) -> void:
+	if g < 0 or g >= gem_tex.size() or gem_tex[g] == null:
+		return
+	var bob := sin(game_time * 2.2 + float(g) * 1.1) * 1.2
+	draw_circle(center + Vector2(0, 2.0), size * 0.55, Color(0, 0, 0, 0.28 * alpha))
+	draw_texture_rect(gem_tex[g], Rect2(center - Vector2(size, size) * 0.5 + Vector2(0, bob), Vector2(size, size)), false, Color(1, 1, 1, alpha))
+
+func _draw_gem_objectives(center_y: float, icon_size: float, text_size: int, gap: float) -> void:
+	var active: Array = []
+	for g in GEM_COUNT:
+		if int(level_targets[g]) > 0:
+			active.append(g)
+	if active.is_empty():
+		return
+	var parts: Array = []
+	var total := 0.0
+	for g in active:
+		var txt := "%d/%d" % [int(level_collected[g]), int(level_targets[g])]
+		var tw := font_bold.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, text_size).x
+		parts.append({"g": g, "txt": txt, "w": tw})
+		total += icon_size + 4.0 + tw
+	total += gap * float(active.size() - 1)
+	var x := (W - total) * 0.5
+	for part in parts:
+		var g: int = int(part.g)
+		_draw_gem_icon(g, Vector2(x + icon_size * 0.5, center_y), icon_size)
+		var done := int(level_collected[g]) >= int(level_targets[g])
+		var col: Color = SKINS[skin_index].accent if done else C_CREAM
+		draw_string(font_bold, Vector2(x + icon_size + 4.0, center_y + text_size * 0.34), str(part.txt), HORIZONTAL_ALIGNMENT_LEFT, -1, text_size, col)
+		x += icon_size + 4.0 + float(part.w) + gap
+
+func _draw_boss_face(center: Vector2, block_size: float, gap: float, color_name: String, stunned: int, alpha := 1.0) -> void:
+	var cols := 5
+	var rows := BOSS_FACE_ROWS.size()
+	var grid := Vector2(cols * block_size + (cols - 1) * gap, rows * block_size + (rows - 1) * gap)
+	var origin := center - grid * 0.5
+	var info := _boss_color_info(color_name)
+	var glow_col: Color = info.color
+	draw_circle(center, grid.x * 0.62, Color(glow_col.r, glow_col.g, glow_col.b, 0.10 * alpha))
+	for y in rows:
+		var row := str(BOSS_FACE_ROWS[y])
+		for x in cols:
+			var ch := row.substr(x, 1)
+			if ch == "0":
+				continue
+			var col := Color(0.055, 0.028, 0.02, alpha)
+			if ch == "2":
+				col = Color(1.0, 0.96, 0.86, alpha)
+			elif ch == "1":
+				col = _boss_color_for(color_name, y * cols + x)
+				col.a = alpha
+			draw_texture_rect(tex_white, Rect2(origin + Vector2(x, y) * (block_size + gap), Vector2(block_size, block_size)), false, col)
+	if stunned > 0:
+		for k in 3:
+			var ang := bg_time * 2.0 + float(k) * TAU / 3.0
+			_draw_emoji("💫", center + Vector2(cos(ang) * grid.x * 0.58, sin(ang) * grid.y * 0.32 - grid.y * 0.55), 18.0, 0.9)
+
+func _draw_level_back() -> void:
+	var h := float(hover_anim.get("level_back", 0.0))
+	var c := R_LEVEL_BACK.get_center()
+	var bs := R_LEVEL_BACK.size.x / 76.0
+	draw_circle(c, 32.0 * bs, Color(0, 0, 0, 0.19))
+	_draw_emoji("⬅️", c, 44.0 * bs, 1.0, 1.0 + 0.08 * h)
+
+func _draw_gem_hud() -> void:
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 134, _t("level_collect"), 16, _a(C_CREAM, 0.55), false, 0)
+	_draw_gem_objectives(176.0, 34.0, 22, 16.0)
+
+func _draw_cannon_hud() -> void:
+	var off := 0.0
+	if level_ending and level_end_reason == "cannon":
+		off = -sin(clampf(level_cannon_fire_t / 0.4, 0.0, 1.0) * PI) * 8.0
+	draw_texture_rect(tex_cannon, Rect2(88.0 + off, 124.0, 128.0, 96.0), false)
+	var moves_col := C_CREAM
+	if level_moves <= 3:
+		moves_col = Color(1.0, 0.46, 0.36)
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 220, 380, 150, _t("level_moves") % maxi(level_moves, 0), 26, moves_col, true, 4)
+	_draw_gem_objectives(196.0, 30.0, 20, 10.0)
+
+func _draw_boss_hud() -> void:
+	var center := _level_boss_center()
+	var off := Vector2.ZERO
+	if level_boss_hit_t > 0.0:
+		off.x = sin(game_time * 65.0) * 5.0 * clampf(level_boss_hit_t / 0.35, 0.0, 1.0)
+	if level_boss_cast_t > 0.0:
+		off.y = -sin(clampf(level_boss_cast_t / 0.45, 0.0, 1.0) * PI) * 5.0
+	_draw_boss_face(center + off, 16.5, 3.0, level_boss_color, level_boss_stun, 1.0)
+	if level_boss_stun > 0:
+		_text(HORIZONTAL_ALIGNMENT_LEFT, 88, -1, 132, _t("boss_stunned"), 16, SKINS[skin_index].accent, true, 0)
+	else:
+		var color_label := _t(str(_boss_color_info(level_boss_color).get("label", "color_blue")))
+		_text(HORIZONTAL_ALIGNMENT_LEFT, 88, -1, 132, "%s: %s" % [_t("level_type_boss"), color_label], 16, _a(C_CREAM, 0.48), false, 0)
+	var bar := Rect2(210, 194, 300, 12)
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0.10, 0.04, 0.03, 0.92)
+	bg.set_corner_radius_all(6)
+	draw_style_box(bg, bar)
+	var ratio := clampf(float(level_boss_hp) / maxf(1.0, float(level_boss_max_hp)), 0.0, 1.0)
+	if ratio > 0.0:
+		var fill := StyleBoxFlat.new()
+		var info := _boss_color_info(level_boss_color)
+		var fcol: Color = info.color
+		if bool(info.get("rainbow", false)):
+			fcol = Color.from_hsv(fposmod(bg_time * 0.18, 1.0), 0.66, 1.0, 1.0)
+		fill.bg_color = fcol
+		fill.set_corner_radius_all(6)
+		draw_style_box(fill, Rect2(bar.position, Vector2(bar.size.x * ratio, bar.size.y)))
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 222, _t("boss_lines") % maxi(level_boss_hp, 0), 18, C_CREAM, true, 0)
+
+func _draw_level_hud() -> void:
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 58, _t("level") % (current_level + 1), 30, C_CREAM, true, 6)
+	draw_style_box(_hud_sb, Rect2(60, 106, 600, 122))
+	if level_type == "gems":
+		_draw_gem_hud()
+	elif level_type == "cannon":
+		_draw_cannon_hud()
+	elif level_type == "boss":
+		_draw_boss_hud()
+
+func _draw_level_effects() -> void:
+	for gp in level_gem_pops:
+		var age := clampf(float(gp.t) / 0.62, 0.0, 1.0)
+		var pos: Vector2 = gp.p + Vector2(0, -56.0 * _ease_out_cubic(age))
+		_draw_gem_icon(int(gp.gem), pos, 38.0 + 6.0 * (1.0 - age), 1.0 - age)
+	var target := _level_boss_center()
+	for b in boss_bombs:
+		if float(b.delay) > 0.0:
+			continue
+		var p := clampf(float(b.t) / maxf(float(b.dur), 0.001), 0.0, 1.0)
+		var e := _ease_out_cubic(p)
+		var pos: Vector2 = Vector2(b.start).lerp(target, e)
+		pos.y -= sin(e * PI) * 150.0
+		_draw_emoji("💣", pos, 34, 1.0, 1.0, 0.0)
+
+func _draw_level_tile(index: int) -> void:
+	var rect := _level_tile_rect(index)
+	var locked := index > level_progress
+	var completed := index < level_progress
+	var current := index == level_progress
+	var h := float(hover_anim.get("level_%d" % index, 0.0))
+	var tcol := _level_type_color(index)
+	var base := Color(0.20, 0.075, 0.05, 0.88)
+	if locked:
+		base = Color(0.15, 0.065, 0.045, 0.72)
+	elif completed:
+		base = base.lerp(tcol, 0.18 + 0.04 * h)
+	else:
+		base = base.lerp(tcol, 0.25 + 0.08 * h)
+	var border := Color(1, 1, 1, 0.08)
+	if completed:
+		border = Color(0.58, 1.0, 0.55, 0.52)
+	elif current:
+		border = SKINS[skin_index].accent
+	elif not locked:
+		border = Color(tcol.r, tcol.g, tcol.b, 0.45)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = base
+	sb.set_corner_radius_all(22)
+	sb.border_color = border
+	sb.set_border_width_all(2 if not current else 3)
+	sb.shadow_color = Color(0, 0, 0, 0.22 if not locked else 0.10)
+	sb.shadow_size = 8 if not locked else 4
+	sb.shadow_offset = Vector2(0, 4)
+	draw_style_box(sb, rect)
+	var number_col := C_CREAM if not locked else _a(C_CREAM, 0.25)
+	if current:
+		number_col = C_CREAM
+	_text(HORIZONTAL_ALIGNMENT_CENTER, rect.position.x, rect.size.x, rect.position.y + 51, str(index + 1), 42, number_col, true, 0)
+	var center_x := rect.position.x + rect.size.x * 0.5
+	if locked:
+		_draw_emoji("🔒", Vector2(center_x, rect.position.y + 91), 31, 0.70)
+	else:
+		var def := _level_def(index)
+		var tp := str(def.get("type", "gems"))
+		if tp == "boss":
+			var boss: Dictionary = def.get("boss", {})
+			_draw_boss_face(Vector2(center_x, rect.position.y + 91), 8.0, 2.0, str(boss.get("color", "blue")), 0, 1.0)
+		elif tp == "cannon":
+			draw_texture_rect(tex_cannon, Rect2(center_x - 39.0, rect.position.y + 62.0, 78.0, 58.0), false)
+		else:
+			var active := _level_active_targets(def)
+			var icon_size := 28.0
+			var gap := 6.0
+			if active.size() == 2:
+				icon_size = 25.0
+			elif active.size() >= 3:
+				icon_size = 20.0
+				gap = 4.0
+			var total := float(active.size()) * icon_size + float(maxi(0, active.size() - 1)) * gap
+			var x := center_x - total * 0.5
+			for g in active:
+				_draw_gem_icon(int(g), Vector2(x + icon_size * 0.5, rect.position.y + 91), icon_size)
+				x += icon_size + gap
+		if completed:
+			_draw_emoji("✅", Vector2(rect.position.x + rect.size.x - 21.0, rect.position.y + 24.0), 21)
+	var label_col := C_CREAM if not locked else _a(C_CREAM, 0.28)
+	_text(HORIZONTAL_ALIGNMENT_CENTER, rect.position.x, rect.size.x, rect.position.y + 135, _level_type_label(index), 14, label_col, false, 0)
+
+func _draw_levels() -> void:
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 148, _t("tasks"), 52, C_CREAM, true, 10)
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 196, _t("levels_progress") % [mini(level_progress, LEVEL_COUNT), LEVEL_COUNT], 22, _a(C_CREAM, 0.65), false, 0)
+	for i in LEVEL_COUNT:
+		_draw_level_tile(i)
+	_draw_block_button(R_LEVELS_BACK, "levels_back", "orange", _t("back"), 30, C_CREAM, 1.0, 4)
+	if _notice_t > 0.0:
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 1224, _notice_text, 20, SKINS[skin_index].accent, true, 4)
+	elif level_progress >= LEVEL_COUNT:
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 1224, _t("all_levels_done"), 20, SKINS[skin_index].accent, true, 4)
 
 func _draw_callout_text(text: String, size: int, alpha: float) -> void:
 	var chars: Array = []
@@ -2375,14 +3166,22 @@ func _draw_game() -> void:
 			if not (board & (1 << idx)):
 				continue
 			var r := Rect2(BOARD_ORIGIN + Vector2(x, y) * BOARD_CELL + boff, Vector2(BOARD_CELL, BOARD_CELL)).grow(-1)
+			var use_boss_block := level_mode and (boss_cells & (1 << idx)) != 0
+			var block_tex: Texture2D = skin_tex[sid][int(colors[idx]) % COLOR_COUNT]
+			var block_tint := Color(1, 1, 1, 1)
+			if use_boss_block:
+				block_tex = tex_white
+				block_tint = _boss_block_color(idx)
 			var pop := float(cell_pop.get(idx, 1.0))
 			if pop < 1.0:
 				var sc := 0.55 + 0.45 * _ease_out_back(pop)
 				draw_set_transform(r.get_center(), 0.0, Vector2(sc, sc))
-				draw_texture_rect(skin_tex[sid][int(colors[idx]) % COLOR_COUNT], Rect2(-r.size * 0.5, r.size), false)
+				draw_texture_rect(block_tex, Rect2(-r.size * 0.5, r.size), false, block_tint)
 				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			else:
-				draw_texture_rect(skin_tex[sid][int(colors[idx]) % COLOR_COUNT], r, false)
+				draw_texture_rect(block_tex, r, false, block_tint)
+			if level_mode and int(level_gems[idx]) >= 0:
+				_draw_gem_icon(int(level_gems[idx]), r.get_center(), 38.0)
 	for ca in clear_anims:
 		var cells: Array = ca.cells
 		var cis: Array = ca.cis
@@ -2477,16 +3276,22 @@ func _draw_game() -> void:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if fever_t > 0.0:
 		_draw_fever_pieces(clampf(fever_t / 0.5, 0.0, 1.0))
-	_draw_best_badge()
-	_draw_undo_button()
-	_draw_reroll_button()
-	_draw_hearts()
-	_draw_gear()
-	draw_texture_rect(tex_diamond, Rect2(272, 64, 176, 176), false, Color(1, 1, 1, 0.24 + 0.05 * sin(game_time * 2.2)))
-	var sp := 1.0 + 0.06 * score_pulse
-	draw_set_transform(Vector2(360, 152), 0.0, Vector2(sp, sp))
-	_text(HORIZONTAL_ALIGNMENT_CENTER, -W * 0.5, W, 28, str(roundi(display_score)), 80, sk.accent, true, 10)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if level_mode:
+		_draw_level_back()
+		_draw_level_hud()
+		_draw_gear()
+		_draw_level_effects()
+	else:
+		_draw_best_badge()
+		_draw_undo_button()
+		_draw_reroll_button()
+		_draw_hearts()
+		_draw_gear()
+		draw_texture_rect(tex_diamond, Rect2(272, 64, 176, 176), false, Color(1, 1, 1, 0.24 + 0.05 * sin(game_time * 2.2)))
+		var sp := 1.0 + 0.06 * score_pulse
+		draw_set_transform(Vector2(360, 152), 0.0, Vector2(sp, sp))
+		_text(HORIZONTAL_ALIGNMENT_CENTER, -W * 0.5, W, 28, str(roundi(display_score)), 80, sk.accent, true, 10)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if not callout.is_empty():
 		var t := float(callout.t)
 		var dur := float(callout.dur)
@@ -2533,6 +3338,36 @@ func _draw_overlay() -> void:
 		_text_local(14, _lives_text(lives), 18, _a(C_CREAM, 0.65), false, 0, a)
 		_draw_overlay_block_button(Rect2(-200, 40, 400, 104), "ove_primary", "green", _t("use_life"), 30, C_DARK, a, 0)
 		_draw_overlay_block_button(Rect2(-115, 166, 230, 72), "ove_secondary", "dark", _t("give_up"), 24, C_CREAM, a, 4)
+	elif overlay_mode == "level_win" or overlay_mode == "level_lose":
+		var is_win := overlay_mode == "level_win"
+		var final_level := current_level >= LEVEL_COUNT - 1
+		_text_local(-232, _t("level") % (current_level + 1), 20, _a(C_CREAM, 0.60), false, 0, a)
+		if is_win and final_level:
+			_text_local(-170, _t("all_levels_done"), 38, C_CREAM, true, 8, a)
+		elif is_win:
+			_text_local(-170, _t("level_win"), 44, C_CREAM, true, 8, a)
+		else:
+			_text_local(-170, _t("level_lose"), 44, C_CREAM, true, 8, a)
+		if is_win:
+			var sub_key := "level_win"
+			if level_type == "boss":
+				sub_key = "level_win_boss"
+			elif level_type == "gems":
+				sub_key = "level_win_gems"
+			elif level_type == "cannon":
+				sub_key = "level_win_cannon"
+			_text_local(-112, _t(sub_key), 22, _a(C_CREAM, 0.80), false, 0, a)
+			if final_level:
+				_draw_overlay_block_button(Rect2(-200, 64, 400, 104), "ove_primary", "green", _t("to_tasks"), 30, C_DARK, a, 0)
+				_draw_overlay_block_button(Rect2(-115, 186, 230, 72), "ove_secondary", "dark", _t("main_menu"), 22, C_CREAM, a, 4)
+			else:
+				_draw_overlay_block_button(Rect2(-200, 64, 400, 104), "ove_primary", "green", _t("next_level"), 27, C_DARK, a, 0)
+				_draw_overlay_block_button(Rect2(-115, 186, 230, 72), "ove_secondary", "dark", _t("to_tasks"), 22, C_CREAM, a, 4)
+		else:
+			var fail_text := _t("level_fail_cannon") if level_fail_reason == "cannon" else _t("no_moves")
+			_text_local(-112, fail_text, 22, _a(C_CREAM, 0.80), false, 0, a)
+			_draw_overlay_block_button(Rect2(-200, 64, 400, 104), "ove_primary", "green", _t("play_again"), 30, C_DARK, a, 0)
+			_draw_overlay_block_button(Rect2(-115, 186, 230, 72), "ove_secondary", "dark", _t("to_tasks"), 22, C_CREAM, a, 4)
 	else:
 		_text_local(-190, _t("game_over"), 50, C_CREAM, true, 10, a)
 		_text_local(-130, _t("your_score"), 20, _a(C_CREAM, 0.60), false, 0, a)
@@ -2741,6 +3576,219 @@ func _draw_arrow(rect: Rect2, left: bool, key: String) -> void:
 	draw_polyline(pts, C_CREAM, 7.0, true)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
+
+func _bot_potential(mask: int) -> float:
+	var score := 0.0
+	for y in 8:
+		var count := 0
+		var gems := 0
+		for x in 8:
+			var ci: int = y * 8 + x
+			if mask & (1 << ci):
+				count += 1
+				if int(level_gems[ci]) >= 0:
+					gems += 1
+		if count > 0:
+			score += float(count * count) + float(gems) * float(count) * 4.0
+	for x in 8:
+		var count := 0
+		var gems := 0
+		for y in 8:
+			var ci: int = y * 8 + x
+			if mask & (1 << ci):
+				count += 1
+				if int(level_gems[ci]) >= 0:
+					gems += 1
+		if count > 0:
+			score += float(count * count) + float(gems) * float(count) * 4.0
+	return score
+
+func _bot_choose_move() -> Dictionary:
+	var best := {}
+	var best_score := -1.0e18
+	for i in 3:
+		if i >= hand.size() or hand_used[i]:
+			continue
+		var piece: Dictionary = hand[i]
+		for mask in dealer.placements(piece, board):
+			var anchor := _anchor_from_mask(piece, mask)
+			if anchor.x < 0:
+				continue
+			var merged: int = board | int(mask)
+			var full := _full_lines(merged)
+			var lines := _count_lines(full)
+			var after: int = merged & ~full
+			var cleared_gems: Array = [0, 0, 0, 0]
+			var gain := 0
+			if full != 0:
+				for ci in 64:
+					if full & (1 << ci):
+						var g: int = int(level_gems[ci])
+						if g >= 0 and g < GEM_COUNT:
+							cleared_gems[g] += 1
+							gain += 1
+			var completed := false
+			if level_type == "boss":
+				completed = level_boss_hp - lines <= 0
+			else:
+				completed = true
+				var has_target := false
+				for g in GEM_COUNT:
+					if int(level_targets[g]) > 0:
+						has_target = true
+						if int(level_collected[g]) + int(cleared_gems[g]) < int(level_targets[g]):
+							completed = false
+							break
+				if not has_target:
+					completed = false
+			var potential := _bot_potential(after)
+			var score := 0.0
+			if level_type == "boss":
+				score = float(lines) * 10000.0 + float(gain) * 100.0 + potential * 1.5
+			elif level_type == "cannon":
+				score = float(gain) * 12000.0 + float(lines) * 700.0 + potential * 2.0
+				if level_moves - 1 + lines * 2 <= 0:
+					score -= 1000000.0
+			else:
+				score = float(gain) * 12000.0 + float(lines) * 500.0 + potential * 2.0
+			if completed:
+				score += 1000000000.0
+			if score > best_score:
+				best_score = score
+				best = {"idx": i, "anchor": anchor}
+	return best
+
+func _simulate_level(index: int) -> Dictionary:
+	screen = Screen.GAME
+	transitioning = false
+	_start_run(index)
+	for step in 2500:
+		if level_ending:
+			return {"win": level_end_win, "reason": level_end_reason, "steps": step}
+		if game_over:
+			return {"win": overlay_mode == "level_win", "reason": overlay_mode, "steps": step}
+		var move := _bot_choose_move()
+		if move.is_empty():
+			return {"win": false, "reason": "no_move", "steps": step}
+		_place_piece(int(move.idx), Vector2i(move.anchor))
+	return {"win": false, "reason": "timeout", "steps": 2500}
+
+func _run_leveltest() -> void:
+	var fails := 0
+	for i in LEVEL_COUNT:
+		var result := _simulate_level(i)
+		var def := _level_def(i)
+		print("LEVELTEST %d type=%s win=%s steps=%d reason=%s" % [i + 1, str(def.get("type", "")), str(bool(result.get("win", false))), int(result.get("steps", 0)), str(result.get("reason", ""))])
+		if not bool(result.get("win", false)):
+			fails += 1
+	fails += _level_rules_selftest()
+	print("LEVELTEST total=%d fails=%d" % [LEVEL_COUNT, fails])
+	get_tree().quit(1 if fails > 0 else 0)
+
+func _level_rules_selftest() -> int:
+	var fails := 0
+	# A gem is credited only when a cleared-line cell containing it is passed in.
+	_start_run(0)
+	var gem_cell := -1
+	for i in 64:
+		if int(level_gems[i]) >= 0:
+			gem_cell = i
+			break
+	if gem_cell >= 0:
+		_level_collect_gems([gem_cell])
+		if int(level_collected[0]) != 1:
+			fails += 1
+			print("LEVELRULES FAIL: gem collect")
+	else:
+		fails += 1
+		print("LEVELRULES FAIL: no gem on level 1")
+	# Completing a level updates and unlocks the next one.
+	level_progress = 0
+	_start_run(0)
+	_level_win()
+	if level_progress != 1 or overlay_mode != "level_win":
+		fails += 1
+		print("LEVELRULES FAIL: level win progress")
+	game_over = false
+	_clear_overlay()
+	# Boss damage also stuns and drops bombs.
+	_start_run(3)
+	var hp_before := level_boss_hp
+	_level_damage_boss(2, 0xFF)
+	if level_boss_hp != hp_before - 2 or level_boss_stun < 2 or boss_bombs.is_empty():
+		fails += 1
+		print("LEVELRULES FAIL: boss damage")
+	_start_run(3)
+	board = 0
+	colors.fill(-1)
+	boss_cells = 0
+	level_boss_stun = 0
+	_level_enemy_turn(0)
+	if boss_cells == 0:
+		fails += 1
+		print("LEVELRULES FAIL: boss throw")
+	_start_run(3)
+	board = 0
+	colors.fill(-1)
+	boss_cells = 0
+	level_boss_stun = 1
+	_level_enemy_turn(0)
+	if boss_cells != 0 or level_boss_stun != 0:
+		fails += 1
+		print("LEVELRULES FAIL: boss stun")
+	# A non-line cannon placement spends exactly one move.
+	_start_run(4)
+	screen = Screen.GAME
+	var moves_before := level_moves
+	var placed_no_line := false
+	for pi in 3:
+		if placed_no_line:
+			break
+		var piece: Dictionary = hand[pi]
+		for mask in dealer.placements(piece, board):
+			if _full_lines(board | int(mask)) != 0:
+				continue
+			var anchor := _anchor_from_mask(piece, mask)
+			if anchor.x < 0:
+				continue
+			_place_piece(pi, anchor)
+			placed_no_line = true
+			break
+	if not placed_no_line:
+		fails += 1
+		print("LEVELRULES FAIL: no non-line cannon move")
+	elif level_moves != moves_before - 1 or level_ending:
+		fails += 1
+		print("LEVELRULES FAIL: cannon move cost")
+	# Running out of moves fires the cannon and loses the level.
+	_start_run(4)
+	screen = Screen.GAME
+	_level_cannon_fail()
+	if not level_ending or board != 0:
+		fails += 1
+		print("LEVELRULES FAIL: cannon fire state")
+	_level_tick(2.0)
+	if not game_over or overlay_mode != "level_lose" or level_fail_reason != "cannon":
+		fails += 1
+		print("LEVELRULES FAIL: cannon fail overlay")
+	game_over = false
+	_clear_overlay()
+	print("LEVELRULES fails=%d" % fails)
+	return fails
+
+func _run_seedsearch(index: int) -> void:
+	var wins := 0
+	for seed_value in range(1, 5001):
+		level_seed_override = seed_value
+		var result := _simulate_level(index)
+		if bool(result.get("win", false)):
+			wins += 1
+			print("SEEDFOUND level=%d seed=%d steps=%d" % [index + 1, seed_value, int(result.get("steps", 0))])
+			if wins >= 3:
+				break
+	level_seed_override = 0
+	print("SEEDSEARCH level=%d found=%d" % [index + 1, wins])
+	get_tree().quit(0 if wins > 0 else 1)
 
 func _random_test_board(d: DealerClass, seed_value: int) -> int:
 	var rng := RandomNumberGenerator.new()
@@ -3135,6 +4183,8 @@ func _setup_shot_state(args: PackedStringArray) -> void:
 	transitioning = false
 	enter_t = 1.0
 	screen = Screen.MENU
+	var shot_level := -1
+	var shot_bot_moves := 0
 	for a in args:
 		if a.begins_with("--skin="):
 			skin_index = clampi(int(a.substr(7)), 0, SKINS.size() - 1)
@@ -3169,6 +4219,28 @@ func _setup_shot_state(args: PackedStringArray) -> void:
 			auth_verification_uri = "https://github.com/login/device"
 			auth_login_interval = 5.0
 			auth_login_expires_at = Time.get_unix_time_from_system() + 900.0
+		elif a.begins_with("--level="):
+			shot_level = clampi(int(a.substr(8)) - 1, 0, LEVEL_COUNT - 1)
+		elif a.begins_with("--progress="):
+			level_progress = clampi(int(a.substr(11)), 0, LEVEL_COUNT)
+		elif a == "--unlockall":
+			level_progress = LEVEL_COUNT
+		elif a.begins_with("--levelbot="):
+			shot_bot_moves = maxi(0, int(a.substr(11)))
+	if args.has("--levels"):
+		screen = Screen.LEVELS
+		enter_t = 1.0
+	elif shot_level >= 0:
+		screen = Screen.GAME
+		_start_run(shot_level)
+		enter_t = 1.0
+		for k in shot_bot_moves:
+			if level_ending or game_over:
+				break
+			var bot_move := _bot_choose_move()
+			if bot_move.is_empty():
+				break
+			_place_piece(int(bot_move.idx), Vector2i(bot_move.anchor))
 	if args.has("--demo") or args.has("--over") or args.has("--over2") or args.has("--fx") or args.has("--hover") or args.has("--fever") or args.has("--reroll") or args.has("--traytest"):
 		screen = Screen.GAME
 		_start_run()
@@ -3248,6 +4320,15 @@ func _setup_shot_state(args: PackedStringArray) -> void:
 	elif args.has("--settings"):
 		screen = Screen.SETTINGS
 		settings_return = Screen.MENU
+	if shot_level >= 0:
+		if args.has("--levelwin"):
+			_level_win()
+		elif args.has("--levelbossthrow"):
+			_boss_throw_blocks(level_boss_throw)
+		elif args.has("--levelcannonfire"):
+			_level_cannon_fail()
+		elif args.has("--levellose"):
+			_level_fail("cannon" if level_type == "cannon" else "no_moves")
 
 func _auto_shot() -> void:
 	await get_tree().process_frame

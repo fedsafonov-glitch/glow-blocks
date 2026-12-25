@@ -21,6 +21,8 @@ const MAX_REROLLS := 2
 const COLOR_COUNT := 6
 const CFG_PATH := "user://glowblocks.cfg"
 const API_BASE_DEFAULT := "https://109-248-161-218.sslip.io:8443/glow-api"
+const UPDATE_URL_DEFAULT := "https://109-248-161-218.sslip.io:8443/glow-blocks/latest.json"
+const UPDATE_APK_PATH := "user://update.apk"
 const REPO_URL := "https://github.com/fedsafonov-glitch/glow-blocks"
 const LEVEL_COUNT := 20
 const GEM_COUNT := 4
@@ -59,6 +61,7 @@ var R_GEAR := Rect2(636, 10, 76, 76)
 var R_UNDO := Rect2(24, 82, 60, 60)
 var R_REROLL := Rect2(648, 830, 56, 56)
 var R_LEVEL_BACK := Rect2(24, 10, 76, 76)
+var R_UPDATE_REMINDER := Rect2(8, 470, 46, 176)
 const R_MENU_PLAY := Rect2(160, 610, 400, 120)
 const R_MENU_TASKS := Rect2(190, 760, 340, 92)
 const R_MENU_SETTINGS := Rect2(190, 878, 340, 92)
@@ -89,6 +92,9 @@ const R_OVER_PRIMARY_LIFE := Rect2(160, 670, 400, 104)
 const R_OVER_SECONDARY_LIFE := Rect2(245, 796, 230, 72)
 const R_OVER_PRIMARY_FINAL := Rect2(160, 694, 400, 104)
 const R_OVER_SECONDARY_FINAL := Rect2(245, 816, 230, 72)
+const R_UPDATE_PRIMARY := Rect2(160, 660, 400, 100)
+const R_UPDATE_SECONDARY := Rect2(180, 790, 360, 72)
+const R_UPDATE_CANCEL := Rect2(220, 760, 280, 72)
 
 const C_CREAM := Color(1.0, 0.96, 0.86)
 const C_DARK := Color(0.20, 0.06, 0.03)
@@ -198,6 +204,23 @@ const LOCALE_TEXT := {
 		"color_purple": "PURPLE",
 		"color_gold": "GOLD",
 		"color_rainbow": "RAINBOW",
+		"update_available_title": "UPDATE AVAILABLE",
+		"update_title": "UPDATE",
+		"update_current": "Installed version %s",
+		"update_new": "Version %s is available",
+		"update_prompt_hint": "Download and install the new version?",
+		"update_install_hint": "Android may ask for permission to install.",
+		"update_install": "UPDATE",
+		"update_stay": "KEEP OLD VERSION",
+		"update_downloading": "Downloading update…",
+		"update_failed_title": "UPDATE FAILED",
+		"update_failed_text": "Could not download the update.",
+		"update_failed_hint": "Check your connection and try again.",
+		"update_installer_failed": "Could not open the installer.",
+		"update_installer_hint": "Allow installing from this app.",
+		"update_retry": "RETRY",
+		"update_cancel": "CANCEL",
+		"update_reminder": "UPDATE",
 	},
 	"ru": {
 		"play": "ИГРАТЬ",
@@ -302,6 +325,23 @@ const LOCALE_TEXT := {
 		"color_purple": "ФИОЛЕТОВЫЙ",
 		"color_gold": "ЗОЛОТОЙ",
 		"color_rainbow": "РАДУЖНЫЙ",
+		"update_available_title": "ДОСТУПНО ОБНОВЛЕНИЕ",
+		"update_title": "ОБНОВЛЕНИЕ",
+		"update_current": "Установлена версия %s",
+		"update_new": "Доступна версия %s",
+		"update_prompt_hint": "Скачать и установить новую версию?",
+		"update_install_hint": "Android может запросить разрешение на установку.",
+		"update_install": "ОБНОВИТЬ",
+		"update_stay": "ОСТАТЬСЯ КАК ЕСТЬ",
+		"update_downloading": "Загрузка обновления…",
+		"update_failed_title": "НЕ УДАЛОСЬ ОБНОВИТЬ",
+		"update_failed_text": "Не удалось скачать обновление.",
+		"update_failed_hint": "Проверьте подключение и попробуйте ещё раз.",
+		"update_installer_failed": "Не удалось открыть установщик.",
+		"update_installer_hint": "Разрешите установку из этого приложения.",
+		"update_retry": "ПОВТОРИТЬ",
+		"update_cancel": "ОТМЕНА",
+		"update_reminder": "ОБНОВИТЬ",
 	},
 }
 
@@ -351,6 +391,27 @@ var level_fail_reason: String = ""
 var level_seed_override: int = 0
 var _base_position: Vector2 = Vector2.ZERO
 var _base_visible_rect: Rect2 = Rect2(0, 0, W, H)
+var update_check_url: String = UPDATE_URL_DEFAULT
+var update_checking: bool = false
+var update_checked: bool = false
+var update_available: bool = false
+var update_current: String = ""
+var update_version: String = ""
+var update_apk_url: String = ""
+var update_apk_size: int = 0
+var update_apk_sha256: String = ""
+var update_dialog: String = ""
+var update_reminder_visible: bool = false
+var update_progress: float = 0.0
+var update_error: String = ""
+var update_download_request: HTTPRequest
+var update_downloading: bool = false
+var update_prompt_pending: bool = false
+var update_local_override: String = ""
+var update_force_check: bool = false
+var update_debug_stay: bool = false
+var update_debug_download: bool = false
+var update_debug_download_only: bool = false
 
 var dealer: DealerClass
 var board: int = 0
@@ -484,6 +545,17 @@ func _ready() -> void:
 			_lang_fixed = a.substr(7).to_lower()
 		elif a.begins_with("--api="):
 			api_base = a.substr(6).strip_edges().trim_suffix("/")
+		elif a.begins_with("--updateurl="):
+			update_check_url = a.substr(12).strip_edges()
+		elif a.begins_with("--updatelocal="):
+			update_local_override = a.substr(14).strip_edges()
+		elif a == "--updatecheck":
+			update_force_check = true
+		elif a == "--updatestay":
+			update_debug_stay = true
+		elif a == "--updatetestdownload":
+			update_debug_download = true
+			update_debug_download_only = true
 	_lang = _lang_fixed if _lang_fixed != "" else _detect_language()
 	if not _no_persist:
 		_load_progress()
@@ -500,7 +572,7 @@ func _ready() -> void:
 	_track_sb = StyleBoxFlat.new()
 	_track_sb.bg_color = Color(0.14, 0.05, 0.03, 0.65)
 	_track_sb.set_corner_radius_all(10)
-	for k in ["play", "tasks", "settings", "back", "settings_menu", "levels_back", "level_back", "gear", "undo", "reroll", "skin_l", "skin_r", "vibrate", "ove_primary", "ove_secondary", "tab_audio", "tab_skins", "tab_account", "music_prev", "music_next", "music_custom", "narrator", "skin_upload", "auth_google", "auth_github", "auth_open", "auth_cancel", "account_sync", "account_logout", "account_repo"]:
+	for k in ["play", "tasks", "settings", "back", "settings_menu", "levels_back", "level_back", "gear", "undo", "reroll", "skin_l", "skin_r", "vibrate", "ove_primary", "ove_secondary", "tab_audio", "tab_skins", "tab_account", "music_prev", "music_next", "music_custom", "narrator", "skin_upload", "auth_google", "auth_github", "auth_open", "auth_cancel", "account_sync", "account_logout", "account_repo", "update_primary", "update_secondary", "update_cancel", "update_reminder"]:
 		hover_anim[k] = 0.0
 	for i in LEVEL_COUNT:
 		hover_anim["level_%d" % i] = 0.0
@@ -524,6 +596,8 @@ func _ready() -> void:
 		_apply_mobile_layout()
 		get_viewport().size_changed.connect(_apply_mobile_layout)
 		_setup_shot_state(args)
+		if update_force_check:
+			call_deferred("_update_check_start")
 		call_deferred("_auto_shot")
 	else:
 		if not OS.has_feature("mobile") and DisplayServer.get_name() != "headless":
@@ -539,6 +613,8 @@ func _ready() -> void:
 		tw.parallel().tween_property(self, "enter_t", 1.0, 0.55).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		tw.tween_callback(_on_transition_done)
 		call_deferred("_account_bootstrap")
+		if OS.get_name() == "Android" or update_force_check:
+			call_deferred("_update_check_start")
 
 
 func _init_skins() -> void:
@@ -1835,6 +1911,7 @@ func _apply_mobile_layout() -> void:
 	R_LEVEL_BACK = Rect2(24, 10, 76, 76)
 	R_UNDO = Rect2(24, 82, 60, 60)
 	R_REROLL = Rect2(648, 830, 56, 56)
+	R_UPDATE_REMINDER = Rect2(left + 8.0, 470.0, 46.0, 176.0)
 	SLOT_X = [120.0, 360.0, 600.0]
 	_tray_hit_grow = 14.0
 	_best_icon_center = Vector2(43, 47)
@@ -1957,6 +2034,13 @@ func _input(event: InputEvent) -> void:
 			_on_release(mouse_pos)
 
 func _on_press(pos: Vector2) -> void:
+	if update_dialog != "":
+		_update_dialog_press(pos)
+		return
+	if _update_reminder_can_show() and R_UPDATE_REMINDER.has_point(pos):
+		_sfx("pick")
+		_update_open_prompt()
+		return
 	if transitioning:
 		return
 	if screen == Screen.MENU:
@@ -2112,6 +2196,8 @@ func _on_press(pos: Vector2) -> void:
 			break
 
 func _on_release(pos: Vector2) -> void:
+	if update_dialog != "":
+		return
 	if dragging_slider >= 0:
 		dragging_slider = -1
 		_save_progress()
@@ -2308,6 +2394,256 @@ func _api_request(method: int, path: String, payload = null, use_auth := true) -
 	parsed["ok"] = true
 	parsed["http_status"] = status
 	return parsed
+
+func _version_is_newer(latest: String, current: String) -> bool:
+	var a := latest.strip_edges().trim_prefix("v").split(".")
+	var b := current.strip_edges().trim_prefix("v").split(".")
+	for i in maxi(a.size(), b.size()):
+		var av := int(a[i]) if i < a.size() else 0
+		var bv := int(b[i]) if i < b.size() else 0
+		if av != bv:
+			return av > bv
+	return false
+
+func _update_check_start() -> void:
+	if update_checked or update_checking:
+		return
+	if OS.get_name() != "Android" and not update_force_check:
+		return
+	update_checked = true
+	update_checking = true
+	update_current = str(ProjectSettings.get_setting("application/config/version", "0"))
+	if update_local_override != "":
+		update_current = update_local_override
+	var req := HTTPRequest.new()
+	req.timeout = 12.0
+	add_child(req)
+	var headers := PackedStringArray(["Accept: application/json", "Cache-Control: no-cache", "User-Agent: GlowBlocksGame/3.2"])
+	var err := req.request(update_check_url, headers)
+	if err != OK:
+		req.queue_free()
+		update_checking = false
+		return
+	var result = await req.request_completed
+	req.queue_free()
+	update_checking = false
+	if int(result[0]) != HTTPRequest.RESULT_SUCCESS:
+		return
+	var status := int(result[1])
+	if status < 200 or status >= 300:
+		return
+	var response_body: PackedByteArray = result[3]
+	var parsed = JSON.parse_string(response_body.get_string_from_utf8())
+	if not (parsed is Dictionary):
+		return
+	var latest := str(parsed.get("version", "")).strip_edges()
+	var apk_url := str(parsed.get("apk_url", "")).strip_edges()
+	var sha := str(parsed.get("sha256", parsed.get("apk_sha256", ""))).strip_edges().to_lower()
+	if latest == "" or apk_url == "" or sha == "":
+		return
+	if not _version_is_newer(latest, update_current):
+		return
+	if not apk_url.begins_with("https://") and not update_force_check:
+		return
+	update_available = true
+	update_version = latest
+	update_apk_url = apk_url
+	update_apk_size = int(parsed.get("size", parsed.get("apk_size", 0)))
+	update_apk_sha256 = sha
+	_update_show_prompt_or_queue()
+
+func _update_prompt_safe() -> bool:
+	if transitioning:
+		return false
+	if screen == Screen.GAME:
+		if game_over or overlay_mode != "" or level_boss_intro_active or level_ending:
+			return false
+	return true
+
+func _update_show_prompt_or_queue() -> void:
+	if _update_prompt_safe():
+		update_prompt_pending = false
+		_update_open_prompt()
+	else:
+		update_prompt_pending = true
+
+func _update_open_prompt() -> void:
+	if not update_available:
+		return
+	update_prompt_pending = false
+	update_dialog = "prompt"
+	update_reminder_visible = true
+	update_error = ""
+	drag_index = -1
+	dragging_slider = -1
+	queue_redraw()
+	if update_debug_stay:
+		_update_stay()
+	elif update_debug_download:
+		_update_start_download()
+
+func _update_stay() -> void:
+	update_dialog = ""
+	update_prompt_pending = false
+	update_reminder_visible = update_available
+	update_progress = 0.0
+	update_error = ""
+	queue_redraw()
+
+func _update_reminder_can_show() -> bool:
+	if not update_available or not update_reminder_visible or update_dialog != "":
+		return false
+	if transitioning:
+		return false
+	if screen == Screen.GAME:
+		if game_over or overlay_mode != "" or level_boss_intro_active or level_ending:
+			return false
+	return true
+
+func _update_apk_abs_path() -> String:
+	return ProjectSettings.globalize_path(UPDATE_APK_PATH)
+
+func _update_remove_apk() -> void:
+	var path := _update_apk_abs_path()
+	if FileAccess.file_exists(UPDATE_APK_PATH):
+		DirAccess.remove_absolute(path)
+
+func _update_drop_request(cancel: bool = false) -> void:
+	if update_download_request != null:
+		if is_instance_valid(update_download_request):
+			if cancel:
+				update_download_request.cancel_request()
+			update_download_request.queue_free()
+		update_download_request = null
+	update_downloading = false
+
+func _update_start_download() -> void:
+	if not update_available or update_apk_url == "" or update_downloading:
+		return
+	_update_remove_apk()
+	update_dialog = "downloading"
+	update_progress = 0.0
+	update_error = ""
+	var req := HTTPRequest.new()
+	req.timeout = 0.0
+	req.download_chunk_size = 65536
+	req.download_file = _update_apk_abs_path()
+	add_child(req)
+	update_download_request = req
+	update_downloading = true
+	req.request_completed.connect(_on_update_download_completed)
+	var err := req.request(update_apk_url)
+	if err != OK:
+		_update_drop_request()
+		_update_fail("request")
+		return
+	queue_redraw()
+
+func _update_sha256_file(path: String) -> String:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return ""
+	var ctx := HashingContext.new()
+	if ctx.start(HashingContext.HASH_SHA256) != OK:
+		f.close()
+		return ""
+	while not f.eof_reached():
+		var chunk := f.get_buffer(262144)
+		if chunk.size() == 0:
+			break
+		ctx.update(chunk)
+	f.close()
+	return ctx.finish().hex_encode()
+
+func _update_file_size(path: String) -> int:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return -1
+	var size := f.get_length()
+	f.close()
+	return size
+
+func _on_update_download_completed(result: int, response_code: int, _headers: PackedStringArray, _body: PackedByteArray) -> void:
+	if not update_downloading:
+		return
+	_update_drop_request()
+	if result != HTTPRequest.RESULT_SUCCESS or response_code < 200 or response_code >= 300:
+		_update_fail("network")
+		return
+	var path := _update_apk_abs_path()
+	var size := _update_file_size(path)
+	if size <= 0:
+		_update_fail("file")
+		return
+	if update_apk_size > 0 and size != update_apk_size:
+		_update_fail("size")
+		return
+	var sha := _update_sha256_file(path)
+	if sha == "" or sha != update_apk_sha256:
+		_update_fail("hash")
+		return
+	update_progress = 1.0
+	_update_launch_installer()
+
+func _update_fail(reason: String = "") -> void:
+	update_error = reason
+	update_dialog = "failed"
+	update_downloading = false
+	update_progress = 0.0
+	_update_remove_apk()
+	queue_redraw()
+
+func _update_cancel_download() -> void:
+	_update_drop_request(true)
+	_update_remove_apk()
+	update_dialog = ""
+	update_progress = 0.0
+	update_error = ""
+	update_reminder_visible = update_available
+	queue_redraw()
+
+func _update_launch_installer() -> void:
+	var path := _update_apk_abs_path()
+	if not FileAccess.file_exists(UPDATE_APK_PATH):
+		_update_fail("file")
+		return
+	if update_debug_download_only:
+		var verified_size := _update_file_size(path)
+		print("UPDATETEST download ok size=%d" % verified_size)
+		update_dialog = ""
+		update_progress = 0.0
+		update_reminder_visible = update_available
+		queue_redraw()
+		return
+	var err := OS.shell_open(path)
+	if err == OK:
+		update_dialog = ""
+		update_progress = 0.0
+		update_reminder_visible = update_available
+		queue_redraw()
+		return
+	var fallback := OS.shell_open(update_apk_url)
+	if fallback == OK:
+		update_dialog = ""
+		update_progress = 0.0
+		update_reminder_visible = update_available
+		queue_redraw()
+		return
+	_update_fail("installer")
+
+func _update_dialog_press(pos: Vector2) -> void:
+	if update_dialog == "downloading":
+		if R_UPDATE_CANCEL.has_point(pos):
+			_sfx("pick")
+			_update_cancel_download()
+		return
+	if update_dialog == "prompt" or update_dialog == "failed":
+		if R_UPDATE_PRIMARY.has_point(pos):
+			_sfx("pick")
+			_update_start_download()
+		elif R_UPDATE_SECONDARY.has_point(pos):
+			_sfx("pick")
+			_update_stay()
 
 func _auth_refresh_providers() -> void:
 	var res = await _api_request(HTTPClient.METHOD_GET, "/auth/providers", null, false)
@@ -2602,6 +2938,16 @@ func _detect_language() -> String:
 func _process(delta: float) -> void:
 	game_time += delta
 	bg_time += delta
+	if update_prompt_pending and _update_prompt_safe():
+		_update_open_prompt()
+	if update_downloading and update_download_request != null:
+		var total := update_download_request.get_body_size()
+		if total <= 0:
+			total = update_apk_size
+		var got := update_download_request.get_downloaded_bytes()
+		if total > 0:
+			update_progress = clampf(float(got) / float(total), 0.0, 1.0)
+		queue_redraw()
 	_level_tick(delta)
 	var intro_amp := 0.0
 	if level_mode and level_boss_intro_active and screen == Screen.GAME:
@@ -2741,6 +3087,13 @@ func _process(delta: float) -> void:
 		active.append(["undo", R_UNDO])
 	if screen == Screen.GAME and not transitioning and not level_mode and overlay_mode == "" and fever_t <= 0.0 and reroll_phase == "" and reroll_left > 0:
 		active.append(["reroll", R_REROLL])
+	if update_dialog != "":
+		if update_dialog == "downloading":
+			active = [["update_cancel", R_UPDATE_CANCEL]]
+		else:
+			active = [["update_primary", R_UPDATE_PRIMARY], ["update_secondary", R_UPDATE_SECONDARY]]
+	elif _update_reminder_can_show():
+		active.append(["update_reminder", R_UPDATE_REMINDER])
 	for item in active:
 		var key: String = item[0]
 		var rect: Rect2 = item[1]
@@ -2959,6 +3312,82 @@ func _draw() -> void:
 	if trans_alpha > 0.001:
 		var sk: Dictionary = SKINS[skin_index]
 		draw_rect(_visible_stage_rect, Color(sk.bg_bot.r, sk.bg_bot.g, sk.bg_bot.b, clampf(trans_alpha, 0.0, 1.0)))
+	_draw_update_reminder()
+	_draw_update_dialog()
+
+func _draw_update_reminder() -> void:
+	if not _update_reminder_can_show():
+		return
+	var rect := R_UPDATE_REMINDER
+	var accent: Color = SKINS[skin_index].accent
+	var hov := float(hover_anim.get("update_reminder", 0.0))
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = accent.lerp(Color(1, 1, 1), 0.12 * hov)
+	sb.set_corner_radius_all(16)
+	sb.border_color = Color(0, 0, 0, 0.24)
+	sb.set_border_width_all(2)
+	sb.shadow_color = Color(0, 0, 0, 0.28)
+	sb.shadow_size = 10
+	sb.shadow_offset = Vector2(0, 5)
+	draw_style_box(sb, rect)
+	_draw_emoji("⬆️", Vector2(rect.position.x + rect.size.x * 0.5, rect.position.y + 23.0), 22, 1.0, 1.0, 0.0)
+	var label := _t("update_reminder")
+	var fs := 18
+	var tw := font_bold.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	draw_set_transform(Vector2(rect.position.x + rect.size.x * 0.5, rect.position.y + 104.0), -PI * 0.5, Vector2.ONE)
+	draw_string(font_bold, Vector2(-tw * 0.5, fs * 0.34), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, C_DARK)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+func _draw_update_dialog() -> void:
+	if update_dialog == "":
+		return
+	draw_rect(_visible_stage_rect, Color(0, 0, 0, 0.64))
+	var sk: Dictionary = SKINS[skin_index]
+	var accent: Color = sk.accent
+	var panel := StyleBoxFlat.new()
+	panel.bg_color = Color(sk.panel.r, sk.panel.g, sk.panel.b, 0.98)
+	panel.set_corner_radius_all(28)
+	panel.border_color = Color(accent.r, accent.g, accent.b, 0.46)
+	panel.set_border_width_all(2)
+	panel.shadow_color = Color(0, 0, 0, 0.38)
+	panel.shadow_size = 18
+	panel.shadow_offset = Vector2(0, 10)
+	draw_style_box(panel, Rect2(70, 340, 580, 600))
+	if update_dialog == "downloading":
+		_draw_emoji("⬇️", Vector2(360, 388), 44, 1.0, 1.0, 0.0)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 446, _t("update_title"), 34, C_CREAM, true, 8)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 500, _t("update_current") % update_current, 21, _a(C_CREAM, 0.8), false, 0)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 538, _t("update_new") % update_version, 26, accent, true, 0)
+		var bar := Rect2(160, 580, 400, 24)
+		var bg := StyleBoxFlat.new()
+		bg.bg_color = Color(0.10, 0.04, 0.03, 0.92)
+		bg.set_corner_radius_all(12)
+		draw_style_box(bg, bar)
+		var ratio := clampf(update_progress, 0.0, 1.0)
+		if ratio > 0.0:
+			var fill := StyleBoxFlat.new()
+			fill.bg_color = accent
+			fill.set_corner_radius_all(12)
+			draw_style_box(fill, Rect2(bar.position, Vector2(bar.size.x * ratio, bar.size.y)))
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 640, "%d%%" % roundi(ratio * 100.0), 28, C_CREAM, true, 0)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 686, _t("update_downloading"), 20, _a(C_CREAM, 0.85), false, 0)
+		_draw_block_button(R_UPDATE_CANCEL, "update_cancel", "red", _t("update_cancel"), 24, C_CREAM, 1.0, 0)
+		return
+	var failed := update_dialog == "failed"
+	_draw_emoji("⚠️" if failed else "⬇️", Vector2(360, 388), 44, 1.0, 1.0, 0.0)
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 446, _t("update_failed_title") if failed else _t("update_available_title"), 32, C_CREAM, true, 8)
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 500, _t("update_current") % update_current, 21, _a(C_CREAM, 0.8), false, 0)
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 538, _t("update_new") % update_version, 26, accent, true, 0)
+	if failed:
+		var installer_error := update_error == "installer"
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 594, _t("update_installer_failed") if installer_error else _t("update_failed_text"), 20, _a(C_CREAM, 0.9), false, 0)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 624, _t("update_installer_hint") if installer_error else _t("update_failed_hint"), 17, _a(C_CREAM, 0.6), false, 0)
+		_draw_block_button(R_UPDATE_PRIMARY, "update_primary", "green", _t("update_retry"), 30, C_DARK, 1.0, 0)
+	else:
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 594, _t("update_prompt_hint"), 20, _a(C_CREAM, 0.9), false, 0)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 624, _t("update_install_hint"), 17, _a(C_CREAM, 0.6), false, 0)
+		_draw_block_button(R_UPDATE_PRIMARY, "update_primary", "green", _t("update_install"), 30, C_DARK, 1.0, 0)
+	_draw_block_button(R_UPDATE_SECONDARY, "update_secondary", "dark", _t("update_stay"), 20, C_CREAM, 1.0, 0)
 
 func _draw_background() -> void:
 	var sk: Dictionary = SKINS[skin_index]

@@ -24,18 +24,39 @@ const API_BASE_DEFAULT := "https://109-248-161-218.sslip.io:8443/glow-api"
 const UPDATE_URL_DEFAULT := "https://109-248-161-218.sslip.io:8443/glow-blocks/latest.json"
 const UPDATE_APK_PATH := "user://update.apk"
 const REPO_URL := "https://github.com/fedsafonov-glitch/glow-blocks"
-const LEVEL_COUNT := 20
+const LEVEL_COUNT := 30
 const GEM_COUNT := 4
 const GEM_EMERALD := 0
 const GEM_RUBY := 1
 const GEM_DIAMOND := 2
 const GEM_GOLD := 3
-const LEVEL_GRID_ORIGIN := Vector2(75, 238)
-const LEVEL_TILE_SIZE := Vector2(132, 146)
-const LEVEL_TILE_STEP := Vector2(146, 158)
+const LEVEL_GRID_ORIGIN := Vector2(52, 238)
+const LEVEL_TILE_SIZE := Vector2(118, 130)
+const LEVEL_TILE_STEP := Vector2(124, 138)
 const BOSS_INTRO_DURATION := 2.3
+const MONSTER_EVENT_DURATION := 4.8
+const MONSTER_RISE_START := 0.30
+const MONSTER_RISE_END := 1.30
+const MONSTER_HIT_TIME := 1.95
+const MONSTER_FALL_START := 2.45
+const MONSTER_FALL_END := 3.15
+const MONSTER_HUD_HIDE := 0.70
+const CANNON_AIM_TIME := 0.55
+const CANNON_FIRE_TIME := 0.68
+const CANNON_IMPACT_TIME := 0.95
 const GEM_CHARS := {"E": 0, "R": 1, "D": 2, "G": 3}
 const GEM_KEYS := ["gem_emerald", "gem_ruby", "gem_diamond", "gem_gold"]
+const PICTURE_COLOR_COUNT := 8
+const PICTURE_COLORS := [
+	Color(0.90, 0.22, 0.27),
+	Color(0.97, 0.50, 0.00),
+	Color(1.00, 0.82, 0.25),
+	Color(0.26, 0.67, 0.55),
+	Color(0.23, 0.53, 1.00),
+	Color(0.61, 0.36, 0.90),
+	Color(1.00, 0.95, 0.82),
+	Color(0.24, 0.17, 0.12),
+]
 const BOSS_COLORS := {
 	"blue": {"color": Color(0.20, 0.55, 1.0), "label": "color_blue", "rainbow": false},
 	"red": {"color": Color(1.0, 0.27, 0.27), "label": "color_red", "rainbow": false},
@@ -132,6 +153,7 @@ const LOCALE_TEXT := {
 		"great": "Great",
 		"excellent": "Excellent",
 		"unbelievable": "Unbelievable",
+		"monster": "You Are Just A MONSTER!",
 		"pick_music": "Choose music",
 		"pick_image": "Choose image",
 		"music_loaded": "Your music has been added",
@@ -185,6 +207,7 @@ const LOCALE_TEXT := {
 		"gem_mixed": "GEMS",
 		"level_type_boss": "BOSS",
 		"level_type_cannon": "CANNON",
+		"level_type_picture": "PICTURE",
 		"level_collect": "COLLECT",
 		"level_moves": "MOVES LEFT: %d",
 		"boss_lines": "LINES LEFT: %d",
@@ -194,7 +217,10 @@ const LOCALE_TEXT := {
 		"level_win_boss": "Boss defeated",
 		"level_win_gems": "All gems collected",
 		"level_win_cannon": "All emeralds collected",
+		"level_win_picture": "Picture complete",
 		"level_fail_cannon": "The cannon destroyed the board",
+		"level_picture_hint": "FINISH THE PICTURE",
+		"picture_cells_left": "CELLS LEFT: %d",
 		"next_level": "NEXT LEVEL",
 		"to_tasks": "TO TASKS",
 		"all_levels_done": "ALL LEVELS COMPLETE",
@@ -253,6 +279,7 @@ const LOCALE_TEXT := {
 		"great": "Отлично",
 		"excellent": "Превосходно",
 		"unbelievable": "Потрясающе",
+		"monster": "Ты просто монстр!",
 		"pick_music": "Выберите музыку",
 		"pick_image": "Выберите картинку",
 		"music_loaded": "Своя музыка добавлена",
@@ -306,6 +333,7 @@ const LOCALE_TEXT := {
 		"gem_mixed": "САМОЦВЕТЫ",
 		"level_type_boss": "БОСС",
 		"level_type_cannon": "ПУШКА",
+		"level_type_picture": "РИСУНОК",
 		"level_collect": "СОБЕРИТЕ",
 		"level_moves": "ОСТАЛОСЬ ХОДОВ: %d",
 		"boss_lines": "ОСТАЛОСЬ ЛИНИЙ: %d",
@@ -315,7 +343,10 @@ const LOCALE_TEXT := {
 		"level_win_boss": "Босс повержен",
 		"level_win_gems": "Все самоцветы собраны",
 		"level_win_cannon": "Все изумруды собраны",
+		"level_win_picture": "Рисунок завершён",
 		"level_fail_cannon": "Пушка разнесла доску",
+		"level_picture_hint": "ДОРИСУЙТЕ КАРТИНКУ",
+		"picture_cells_left": "ОСТАЛОСЬ КЛЕТОК: %d",
 		"next_level": "СЛЕДУЮЩИЙ УРОВЕНЬ",
 		"to_tasks": "К ЗАДАНИЯМ",
 		"all_levels_done": "ВСЕ ЗАДАНИЯ ПРОЙДЕНЫ",
@@ -359,6 +390,7 @@ var level_progress: int = 0
 var level_mode: bool = false
 var current_level: int = -1
 var level_type: String = ""
+var level_picture_fill: int = 0
 var level_gems: Array = []
 var level_targets: Array = [0, 0, 0, 0]
 var level_collected: Array = [0, 0, 0, 0]
@@ -466,6 +498,7 @@ var auth_login_provider: String = ""
 var auth_login_interval: float = 5.0
 var auth_login_expires_at: float = 0.0
 var auth_login_generation: int = 0
+var _levels_structure_dirty: bool = false
 var auth_loading: bool = false
 var auth_syncing: bool = false
 var _file_dialog: FileDialog
@@ -510,6 +543,17 @@ var fever_spawn_t: float = 0.0
 var fever_pieces: Array = []
 var score_pulse: float = 0.0
 var shake: float = 0.0
+var screen_shake_t: float = 0.0
+var screen_shake_total: float = 0.0
+var screen_shake_amp: float = 0.0
+var score_flyers: Array = []
+var monster_event_active: bool = false
+var monster_event_t: float = 0.0
+var monster_event_hit_done: bool = false
+var monster_event_flyers: Array = []
+var monster_event_hitter: Dictionary = {}
+var level_cannon_fired: bool = false
+var level_cannon_impact_done: bool = false
 var skin_pop_t: float = 1.0
 var hover_anim: Dictionary = {}
 var sfx_players: Dictionary = {}
@@ -559,6 +603,8 @@ func _ready() -> void:
 	_lang = _lang_fixed if _lang_fixed != "" else _detect_language()
 	if not _no_persist:
 		_load_progress()
+	if _levels_structure_dirty:
+		call_deferred("_save_progress")
 	_load_textures()
 	_make_fonts()
 	_load_custom_skin_from_disk()
@@ -920,6 +966,11 @@ func _load_progress() -> void:
 		auth_name = str(cfg.get_value("account", "name", ""))
 		auth_login = str(cfg.get_value("account", "login", ""))
 		level_progress = clampi(int(cfg.get_value("levels", "progress", 0)), 0, LEVEL_COUNT)
+		var structure := int(cfg.get_value("levels", "structure", 1))
+		if structure < 2:
+			if level_progress > 0:
+				level_progress = clampi(level_progress + 10, 0, LEVEL_COUNT)
+			_levels_structure_dirty = true
 
 func _save_progress() -> void:
 	if _no_persist:
@@ -938,7 +989,9 @@ func _save_progress() -> void:
 	cfg.set_value("account", "name", auth_name)
 	cfg.set_value("account", "login", auth_login)
 	cfg.set_value("levels", "progress", level_progress)
+	cfg.set_value("levels", "structure", 2)
 	cfg.save(CFG_PATH)
+	_levels_structure_dirty = false
 
 func _init_music_tracks() -> void:
 	MUSIC_TRACKS.clear()
@@ -1065,7 +1118,7 @@ func _setup_audio() -> void:
 	voice_player = AudioStreamPlayer.new()
 	add_child(voice_player)
 	for lg in ["en", "ru"]:
-		for key in ["good", "great", "excellent", "unbelievable"]:
+		for key in ["good", "great", "excellent", "unbelievable", "monster"]:
 			var vpath := "res://assets/voices/%s_%s.ogg" % [lg, key]
 			if ResourceLoader.exists(vpath):
 				voice_streams["%s_%s" % [lg, key]] = load(vpath)
@@ -1156,6 +1209,15 @@ func _start_run(level_index: int = -1) -> void:
 	fever_t = 0.0
 	fever_spawn_t = 0.0
 	fever_pieces.clear()
+	monster_event_active = false
+	monster_event_t = 0.0
+	monster_event_hit_done = false
+	monster_event_flyers.clear()
+	monster_event_hitter = {}
+	score_flyers.clear()
+	screen_shake_t = 0.0
+	screen_shake_total = 0.0
+	screen_shake_amp = 0.0
 	score_pulse = 0.0
 	shake = 0.0
 	level_mode = level_index >= 0
@@ -1173,6 +1235,7 @@ func _start_run(level_index: int = -1) -> void:
 
 func _reset_level_state() -> void:
 	level_type = ""
+	level_picture_fill = 0
 	level_gems.clear()
 	level_gems.resize(64)
 	level_gems.fill(-1)
@@ -1203,6 +1266,8 @@ func _reset_level_state() -> void:
 	level_end_reason = ""
 	level_end_delay = 0.0
 	level_cannon_fire_t = 0.0
+	level_cannon_fired = false
+	level_cannon_impact_done = false
 	level_fail_reason = ""
 
 func _setup_level(index: int) -> void:
@@ -1223,7 +1288,10 @@ func _setup_level(index: int) -> void:
 				continue
 			var ci: int = y * 8 + x
 			board |= 1 << ci
-			colors[ci] = int(ch) % COLOR_COUNT
+			if level_type == "picture":
+				colors[ci] = clampi(int(ch), 0, PICTURE_COLOR_COUNT - 1)
+			else:
+				colors[ci] = int(ch) % COLOR_COUNT
 	var gem_rows: Array = def.get("gems", [])
 	for y in 8:
 		if y >= gem_rows.size():
@@ -1244,6 +1312,7 @@ func _setup_level(index: int) -> void:
 	level_collected = [0, 0, 0, 0]
 	level_moves = int(def.get("moves", 0))
 	level_moves_max = level_moves
+	level_picture_fill = clampi(int(def.get("fill", 0)), 0, PICTURE_COLOR_COUNT - 1)
 	if level_type == "boss":
 		var boss: Dictionary = def.get("boss", {})
 		level_boss_hp = int(boss.get("hp", 0))
@@ -1258,7 +1327,13 @@ func _setup_level(index: int) -> void:
 	dealer = DealerClass.new(seed_value)
 
 func _new_hand() -> void:
-	hand = dealer.generate_wave(board)
+	if level_mode and level_type == "picture":
+		hand = dealer.generate_wave_no_clear(board)
+		for i in hand.size():
+			hand[i] = hand[i].duplicate()
+			hand[i].ci = level_picture_fill
+	else:
+		hand = dealer.generate_wave(board)
 	hand_used = [false, false, false]
 	wave_t = 0.0
 
@@ -1299,6 +1374,25 @@ func _full_lines(mask: int) -> int:
 			full |= col
 	return full
 
+func _board_is_full() -> bool:
+	for i in 64:
+		if not (board & (1 << i)):
+			return false
+	return true
+
+func _mask_is_full(mask: int) -> bool:
+	for i in 64:
+		if not (mask & (1 << i)):
+			return false
+	return true
+
+func _empty_cell_count() -> int:
+	var n := 0
+	for i in 64:
+		if not (board & (1 << i)):
+			n += 1
+	return n
+
 func _placement_mask(piece: Dictionary, anchor: Vector2i) -> int:
 	var m := 0
 	for c in piece.cells:
@@ -1336,7 +1430,7 @@ func _place_piece(idx: int, anchor: Vector2i) -> void:
 	_add_score(int(piece.count))
 	_sfx("place")
 	_vibrate(6)
-	var full := _full_lines(board)
+	var full := 0 if (level_mode and level_type == "picture") else _full_lines(board)
 	var lines := 0
 	var cleared: Array = []
 	if full != 0:
@@ -1358,12 +1452,20 @@ func _place_piece(idx: int, anchor: Vector2i) -> void:
 				level_gems[i] = -1
 		combo += 1
 		var gained := lines * 10 * combo
-		_add_score(gained)
-		_show_callout(lines)
-		if not level_mode and lines >= 6:
-			_start_fever()
+		var board_cleared := board == 0
+		if level_mode:
+			_add_score(gained)
+		else:
+			_queue_score_flyers(full, gained, lines)
+		_show_callout(lines, board_cleared)
+		if not level_mode:
+			if board_cleared:
+				_start_fever()
+			elif lines >= 6:
+				_start_monster_event()
 		clear_anims.append({"cells": cleared, "cis": cis, "t": 0.0, "dur": 0.32})
 		shake = minf(3.0, 1.0 + lines * 0.6)
+		_start_screen_shake(minf(2.0 + float(lines) * 0.65, 6.0), 0.18 + float(lines) * 0.02)
 		_sfx("clear")
 		if combo >= 2:
 			_sfx("combo")
@@ -1385,6 +1487,12 @@ func _place_piece(idx: int, anchor: Vector2i) -> void:
 			return
 	if hand_used[0] and hand_used[1] and hand_used[2]:
 		_new_hand()
+	if level_mode and level_type == "picture":
+		for attempt in 12:
+			if _any_piece_fits():
+				break
+			_new_hand()
+		return
 	if level_mode:
 		if level_type == "boss" and not level_boss_active and not level_boss_intro_active and not level_ending and not game_over:
 			level_boss_intro_moves += 1
@@ -1560,6 +1668,8 @@ func _update_boss_flyers(delta: float) -> void:
 		f.rot = float(f.rot) + float(f.spin) * delta
 
 func _level_objective_complete() -> bool:
+	if level_type == "picture":
+		return _board_is_full()
 	if level_type == "boss":
 		return level_boss_active and level_boss_hp <= 0
 	var has_target := false
@@ -1582,6 +1692,13 @@ func _level_begin_end(win: bool, reason: String, delay: float) -> void:
 func _level_cannon_fail() -> void:
 	if game_over or level_ending:
 		return
+	level_cannon_fire_t = 0.0
+	level_cannon_fired = false
+	level_cannon_impact_done = false
+	_level_begin_end(false, "cannon", 1.75)
+	_vibrate(20)
+
+func _cannon_impact() -> void:
 	var cells: Array = []
 	var cis: Array = []
 	for i in 64:
@@ -1594,11 +1711,9 @@ func _level_cannon_fail() -> void:
 	colors.fill(-1)
 	boss_cells = 0
 	level_gems.fill(-1)
-	level_cannon_fire_t = 0.0
 	shake = 4.0
-	_sfx("cannon_fire")
-	_vibrate(45)
-	_level_begin_end(false, "cannon", 0.9)
+	_start_screen_shake(5.0, 0.28)
+	_vibrate(70)
 
 func _level_win() -> void:
 	if game_over:
@@ -1678,6 +1793,13 @@ func _level_tick(delta: float) -> void:
 	if level_ending and not game_over:
 		if level_end_reason == "cannon":
 			level_cannon_fire_t += delta
+			if not level_cannon_fired and level_cannon_fire_t >= CANNON_FIRE_TIME:
+				level_cannon_fired = true
+				_sfx("cannon_fire")
+				_vibrate(35)
+			if not level_cannon_impact_done and level_cannon_fire_t >= CANNON_IMPACT_TIME:
+				level_cannon_impact_done = true
+				_cannon_impact()
 		level_end_delay -= delta
 		if level_end_delay <= 0.0:
 			if level_end_win:
@@ -1697,12 +1819,22 @@ func _count_lines(full: int) -> int:
 			n += 1
 	return n
 
-func _show_callout(lines: int) -> void:
-	if lines < 2:
-		return
+func _show_callout(lines: int, board_cleared := false) -> void:
 	var key := "good"
 	var col := C_CREAM
-	if lines == 2:
+	var size := 70
+	var dur := 1.1
+	if board_cleared:
+		key = "unbelievable"
+		col = Color(1.0, 0.58, 0.80)
+	elif lines >= 6:
+		key = "monster"
+		col = Color(1.0, 0.48, 0.36)
+		size = 50
+		dur = 1.7
+	elif lines < 2:
+		return
+	elif lines == 2:
 		key = "good"
 		col = Color(0.98, 0.96, 0.82)
 	elif lines == 3:
@@ -1712,15 +1844,243 @@ func _show_callout(lines: int) -> void:
 		key = "excellent"
 		col = Color(1.0, 0.84, 0.32)
 	else:
-		key = "unbelievable"
-		col = Color(1.0, 0.58, 0.80)
-	callout = {"text": _t(key), "col": col, "t": 0.0, "dur": 1.1}
+		return
+	callout = {"text": _t(key), "col": col, "t": 0.0, "dur": dur, "size": size}
 	_say(key)
 
 func _start_fever() -> void:
 	fever_t = 5.0
 	fever_spawn_t = 0.0
 	fever_pieces.clear()
+
+func _start_screen_shake(amp: float, dur: float) -> void:
+	if screen_shake_t <= 0.0:
+		screen_shake_amp = amp
+		screen_shake_total = maxf(dur, 0.01)
+		screen_shake_t = screen_shake_total
+	else:
+		screen_shake_amp = maxf(screen_shake_amp, amp)
+		screen_shake_total = maxf(screen_shake_total, dur)
+		screen_shake_t = maxf(screen_shake_t, dur)
+
+func _queue_score_flyers(full: int, gained: int, lines: int) -> void:
+	var per_line := gained / maxi(lines, 1)
+	if per_line <= 0:
+		return
+	for y in 8:
+		var row := 0xFF << (y * 8)
+		if (full & row) == row:
+			score_flyers.append({
+				"start": BOARD_ORIGIN + Vector2(4.5, float(y) + 0.5) * BOARD_CELL,
+				"value": per_line,
+				"t": 0.0,
+				"dur": 0.52 + float(y) * 0.012,
+			})
+	for x in 8:
+		var col := DealerClass.COL0 << x
+		if (full & col) == col:
+			score_flyers.append({
+				"start": BOARD_ORIGIN + Vector2(float(x) + 0.5, 4.5) * BOARD_CELL,
+				"value": per_line,
+				"t": 0.0,
+				"dur": 0.52 + float(x) * 0.012,
+			})
+
+func _flush_score_flyers() -> void:
+	for f in score_flyers:
+		_add_score(int(f.value))
+	score_flyers.clear()
+
+func _start_monster_event() -> void:
+	if level_mode or monster_event_active or fever_t > 0.0:
+		return
+	monster_event_active = true
+	monster_event_t = 0.0
+	monster_event_hit_done = false
+	monster_event_flyers.clear()
+	monster_event_hitter = {}
+	level_boss_hit_t = 0.0
+	level_boss_cast_t = 0.0
+	drag_index = -1
+	_spawn_monster_flyers()
+	_spawn_monster_hitter()
+
+func _spawn_monster_flyers() -> void:
+	var shapes: Array = []
+	for i in hand.size():
+		shapes.append(hand[i])
+	for k in 3:
+		if dealer.shapes.is_empty():
+			break
+		shapes.append(dealer.shapes[randi_range(0, dealer.shapes.size() - 1)])
+	for i in shapes.size():
+		var shape: Dictionary = shapes[i]
+		var from_tray := i < hand.size()
+		var pos := Vector2(randf_range(150.0, 570.0), randf_range(330.0, 930.0))
+		var angle := randf_range(0.0, TAU)
+		var speed := randf_range(140.0, 360.0)
+		if from_tray:
+			pos = Vector2(SLOT_X[i], TRAY_Y)
+			angle = randf_range(-PI * 0.88, -PI * 0.12)
+			speed = randf_range(280.0, 560.0)
+		var cell := randf_range(30.0, 44.0) if int(shape.count) <= 4 else randf_range(24.0, 36.0)
+		monster_event_flyers.append({
+			"piece": shape,
+			"pos": pos,
+			"vel": Vector2(cos(angle), sin(angle)) * speed,
+			"rot": randf_range(-PI, PI),
+			"spin": randf_range(-3.2, 3.2),
+			"cell": cell,
+		})
+	for idx in 64:
+		if not (board & (1 << idx)):
+			continue
+		var cell_center := BOARD_ORIGIN + Vector2(float(idx % 8) + 0.5, float(idx / 8) + 0.5) * BOARD_CELL
+		var out := cell_center - Vector2(360.0, 515.0)
+		var ang := randf_range(0.0, TAU) if out.length() < 4.0 else out.angle() + randf_range(-0.45, 0.45)
+		var speed := randf_range(220.0, 520.0)
+		monster_event_flyers.append({
+			"piece": {"cells": [Vector2i.ZERO], "w": 1, "h": 1, "ci": int(colors[idx]), "count": 1},
+			"pos": cell_center,
+			"vel": Vector2(cos(ang), sin(ang)) * speed,
+			"rot": randf_range(-PI, PI),
+			"spin": randf_range(-3.2, 3.2),
+			"cell": randf_range(54.0, 62.0),
+		})
+
+func _spawn_monster_hitter() -> void:
+	if dealer == null or dealer.shapes.is_empty():
+		return
+	var choices: Array = []
+	for s in dealer.shapes:
+		if int(s.count) >= 2 and int(s.count) <= 5:
+			choices.append(s)
+	if choices.is_empty():
+		choices = dealer.shapes
+	var base: Dictionary = choices[randi() % choices.size()]
+	var piece: Dictionary = base.duplicate()
+	piece.ci = randi() % COLOR_COUNT
+	var start := Vector2(randf_range(620.0, 690.0), randf_range(500.0, 660.0))
+	var target := _monster_event_head()
+	monster_event_hitter = {
+		"piece": piece,
+		"start": start,
+		"target": target,
+		"pos": start,
+		"vel": Vector2.ZERO,
+		"rot": randf_range(-0.5, 0.5),
+		"base_rot": randf_range(-0.5, 0.5),
+		"spin": randf_range(1.5, 3.2),
+		"cell": randf_range(34.0, 44.0),
+		"mode": "aim",
+	}
+
+func _monster_event_head() -> Vector2:
+	return _level_boss_center() + Vector2(0.0, -30.0)
+
+func _monster_event_center() -> Vector2:
+	var p := clampf((monster_event_t - MONSTER_RISE_START) / (MONSTER_RISE_END - MONSTER_RISE_START), 0.0, 1.0)
+	var e := p * p * (3.0 - 2.0 * p)
+	var center := _level_boss_center() + Vector2(0.0, (1.0 - e) * 310.0)
+	if monster_event_t >= MONSTER_FALL_START:
+		var fp := clampf((monster_event_t - MONSTER_FALL_START) / (MONSTER_FALL_END - MONSTER_FALL_START), 0.0, 1.0)
+		center.y += fp * fp * 310.0
+	return center
+
+func _draw_monster_event_behind() -> void:
+	if not monster_event_active or monster_event_t >= MONSTER_FALL_END:
+		return
+	var center := _monster_event_center()
+	var stunned := 1 if monster_event_hit_done else 0
+	var tilt := 0.0
+	if monster_event_t >= MONSTER_FALL_START:
+		var fp := clampf((monster_event_t - MONSTER_FALL_START) / (MONSTER_FALL_END - MONSTER_FALL_START), 0.0, 1.0)
+		tilt = fp * 0.30
+	if tilt > 0.0:
+		draw_set_transform(center, tilt, Vector2.ONE)
+		_draw_boss_monster(Vector2.ZERO, 23.0, "rainbow", stunned, 1.0, true)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	else:
+		_draw_boss_monster(center, 23.0, "rainbow", stunned, 1.0, true)
+
+func _update_monster_flyers(delta: float) -> void:
+	var bounds := Rect2(16.0, 60.0, W - 32.0, 1140.0)
+	for f in monster_event_flyers:
+		var pos: Vector2 = f.pos
+		var vel: Vector2 = f.vel
+		vel.y += 140.0 * delta
+		pos += vel * delta
+		if pos.x < bounds.position.x and vel.x < 0.0:
+			vel.x = absf(vel.x)
+		elif pos.x > bounds.end.x and vel.x > 0.0:
+			vel.x = -absf(vel.x)
+		if pos.y < bounds.position.y and vel.y < 0.0:
+			vel.y = absf(vel.y)
+		elif pos.y > bounds.end.y and vel.y > 0.0:
+			vel.y = -absf(vel.y)
+		f.pos = pos
+		f.vel = vel
+		f.rot = float(f.rot) + float(f.spin) * delta
+
+func _update_monster_hitter(delta: float) -> void:
+	if monster_event_hitter.is_empty():
+		return
+	var h := monster_event_hitter
+	if str(h.mode) == "aim":
+		if monster_event_t < 0.45:
+			h.pos = h.start
+			return
+		var p := clampf((monster_event_t - 0.45) / (MONSTER_HIT_TIME - 0.45), 0.0, 1.0)
+		var e := p * p
+		var pos: Vector2 = Vector2(h.start).lerp(Vector2(h.target), e)
+		pos.y -= sin(e * PI) * 70.0
+		h.pos = pos
+		h.rot = float(h.base_rot) + p * 7.0
+	else:
+		var pos: Vector2 = h.pos
+		var vel: Vector2 = h.vel
+		vel.y += 1000.0 * delta
+		pos += vel * delta
+		h.pos = pos
+		h.vel = vel
+		h.rot = float(h.rot) + float(h.spin) * delta
+
+func _start_monster_hit() -> void:
+	monster_event_hit_done = true
+	level_boss_hit_t = 0.35
+	_sfx("boss_hit")
+	_vibrate(45)
+	_start_screen_shake(6.0, 0.30)
+	if not monster_event_hitter.is_empty():
+		var h := monster_event_hitter
+		h.mode = "bounce"
+		h.pos = h.target
+		h.vel = Vector2(randf_range(180.0, 330.0), randf_range(-430.0, -300.0))
+		h.spin = randf_range(3.0, 7.0)
+
+func _end_monster_event() -> void:
+	monster_event_active = false
+	monster_event_t = 0.0
+	monster_event_hit_done = false
+	monster_event_flyers.clear()
+	monster_event_hitter = {}
+	level_boss_hit_t = 0.0
+	level_boss_cast_t = 0.0
+	for idx in 64:
+		if board & (1 << idx):
+			cell_pop[idx] = 0.0
+
+func _update_monster_event(delta: float) -> void:
+	if not monster_event_active:
+		return
+	monster_event_t += delta
+	_update_monster_flyers(delta)
+	_update_monster_hitter(delta)
+	level_boss_hit_t = maxf(0.0, level_boss_hit_t - delta)
+	if not monster_event_hit_done and monster_event_t >= MONSTER_HIT_TIME:
+		_start_monster_hit()
+	if monster_event_t >= MONSTER_EVENT_DURATION:
+		_end_monster_event()
 
 func _push_undo_snapshot() -> void:
 	undo_history.append({
@@ -1737,7 +2097,7 @@ func _push_undo_snapshot() -> void:
 		undo_history.pop_front()
 
 func _try_undo() -> void:
-	if undo_left <= 0 or undo_history.is_empty() or game_over or overlay_mode != "" or fever_t > 0.0:
+	if undo_left <= 0 or undo_history.is_empty() or game_over or overlay_mode != "" or fever_t > 0.0 or monster_event_active:
 		return
 	var snap: Dictionary = undo_history.pop_back()
 	board = int(snap.board)
@@ -1757,6 +2117,8 @@ func _try_undo() -> void:
 	fever_t = 0.0
 	fever_spawn_t = 0.0
 	fever_pieces.clear()
+	score_flyers.clear()
+	screen_shake_t = 0.0
 	callout = {}
 	if voice_player:
 		voice_player.stop()
@@ -1769,7 +2131,7 @@ func _try_undo() -> void:
 	_sfx("pick")
 
 func _try_reroll() -> void:
-	if reroll_left <= 0 or reroll_phase != "" or game_over or overlay_mode != "" or fever_t > 0.0:
+	if reroll_left <= 0 or reroll_phase != "" or game_over or overlay_mode != "" or fever_t > 0.0 or monster_event_active:
 		return
 	reroll_old_hand = hand.duplicate()
 	reroll_old_used = hand_used.duplicate()
@@ -1789,6 +2151,7 @@ func _try_reroll() -> void:
 func _game_over() -> void:
 	if game_over:
 		return
+	_flush_score_flyers()
 	game_over = true
 	undo_history.clear()
 	drag_index = -1
@@ -1869,6 +2232,7 @@ func _leave_game() -> void:
 	drag_index = -1
 	if voice_player:
 		voice_player.stop()
+	_flush_score_flyers()
 	_save_progress()
 	level_mode = false
 	current_level = -1
@@ -1976,7 +2340,7 @@ func _open_levels() -> void:
 
 func _level_tile_rect(index: int) -> Rect2:
 	return Rect2(
-		LEVEL_GRID_ORIGIN + Vector2(index % 4, index / 4) * LEVEL_TILE_STEP,
+		LEVEL_GRID_ORIGIN + Vector2(index % 5, index / 5) * LEVEL_TILE_STEP,
 		LEVEL_TILE_SIZE
 	)
 
@@ -2183,7 +2547,7 @@ func _on_press(pos: Vector2) -> void:
 			elif R_OVER_SECONDARY_FINAL.has_point(pos):
 				_to_menu()
 		return
-	if fever_t > 0.0:
+	if fever_t > 0.0 or monster_event_active:
 		return
 	if reroll_phase != "":
 		return
@@ -2226,7 +2590,7 @@ func _on_release(pos: Vector2) -> void:
 		return
 	if level_mode and (level_ending or game_over or level_boss_intro_active):
 		return
-	if fever_t > 0.0:
+	if fever_t > 0.0 or monster_event_active:
 		return
 	if reroll_phase != "":
 		return
@@ -2476,7 +2840,7 @@ func _update_prompt_safe() -> bool:
 	if transitioning:
 		return false
 	if screen == Screen.GAME:
-		if game_over or overlay_mode != "" or level_boss_intro_active or level_ending:
+		if game_over or overlay_mode != "" or level_boss_intro_active or level_ending or monster_event_active or fever_t > 0.0:
 			return false
 	return true
 
@@ -2512,6 +2876,8 @@ func _update_stay() -> void:
 
 func _update_reminder_can_show() -> bool:
 	if not update_available or not update_reminder_visible or update_dialog != "":
+		return false
+	if monster_event_active or fever_t > 0.0:
 		return false
 	if transitioning:
 		return false
@@ -2978,9 +3344,14 @@ func _process(delta: float) -> void:
 			intro_amp = 14.0 + 8.0 * ((it - 0.55) / 0.7)
 		elif it < 2.05:
 			intro_amp = 22.0 * (1.0 - (it - 1.25) / 0.8)
-	if intro_amp > 0.05:
-		position = _base_position + Vector2(sin(bg_time * 75.0), cos(bg_time * 61.0)) * intro_amp
-		_visible_stage_rect = _base_visible_rect.grow(70.0)
+	var screen_amp := 0.0
+	if screen_shake_t > 0.0:
+		screen_shake_t = maxf(0.0, screen_shake_t - delta)
+		screen_amp = screen_shake_amp * clampf(screen_shake_t / maxf(screen_shake_total, 0.001), 0.0, 1.0)
+	var total_amp := intro_amp + screen_amp
+	if total_amp > 0.05:
+		position = _base_position + Vector2(sin(bg_time * 75.0), cos(bg_time * 61.0)) * total_amp
+		_visible_stage_rect = _base_visible_rect.grow(maxf(70.0 if intro_amp > 0.0 else 0.0, 18.0 + total_amp * 2.0))
 	else:
 		position = _base_position
 		_visible_stage_rect = _base_visible_rect
@@ -3010,6 +3381,14 @@ func _process(delta: float) -> void:
 					fever_pieces.remove_at(i)
 		else:
 			fever_pieces.clear()
+	if monster_event_active:
+		_update_monster_event(delta)
+	for i in range(score_flyers.size() - 1, -1, -1):
+		var sf: Dictionary = score_flyers[i]
+		sf.t = float(sf.t) + delta
+		if float(sf.t) >= float(sf.dur):
+			_add_score(int(sf.value))
+			score_flyers.remove_at(i)
 	if reroll_phase != "":
 		reroll_t += delta
 		if reroll_phase == "out" and reroll_t >= 0.36:
@@ -3103,9 +3482,9 @@ func _process(delta: float) -> void:
 			active = [["gear", R_GEAR]]
 			if level_mode and not level_ending:
 				active.append(["level_back", R_LEVEL_BACK])
-	if screen == Screen.GAME and not transitioning and not level_mode and overlay_mode == "" and fever_t <= 0.0 and undo_left > 0 and not undo_history.is_empty():
+	if screen == Screen.GAME and not transitioning and not level_mode and overlay_mode == "" and fever_t <= 0.0 and not monster_event_active and undo_left > 0 and not undo_history.is_empty():
 		active.append(["undo", R_UNDO])
-	if screen == Screen.GAME and not transitioning and not level_mode and overlay_mode == "" and fever_t <= 0.0 and reroll_phase == "" and reroll_left > 0:
+	if screen == Screen.GAME and not transitioning and not level_mode and overlay_mode == "" and fever_t <= 0.0 and not monster_event_active and reroll_phase == "" and reroll_left > 0:
 		active.append(["reroll", R_REROLL])
 	if update_dialog != "":
 		if update_dialog == "downloading":
@@ -3206,6 +3585,25 @@ func _draw_fever_pieces(alpha: float) -> void:
 		_draw_piece(fp.piece, Vector2.ZERO, float(fp.cell), 0.95 * alpha)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
+func _draw_score_flyers() -> void:
+	if level_mode:
+		return
+	var target := Vector2(360.0, 150.0)
+	for sf in score_flyers:
+		var p := clampf(float(sf.t) / maxf(float(sf.dur), 0.001), 0.0, 1.0)
+		var e := p * p
+		var pos: Vector2 = Vector2(sf.start).lerp(target, e)
+		pos.y -= sin(e * PI) * 92.0
+		var a := clampf((1.0 - p) * 3.0, 0.0, 1.0)
+		var sc := 1.18 - 0.30 * e
+		var txt := "+%d" % int(sf.value)
+		var fs := 30
+		var tw := font_bold.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		draw_set_transform(pos, 0.0, Vector2(sc, sc))
+		draw_string_outline(font_bold, Vector2(-tw * 0.5, 0.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 7, _a(C_OUTLINE, a))
+		draw_string(font_bold, Vector2(-tw * 0.5, 0.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1.0, 0.90, 0.46, a))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
 func _button_segments(width: float) -> int:
 	if width >= 300.0:
 		return 4
@@ -3270,7 +3668,7 @@ func _draw_gear() -> void:
 	_draw_emoji("⚙️", c, R_GEAR.size.x * 42.0 / 76.0, 1.0, s, 0.12 * sin(bg_time * 1.3))
 
 func _draw_undo_button() -> void:
-	var enabled := undo_left > 0 and not undo_history.is_empty() and not game_over and overlay_mode == "" and fever_t <= 0.0
+	var enabled := undo_left > 0 and not undo_history.is_empty() and not game_over and overlay_mode == "" and fever_t <= 0.0 and not monster_event_active
 	var h := float(hover_anim.get("undo", 0.0)) if enabled else 0.0
 	var s := 1.0 + 0.06 * h
 	var c := R_UNDO.get_center()
@@ -3283,7 +3681,7 @@ func _draw_undo_button() -> void:
 	draw_string(font_bold, Vector2(bc.x - 30.0 * bs, bc.y + 7.0 * bs), str(undo_left), HORIZONTAL_ALIGNMENT_CENTER, 60.0 * bs, int(round(18.0 * bs)), C_DARK)
 
 func _draw_reroll_button() -> void:
-	var enabled := reroll_left > 0 and reroll_phase == "" and not game_over and overlay_mode == "" and fever_t <= 0.0
+	var enabled := reroll_left > 0 and reroll_phase == "" and not game_over and overlay_mode == "" and fever_t <= 0.0 and not monster_event_active
 	var h := float(hover_anim.get("reroll", 0.0)) if enabled else 0.0
 	var s := 1.0 + 0.06 * h
 	var c := R_REROLL.get_center()
@@ -3313,10 +3711,17 @@ func _draw_hearts() -> void:
 func _draw_piece(piece: Dictionary, center: Vector2, cell: float, alpha := 1.0) -> void:
 	var origin := center - Vector2(piece.w, piece.h) * cell * 0.5
 	var sid: String = SKINS[skin_index].id
-	var tex: Texture2D = skin_tex[sid][int(piece.ci)]
+	var tex: Texture2D = null
+	var tint := Color(1, 1, 1, alpha)
+	if level_mode and level_type == "picture":
+		tex = tex_white
+		var pc: Color = PICTURE_COLORS[clampi(int(piece.ci), 0, PICTURE_COLOR_COUNT - 1)]
+		tint = Color(pc.r, pc.g, pc.b, alpha)
+	else:
+		tex = skin_tex[sid][int(piece.ci)]
 	for c in piece.cells:
 		var r := Rect2(origin + Vector2(c.x, c.y) * cell, Vector2(cell, cell)).grow(-1)
-		draw_texture_rect(tex, r, false, Color(1, 1, 1, alpha))
+		draw_texture_rect(tex, r, false, tint)
 
 
 func _draw() -> void:
@@ -3453,6 +3858,8 @@ func _level_active_targets(def: Dictionary) -> Array:
 func _level_type_label(index: int) -> String:
 	var def := _level_def(index)
 	var tp := str(def.get("type", "gems"))
+	if tp == "picture":
+		return _t("level_type_picture")
 	if tp == "boss":
 		return _t("level_type_boss")
 	if tp == "cannon":
@@ -3465,6 +3872,8 @@ func _level_type_label(index: int) -> String:
 func _level_type_color(index: int) -> Color:
 	var def := _level_def(index)
 	var tp := str(def.get("type", "gems"))
+	if tp == "picture":
+		return Color(0.98, 0.78, 0.30)
 	if tp == "boss":
 		var boss: Dictionary = def.get("boss", {})
 		return _boss_color_info(str(boss.get("color", "blue"))).color
@@ -3482,6 +3891,28 @@ func _level_type_color(index: int) -> Color:
 			3:
 				return Color(0.96, 0.73, 0.22)
 	return Color(0.95, 0.63, 0.24)
+
+func _picture_color_at(def: Dictionary, idx: int) -> int:
+	var rows: Array = def.get("board", [])
+	var y := idx / 8
+	var x := idx % 8
+	if y < rows.size():
+		var row := str(rows[y])
+		if x < row.length():
+			var ch := row.substr(x, 1)
+			if ch != "." and ch != "":
+				return clampi(int(ch), 0, PICTURE_COLOR_COUNT - 1)
+	return clampi(int(def.get("fill", 0)), 0, PICTURE_COLOR_COUNT - 1)
+
+func _draw_picture_icon(def: Dictionary, center: Vector2, cell: float, alpha := 1.0) -> void:
+	var origin := center - Vector2(8.0, 8.0) * cell * 0.5
+	for idx in 64:
+		var pc: Color = PICTURE_COLORS[_picture_color_at(def, idx)]
+		var x := idx % 8
+		var y := idx / 8
+		var r := Rect2(origin + Vector2(x, y) * cell, Vector2(cell, cell)).grow(-maxf(0.35, cell * 0.08))
+		draw_rect(r, Color(pc.r, pc.g, pc.b, alpha))
+		draw_rect(Rect2(r.position, Vector2(r.size.x, maxf(1.0, r.size.y * 0.25))), Color(1, 1, 1, 0.16 * alpha))
 
 func _boss_color_info(color_name: String) -> Dictionary:
 	return BOSS_COLORS.get(color_name, BOSS_COLORS["blue"])
@@ -3680,15 +4111,52 @@ func _draw_gem_hud() -> void:
 	_draw_gem_objectives(176.0, 34.0, 22, 16.0)
 
 func _draw_cannon_hud() -> void:
-	var off := 0.0
+	var cannon_t := level_cannon_fire_t if level_ending and level_end_reason == "cannon" else 0.0
+	var pivot_local := Vector2(75.0, 150.0)
+	var sc := 0.5
+	var pivot_world := Vector2(88.0, 124.0) + pivot_local * sc
+	var muzzle_local := Vector2(226.0, 43.0)
+	var muzzle_vec := muzzle_local - pivot_local
+	var base_ang := muzzle_vec.angle()
+	var target := BOARD_ORIGIN + Vector2(4.0, 4.0) * BOARD_CELL
+	var target_ang := (target - pivot_world).angle()
+	var aim_rot := wrapf(target_ang - base_ang, -PI, PI)
+	var turn := clampf(cannon_t / CANNON_AIM_TIME, 0.0, 1.0)
+	var rot := aim_rot * (turn * turn * (3.0 - 2.0 * turn))
+	var draw_pivot := pivot_world
+	if cannon_t >= CANNON_FIRE_TIME:
+		var rec := clampf((cannon_t - CANNON_FIRE_TIME) / 0.20, 0.0, 1.0)
+		draw_pivot -= Vector2(cos(target_ang), sin(target_ang)) * 7.0 * sin(rec * PI)
+	draw_set_transform(draw_pivot, rot, Vector2(sc, sc))
+	draw_texture_rect(tex_cannon, Rect2(-pivot_local, Vector2(256, 192)), false)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var muzzle_world := draw_pivot + muzzle_vec.rotated(rot) * sc
 	if level_ending and level_end_reason == "cannon":
-		off = -sin(clampf(level_cannon_fire_t / 0.4, 0.0, 1.0) * PI) * 8.0
-	draw_texture_rect(tex_cannon, Rect2(88.0 + off, 124.0, 128.0, 96.0), false)
+		if cannon_t > 0.05:
+			draw_line(muzzle_world, target, Color(1.0, 0.75, 0.30, 0.22 * clampf(cannon_t / CANNON_AIM_TIME, 0.0, 1.0)), 2.0, true)
+		if cannon_t >= CANNON_FIRE_TIME and cannon_t < CANNON_FIRE_TIME + 0.20:
+			var fp := (cannon_t - CANNON_FIRE_TIME) / 0.20
+			_draw_emoji("💥", muzzle_world, int(56 + fp * 32.0), 1.0 - fp * 0.4, 1.0, 0.0)
+		if cannon_t >= CANNON_FIRE_TIME and cannon_t < CANNON_IMPACT_TIME:
+			var pp := clampf((cannon_t - CANNON_FIRE_TIME) / (CANNON_IMPACT_TIME - CANNON_FIRE_TIME), 0.0, 1.0)
+			var proj := muzzle_world.lerp(target, pp)
+			draw_line(muzzle_world.lerp(target, maxf(0.0, pp - 0.25)), proj, Color(1.0, 0.65, 0.25, 0.42), 4.0, true)
+			draw_circle(proj, 14.0, Color(0.12, 0.08, 0.07, 1.0))
+			draw_circle(proj + Vector2(-4.0, -4.0), 5.0, Color(1.0, 1.0, 1.0, 0.35))
+		if cannon_t >= CANNON_IMPACT_TIME and cannon_t < CANNON_IMPACT_TIME + 0.35:
+			var ip := (cannon_t - CANNON_IMPACT_TIME) / 0.35
+			_draw_emoji("💥", target, int(80 + ip * 120.0), 1.0 - ip, 1.0, 0.0)
 	var moves_col := C_CREAM
 	if level_moves <= 3:
 		moves_col = Color(1.0, 0.46, 0.36)
 	_text(HORIZONTAL_ALIGNMENT_CENTER, 220, 380, 150, _t("level_moves") % maxi(level_moves, 0), 26, moves_col, true, 4)
 	_draw_gem_objectives(196.0, 30.0, 20, 10.0)
+
+func _draw_picture_hud() -> void:
+	var def := _level_def(current_level)
+	_draw_picture_icon(def, Vector2(122.0, 167.0), 8.0, 1.0)
+	_text(HORIZONTAL_ALIGNMENT_LEFT, 180, -1, 164, _t("level_picture_hint"), 24, C_CREAM, true, 0)
+	_text(HORIZONTAL_ALIGNMENT_LEFT, 180, -1, 198, _t("picture_cells_left") % _empty_cell_count(), 18, _a(C_CREAM, 0.70), false, 0)
 
 func _boss_intro_center() -> Vector2:
 	var p := clampf((level_boss_intro_t - 0.15) / 0.90, 0.0, 1.0)
@@ -3775,6 +4243,8 @@ func _draw_level_hud() -> void:
 		_draw_gem_hud()
 	elif level_type == "cannon":
 		_draw_cannon_hud()
+	elif level_type == "picture":
+		_draw_picture_hud()
 
 func _draw_level_effects() -> void:
 	for gp in level_gem_pops:
@@ -3811,6 +4281,27 @@ func _draw_boss_flyers() -> void:
 		draw_set_transform(f.pos, float(f.rot), Vector2.ONE)
 		_draw_piece(piece, Vector2.ZERO, float(f.cell), fade)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+func _draw_monster_event_flyers() -> void:
+	var fade := clampf((MONSTER_EVENT_DURATION - monster_event_t) / 0.4, 0.0, 1.0)
+	for f in monster_event_flyers:
+		var piece: Dictionary = f.piece
+		draw_set_transform(f.pos, float(f.rot), Vector2.ONE)
+		_draw_piece(piece, Vector2.ZERO, float(f.cell), fade)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if not monster_event_hitter.is_empty() and (monster_event_t >= 0.45 or str(monster_event_hitter.mode) == "bounce"):
+		var h := monster_event_hitter
+		if str(h.mode) == "aim":
+			var dir: Vector2 = (Vector2(h.target) - Vector2(h.start)).normalized()
+			draw_line(Vector2(h.pos) - dir * 82.0, Vector2(h.pos), Color(1.0, 0.86, 0.40, 0.22 * fade), 10.0, true)
+			draw_circle(Vector2(h.pos), 44.0, Color(1.0, 0.86, 0.40, 0.14 * fade))
+		draw_set_transform(h.pos, float(h.rot), Vector2.ONE)
+		_draw_piece(h.piece, Vector2.ZERO, float(h.cell), fade)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var age := monster_event_t - MONSTER_HIT_TIME
+	if age >= 0.0 and age < 0.32:
+		var a := 1.0 - age / 0.32
+		_draw_emoji("💥", _monster_event_head(), 62 + int(age * 180.0), a, 1.0, 0.0)
 
 func _draw_boss_intro_flash() -> void:
 	if not level_mode or not level_boss_intro_active or screen != Screen.GAME:
@@ -3860,36 +4351,41 @@ func _draw_level_tile(index: int) -> void:
 	var number_col := C_CREAM if not locked else _a(C_CREAM, 0.25)
 	if current:
 		number_col = C_CREAM
-	_text(HORIZONTAL_ALIGNMENT_CENTER, rect.position.x, rect.size.x, rect.position.y + 51, str(index + 1), 42, number_col, true, 0)
+	var number_y := rect.position.y + rect.size.y * 0.35
+	var icon_y := rect.position.y + rect.size.y * 0.62
+	var label_y := rect.position.y + rect.size.y * 0.93
+	_text(HORIZONTAL_ALIGNMENT_CENTER, rect.position.x, rect.size.x, number_y, str(index + 1), 40, number_col, true, 0)
 	var center_x := rect.position.x + rect.size.x * 0.5
 	if locked:
-		_draw_emoji("🔒", Vector2(center_x, rect.position.y + 91), 31, 0.70)
+		_draw_emoji("🔒", Vector2(center_x, icon_y), 28, 0.70)
 	else:
 		var def := _level_def(index)
 		var tp := str(def.get("type", "gems"))
-		if tp == "boss":
+		if tp == "picture":
+			_draw_picture_icon(def, Vector2(center_x, icon_y), 5.0, 1.0)
+		elif tp == "boss":
 			var boss: Dictionary = def.get("boss", {})
-			_draw_boss_monster(Vector2(center_x, rect.position.y + 91), 9.0, str(boss.get("color", "blue")), 0, 1.0, false)
+			_draw_boss_monster(Vector2(center_x, icon_y), 8.0, str(boss.get("color", "blue")), 0, 1.0, false)
 		elif tp == "cannon":
-			draw_texture_rect(tex_cannon, Rect2(center_x - 39.0, rect.position.y + 62.0, 78.0, 58.0), false)
+			draw_texture_rect(tex_cannon, Rect2(center_x - 32.0, icon_y - 25.0, 64.0, 48.0), false)
 		else:
 			var active := _level_active_targets(def)
-			var icon_size := 28.0
-			var gap := 6.0
+			var icon_size := 24.0
+			var gap := 5.0
 			if active.size() == 2:
-				icon_size = 25.0
+				icon_size = 22.0
 			elif active.size() >= 3:
-				icon_size = 20.0
-				gap = 4.0
+				icon_size = 18.0
+				gap = 3.5
 			var total := float(active.size()) * icon_size + float(maxi(0, active.size() - 1)) * gap
 			var x := center_x - total * 0.5
 			for g in active:
-				_draw_gem_icon(int(g), Vector2(x + icon_size * 0.5, rect.position.y + 91), icon_size)
+				_draw_gem_icon(int(g), Vector2(x + icon_size * 0.5, icon_y), icon_size)
 				x += icon_size + gap
 		if completed:
-			_draw_emoji("✅", Vector2(rect.position.x + rect.size.x - 21.0, rect.position.y + 24.0), 21)
+			_draw_emoji("✅", Vector2(rect.position.x + rect.size.x - 18.0, rect.position.y + 20.0), 18)
 	var label_col := C_CREAM if not locked else _a(C_CREAM, 0.28)
-	_text(HORIZONTAL_ALIGNMENT_CENTER, rect.position.x, rect.size.x, rect.position.y + 135, _level_type_label(index), 14, label_col, false, 0)
+	_text(HORIZONTAL_ALIGNMENT_CENTER, rect.position.x, rect.size.x, label_y, _level_type_label(index), 13, label_col, false, 0)
 
 func _draw_levels() -> void:
 	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 148, _t("tasks"), 52, C_CREAM, true, 10)
@@ -3929,6 +4425,9 @@ func _draw_game() -> void:
 	var boff := Vector2(sin(game_time * 90.0), cos(game_time * 77.0)) * shake
 	if level_mode and level_type == "boss" and level_boss_intro_active:
 		_draw_boss_intro_behind()
+	if monster_event_active:
+		_draw_monster_event_behind()
+	if (level_mode and level_type == "boss" and level_boss_intro_active) or monster_event_active:
 		var opaque_board := StyleBoxFlat.new()
 		opaque_board.bg_color = Color(sk.panel.r, sk.panel.g, sk.panel.b, 1.0)
 		opaque_board.set_corner_radius_all(28)
@@ -3940,18 +4439,26 @@ func _draw_game() -> void:
 			if board & (1 << idx):
 				continue
 			var r := Rect2(BOARD_ORIGIN + Vector2(x, y) * BOARD_CELL + boff, Vector2(BOARD_CELL, BOARD_CELL)).grow(-1)
-			draw_texture_rect(empty_tex[sid], r, false)
+			if level_mode and level_type == "picture":
+				var ghost: Color = PICTURE_COLORS[clampi(level_picture_fill, 0, PICTURE_COLOR_COUNT - 1)]
+				var ghost_a := 0.27 + 0.04 * sin(bg_time * 2.0 + float(x + y) * 0.4)
+				draw_texture_rect(tex_white, r, false, Color(ghost.r, ghost.g, ghost.b, ghost_a))
+			else:
+				draw_texture_rect(empty_tex[sid], r, false)
 	for y in 8:
 		for x in 8:
 			var idx: int = y * 8 + x
 			if not (board & (1 << idx)):
 				continue
-			if level_mode and level_boss_intro_active:
+			if monster_event_active or (level_mode and level_boss_intro_active):
 				continue
 			var r := Rect2(BOARD_ORIGIN + Vector2(x, y) * BOARD_CELL + boff, Vector2(BOARD_CELL, BOARD_CELL)).grow(-1)
 			var use_boss_block := level_mode and (boss_cells & (1 << idx)) != 0
 			var block_tex: Texture2D = skin_tex[sid][int(colors[idx]) % COLOR_COUNT]
 			var block_tint := Color(1, 1, 1, 1)
+			if level_mode and level_type == "picture":
+				block_tex = tex_white
+				block_tint = PICTURE_COLORS[clampi(int(colors[idx]), 0, PICTURE_COLOR_COUNT - 1)]
 			if use_boss_block:
 				block_tex = tex_white
 				block_tint = _boss_block_color(idx)
@@ -3988,9 +4495,10 @@ func _draw_game() -> void:
 				draw_set_transform(r.get_center(), 0.0, Vector2(sc3, sc3))
 				draw_texture_rect(tex, Rect2(-r.size * 0.5, r.size), false, Color(1, 1, 1, 1.0 - p))
 				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	if fever_t > 0.0:
-		_draw_fever_board(boff, clampf(fever_t / 0.5, 0.0, 1.0))
-	if reroll_phase == "out":
+	if fever_t > 0.0 or monster_event_active:
+		var fever_alpha := clampf(fever_t / 0.5, 0.0, 1.0) if fever_t > 0.0 else clampf((MONSTER_EVENT_DURATION - monster_event_t) / 0.5, 0.0, 1.0)
+		_draw_fever_board(boff, fever_alpha)
+	if reroll_phase == "out" and not monster_event_active:
 		for i in 3:
 			if i >= reroll_old_hand.size() or reroll_old_used[i]:
 				continue
@@ -4002,7 +4510,7 @@ func _draw_game() -> void:
 			draw_set_transform(center, 0.0, Vector2(ws, ws))
 			_draw_piece(p, Vector2.ZERO, _tray_cell_for_hand(reroll_old_hand), 1.0 - raw)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	elif reroll_phase == "in":
+	elif reroll_phase == "in" and not monster_event_active:
 		for i in 3:
 			if i >= hand.size() or hand_used[i]:
 				continue
@@ -4016,7 +4524,7 @@ func _draw_game() -> void:
 			draw_set_transform(center, 0.0, Vector2(ws, ws))
 			_draw_piece(p, Vector2.ZERO, _tray_cell_for_hand(hand), raw)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	else:
+	elif not monster_event_active:
 		for i in 3:
 			if hand_used[i] or i >= hand.size() or drag_index == i:
 				continue
@@ -4039,7 +4547,11 @@ func _draw_game() -> void:
 			var full := _full_lines(board | _placement_mask(p, anchor))
 			for c in p.cells:
 				var r := Rect2(BOARD_ORIGIN + Vector2(anchor.x + c.x, anchor.y + c.y) * BOARD_CELL + boff, Vector2(BOARD_CELL, BOARD_CELL)).grow(-1)
-				draw_texture_rect(skin_tex[sid][int(p.ci) % COLOR_COUNT], r, false, Color(1, 1, 1, 0.38))
+				if level_mode and level_type == "picture":
+					var pcol: Color = PICTURE_COLORS[clampi(int(p.ci), 0, PICTURE_COLOR_COUNT - 1)]
+					draw_texture_rect(tex_white, r, false, Color(pcol.r, pcol.g, pcol.b, 0.38))
+				else:
+					draw_texture_rect(skin_tex[sid][int(p.ci) % COLOR_COUNT], r, false, Color(1, 1, 1, 0.38))
 			if full != 0:
 				_draw_rainbow_line(full, boff, game_time)
 		draw_set_transform(center, 0.0, Vector2(1.06, 1.06))
@@ -4059,6 +4571,8 @@ func _draw_game() -> void:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if level_mode:
 		_draw_boss_flyers()
+	if monster_event_active:
+		_draw_monster_event_flyers()
 	if fever_t > 0.0:
 		_draw_fever_pieces(clampf(fever_t / 0.5, 0.0, 1.0))
 	if level_mode:
@@ -4068,16 +4582,19 @@ func _draw_game() -> void:
 		_draw_level_effects()
 		_draw_boss_intro_flash()
 	else:
-		_draw_best_badge()
-		_draw_undo_button()
-		_draw_reroll_button()
-		_draw_hearts()
-		_draw_gear()
-		draw_texture_rect(tex_diamond, Rect2(272, 64, 176, 176), false, Color(1, 1, 1, 0.24 + 0.05 * sin(game_time * 2.2)))
-		var sp := 1.0 + 0.06 * score_pulse
-		draw_set_transform(Vector2(360, 152), 0.0, Vector2(sp, sp))
-		_text(HORIZONTAL_ALIGNMENT_CENTER, -W * 0.5, W, 28, str(roundi(display_score)), 80, sk.accent, true, 10)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		if not monster_event_active or monster_event_t < MONSTER_HUD_HIDE:
+			_draw_best_badge()
+			_draw_undo_button()
+			_draw_reroll_button()
+			_draw_hearts()
+			_draw_gear()
+			draw_texture_rect(tex_diamond, Rect2(272, 64, 176, 176), false, Color(1, 1, 1, 0.24 + 0.05 * sin(game_time * 2.2)))
+			var sp := 1.0 + 0.06 * score_pulse
+			draw_set_transform(Vector2(360, 152), 0.0, Vector2(sp, sp))
+			_text(HORIZONTAL_ALIGNMENT_CENTER, -W * 0.5, W, 28, str(roundi(display_score)), 80, sk.accent, true, 10)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if not level_mode:
+		_draw_score_flyers()
 	if not callout.is_empty():
 		var t := float(callout.t)
 		var dur := float(callout.dur)
@@ -4094,7 +4611,7 @@ func _draw_game() -> void:
 			var glow_col := Color.from_hsv(glow_hue, 0.75, 1.0, 0.16 * a)
 			draw_set_transform(Vector2(360, 878.0 - 18.0 * t), 0.0, Vector2(s, s))
 			draw_texture_rect(tex_spark, Rect2(-330, -120, 660, 240), false, glow_col)
-			_draw_callout_text(str(callout.text), 70, a)
+			_draw_callout_text(str(callout.text), int(callout.get("size", 70)), a)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if overlay_mode != "":
 		_draw_overlay()
@@ -4142,6 +4659,8 @@ func _draw_overlay() -> void:
 				sub_key = "level_win_gems"
 			elif level_type == "cannon":
 				sub_key = "level_win_cannon"
+			elif level_type == "picture":
+				sub_key = "level_win_picture"
 			_text_local(-112, _t(sub_key), 22, _a(C_CREAM, 0.80), false, 0, a)
 			if final_level:
 				_draw_overlay_block_button(Rect2(-200, 64, 400, 104), "ove_primary", "green", _t("to_tasks"), 30, C_DARK, a, 0)
@@ -4392,6 +4911,23 @@ func _bot_potential(mask: int) -> float:
 func _bot_choose_move() -> Dictionary:
 	var best := {}
 	var best_score := -1.0e18
+	if level_type == "picture":
+		for i in 3:
+			if i >= hand.size() or hand_used[i]:
+				continue
+			var piece: Dictionary = hand[i]
+			for mask in dealer.placements(piece, board):
+				var anchor := _anchor_from_mask(piece, mask)
+				if anchor.x < 0:
+					continue
+				var merged := board | int(mask)
+				var score := _bot_potential(merged) * 4.0 + float(piece.count)
+				if _mask_is_full(merged):
+					score += 1000000000.0
+				if score > best_score:
+					best_score = score
+					best = {"idx": i, "anchor": anchor}
+		return best
 	for i in 3:
 		if i >= hand.size() or hand_used[i]:
 			continue
@@ -4479,6 +5015,7 @@ func _level_rules_selftest() -> int:
 	var gem_index := -1
 	var boss_index := -1
 	var cannon_index := -1
+	var picture_index := -1
 	for i in LEVEL_COUNT:
 		var tp := str(_level_def(i).get("type", ""))
 		if tp == "gems" and gem_index < 0:
@@ -4487,6 +5024,8 @@ func _level_rules_selftest() -> int:
 			boss_index = i
 		elif tp == "cannon" and cannon_index < 0:
 			cannon_index = i
+		elif tp == "picture" and picture_index < 0:
+			picture_index = i
 	# A gem is credited only when a cleared-line cell containing it is passed in.
 	_start_run(gem_index)
 	var gem_cell := -1
@@ -4506,7 +5045,7 @@ func _level_rules_selftest() -> int:
 	level_progress = 0
 	_start_run(gem_index)
 	_level_win()
-	if level_progress != 1 or overlay_mode != "level_win":
+	if level_progress != gem_index + 1 or overlay_mode != "level_win":
 		fails += 1
 		print("LEVELRULES FAIL: level win progress")
 	game_over = false
@@ -4567,15 +5106,38 @@ func _level_rules_selftest() -> int:
 	_start_run(cannon_index)
 	screen = Screen.GAME
 	_level_cannon_fail()
-	if not level_ending or board != 0:
+	if not level_ending or board == 0:
 		fails += 1
 		print("LEVELRULES FAIL: cannon fire state")
 	_level_tick(2.0)
-	if not game_over or overlay_mode != "level_lose" or level_fail_reason != "cannon":
+	if not game_over or overlay_mode != "level_lose" or level_fail_reason != "cannon" or board != 0:
 		fails += 1
 		print("LEVELRULES FAIL: cannon fail overlay")
 	game_over = false
 	_clear_overlay()
+	if picture_index >= 0:
+		_start_run(picture_index)
+		screen = Screen.GAME
+		board = 0
+		colors.fill(-1)
+		for x in range(1, 8):
+			board |= 1 << x
+			colors[x] = 0
+		var pic_one: Dictionary = {}
+		for s in dealer.shapes:
+			if s.count == 1:
+				pic_one = s
+				break
+		hand = [pic_one, pic_one, pic_one]
+		hand_used = [false, false, true]
+		_place_piece(0, Vector2i(0, 0))
+		if (board & 0xFF) != 0xFF:
+			fails += 1
+			print("LEVELRULES FAIL: picture line clear")
+		board = -1
+		if not _level_objective_complete():
+			fails += 1
+			print("LEVELRULES FAIL: picture objective")
 	print("LEVELRULES fails=%d" % fails)
 	return fails
 
@@ -4931,6 +5493,8 @@ func _test_callouts() -> bool:
 				if x != 0:
 					board |= 1 << (y * 8 + x)
 					colors[y * 8 + x] = 0
+		board |= 1 << (7 * 8 + 7)
+		colors[7 * 8 + 7] = 0
 		var piece: Dictionary = {}
 		var one: Dictionary = {}
 		for s in dealer.shapes:
@@ -4959,6 +5523,8 @@ func _test_callouts() -> bool:
 		for x in 3:
 			board |= 1 << (y * 8 + x)
 			colors[y * 8 + x] = 0
+	board |= 1 << (3 * 8 + 3)
+	colors[3 * 8 + 3] = 0
 	var square: Dictionary = {}
 	var one: Dictionary = {}
 	for s in dealer.shapes:
@@ -4969,14 +5535,34 @@ func _test_callouts() -> bool:
 	hand = [square, one, one]
 	hand_used = [false, false, true]
 	_place_piece(0, Vector2i(0, 0))
+	if callout.is_empty() or str(callout.get("text", "")) != _t("monster") or not monster_event_active:
+		print("CALLTEXT n=6 got=%s event=%s" % [str(callout.get("text", "")), str(monster_event_active)])
+		return false
+	_start_run()
+	screen = Screen.GAME
+	transitioning = false
+	overlay_mode = ""
+	board = 0
+	colors.fill(-1)
+	for x in range(1, 8):
+		board |= 1 << x
+		colors[x] = 0
+	var single: Dictionary = {}
+	for s in dealer.shapes:
+		if s.count == 1:
+			single = s
+			break
+	hand = [single, single, single]
+	hand_used = [false, false, true]
+	_place_piece(0, Vector2i(0, 0))
 	if callout.is_empty() or str(callout.get("text", "")) != _t("unbelievable") or fever_t <= 0.0:
-		print("CALLTEXT n=6 got=%s fever=%.2f" % [str(callout.get("text", "")), fever_t])
+		print("CALLTEXT full-clear got=%s fever=%.2f" % [str(callout.get("text", "")), fever_t])
 		return false
 	return true
 
 func _test_voice_assets() -> bool:
 	for lg in ["en", "ru"]:
-		for key in ["good", "great", "excellent", "unbelievable"]:
+		for key in ["good", "great", "excellent", "unbelievable", "monster"]:
 			if not voice_streams.has("%s_%s" % [lg, key]):
 				return false
 	return true
@@ -5044,7 +5630,7 @@ func _setup_shot_state(args: PackedStringArray) -> void:
 			if bot_move.is_empty():
 				break
 			_place_piece(int(bot_move.idx), Vector2i(bot_move.anchor))
-	if args.has("--demo") or args.has("--over") or args.has("--over2") or args.has("--fx") or args.has("--hover") or args.has("--fever") or args.has("--reroll") or args.has("--traytest"):
+	if args.has("--demo") or args.has("--over") or args.has("--over2") or args.has("--fx") or args.has("--hover") or args.has("--fever") or args.has("--monsterevent") or args.has("--scorefx") or args.has("--reroll") or args.has("--traytest"):
 		screen = Screen.GAME
 		_start_run()
 		_demo_board()
@@ -5085,8 +5671,33 @@ func _setup_shot_state(args: PackedStringArray) -> void:
 			score = 37523
 			display_score = 37523.0
 			wave_t = 1.0
-			_show_callout(6)
+			_show_callout(8, true)
 			_start_fever()
+		if args.has("--monsterevent"):
+			_show_callout(6, false)
+			_start_monster_event()
+		if args.has("--scorefx"):
+			board = 0
+			colors.fill(-1)
+			for y in 2:
+				for x in 8:
+					if x != 0:
+						board |= 1 << (y * 8 + x)
+						colors[y * 8 + x] = 0
+			board |= 1 << (7 * 8 + 7)
+			colors[7 * 8 + 7] = 0
+			var line_piece: Dictionary = {}
+			var junk: Dictionary = {}
+			for s in dealer.shapes:
+				if s.w == 1 and s.h == 2 and s.count == 2:
+					line_piece = s
+				if s.count == 1:
+					junk = s
+			hand = [line_piece, junk, junk]
+			hand_used = [false, false, true]
+			score = 0
+			display_score = 0.0
+			_place_piece(0, Vector2i(0, 0))
 		if args.has("--reroll"):
 			_try_reroll()
 		if args.has("--fx"):

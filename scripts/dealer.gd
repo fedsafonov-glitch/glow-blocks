@@ -176,6 +176,35 @@ func generate_wave(board: int) -> Array:
 		safe.append(_random_piece())
 	return safe
 
+func generate_wave_no_clear(board: int) -> Array:
+	for attempt in 300:
+		var hand: Array = []
+		var temp := board
+		var ok := true
+		for k in 3:
+			var p := _random_piece()
+			var ps := placements(p, temp)
+			if ps.is_empty():
+				ok = false
+				break
+			temp |= ps[rng.randi_range(0, ps.size() - 1)]
+			hand.append(p)
+		if ok:
+			return hand
+	var safe: Array = []
+	for p in shapes:
+		if not placements(p, board).is_empty():
+			safe.append(p)
+			break
+	if safe.is_empty():
+		for p in shapes:
+			if p.count == 1:
+				safe.append(p)
+				break
+	while safe.size() < 3:
+		safe.append(_random_piece())
+	return safe
+
 func wave_solvable(board: int, hand: Array) -> bool:
 	return _solve(board, hand, 0)
 

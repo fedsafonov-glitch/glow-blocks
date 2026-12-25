@@ -207,6 +207,15 @@ body {
   backdrop-filter: blur(2px);
 }
 
+.badges a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.badges a:hover {
+  text-decoration: underline;
+}
+
 footer {
   margin-top: 20px;
   color: rgba(255, 245, 219, 0.48);

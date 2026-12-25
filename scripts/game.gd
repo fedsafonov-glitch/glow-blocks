@@ -19,6 +19,8 @@ const MAX_UNDOS := 2
 const MAX_REROLLS := 2
 const COLOR_COUNT := 6
 const CFG_PATH := "user://glowblocks.cfg"
+const API_BASE_DEFAULT := "https://109-248-161-218.sslip.io:8443/glow-api"
+const REPO_URL := "https://github.com/fedsafonov-glitch/glow-blocks"
 const CUSTOM_SKIN_PATH := "user://custom_skin.png"
 const CUSTOM_MUSIC_BASE := "user://custom_music"
 const CUSTOM_MUSIC_EXTS := ["ogg", "mp3", "wav"]
@@ -38,8 +40,9 @@ const R_MENU_PLAY := Rect2(160, 640, 400, 120)
 const R_MENU_SETTINGS := Rect2(190, 800, 340, 92)
 const R_SETTINGS_BACK := Rect2(170, 930, 380, 96)
 const R_SETTINGS_MENU := Rect2(170, 1050, 380, 96)
-const R_TAB_AUDIO := Rect2(130, 184, 220, 64)
-const R_TAB_SKINS := Rect2(370, 184, 220, 64)
+const R_TAB_AUDIO := Rect2(70, 184, 180, 64)
+const R_TAB_SKINS := Rect2(270, 184, 180, 64)
+const R_TAB_ACCOUNT := Rect2(470, 184, 180, 64)
 const R_SKIN_LEFT := Rect2(96, 486, 76, 110)
 const R_SKIN_RIGHT := Rect2(548, 486, 76, 110)
 const R_VIBRATION := Rect2(540, 738, 100, 56)
@@ -50,6 +53,13 @@ const R_MUSIC_PREV := Rect2(100, 408, 64, 64)
 const R_MUSIC_NEXT := Rect2(556, 408, 64, 64)
 const R_MUSIC_CUSTOM := Rect2(210, 486, 300, 58)
 const R_SKIN_UPLOAD := Rect2(190, 676, 340, 64)
+const R_AUTH_GOOGLE := Rect2(150, 450, 420, 84)
+const R_AUTH_GITHUB := Rect2(150, 556, 420, 84)
+const R_AUTH_OPEN := Rect2(150, 590, 420, 84)
+const R_AUTH_CANCEL := Rect2(220, 710, 280, 64)
+const R_ACCOUNT_SYNC := Rect2(150, 590, 420, 84)
+const R_ACCOUNT_LOGOUT := Rect2(200, 700, 320, 68)
+const R_ACCOUNT_REPO := Rect2(150, 786, 420, 60)
 const R_OVER_PRIMARY_LIFE := Rect2(160, 670, 400, 104)
 const R_OVER_SECONDARY_LIFE := Rect2(245, 796, 230, 72)
 const R_OVER_PRIMARY_FINAL := Rect2(160, 694, 400, 104)
@@ -65,6 +75,7 @@ const LOCALE_TEXT := {
 		"settings": "SETTINGS",
 		"tab_audio": "SOUND",
 		"tab_skins": "BLOCKS",
+		"tab_account": "ACCOUNT",
 		"best": "BEST %d",
 		"music": "MUSIC",
 		"track": "TRACK",
@@ -100,12 +111,44 @@ const LOCALE_TEXT := {
 		"custom_music": "My music",
 		"formats_audio": "OGG · MP3 · WAV",
 		"formats_image": "PNG · JPG · WEBP · BMP",
+		"account_intro": "Sign in to sync your best score between devices.",
+		"account_intro_1": "Sign in to sync your best score",
+		"account_intro_2": "between devices.",
+		"login_google": "SIGN IN WITH GOOGLE",
+		"login_github": "SIGN IN WITH GITHUB",
+		"login_title": "SIGN IN WITH %s",
+		"login_hint": "Enter this code in your browser:",
+		"login_wait": "Waiting for confirmation...",
+		"login_open": "OPEN BROWSER",
+		"login_cancel": "CANCEL",
+		"login_copied": "Code copied to clipboard",
+		"login_success": "Signed in",
+		"login_error": "Could not sign in",
+		"login_expired": "Code expired — try again",
+		"login_denied": "Sign-in was cancelled",
+		"login_unavailable": "Sign-in with %s is not configured yet",
+		"login_no_server": "Sign-in server is unavailable",
+		"login_no_providers": "Sign-in is not configured on the server yet",
+		"account_optional": "Sign-in is optional — the game works offline without it.",
+		"signed_in": "SIGNED IN",
+		"signed_in_via": "Signed in via %s",
+		"server_best": "ACCOUNT BEST: %s",
+		"local_best": "THIS DEVICE: %d",
+		"sync": "SYNC",
+		"syncing": "Syncing...",
+		"sync_ok": "Best score synced",
+		"sync_error": "Could not sync",
+		"logout": "SIGN OUT",
+		"logout_done": "Signed out",
+		"repo_link": "SOURCE CODE ON GITHUB",
+		"session_expired": "Session expired — sign in again",
 	},
 	"ru": {
 		"play": "ИГРАТЬ",
 		"settings": "НАСТРОЙКИ",
 		"tab_audio": "ЗВУК",
 		"tab_skins": "БЛОКИ",
+		"tab_account": "АККАУНТ",
 		"best": "РЕКОРД %d",
 		"music": "МУЗЫКА",
 		"track": "ТРЕК",
@@ -141,6 +184,37 @@ const LOCALE_TEXT := {
 		"custom_music": "Своя музыка",
 		"formats_audio": "OGG · MP3 · WAV",
 		"formats_image": "PNG · JPG · WEBP · BMP",
+		"account_intro": "Войдите, чтобы синхронизировать рекорд между устройствами.",
+		"account_intro_1": "Войдите, чтобы синхронизировать",
+		"account_intro_2": "рекорд между устройствами.",
+		"login_google": "ВОЙТИ ЧЕРЕЗ GOOGLE",
+		"login_github": "ВОЙТИ ЧЕРЕЗ GITHUB",
+		"login_title": "ВХОД ЧЕРЕЗ %s",
+		"login_hint": "Введите этот код в браузере:",
+		"login_wait": "Ожидание подтверждения…",
+		"login_open": "ОТКРЫТЬ БРАУЗЕР",
+		"login_cancel": "ОТМЕНА",
+		"login_copied": "Код скопирован в буфер обмена",
+		"login_success": "Вход выполнен",
+		"login_error": "Не удалось войти",
+		"login_expired": "Код устарел — начните вход заново",
+		"login_denied": "Вход отменён",
+		"login_unavailable": "Вход через %s пока не настроен",
+		"login_no_server": "Сервер входа недоступен",
+		"login_no_providers": "Вход пока не настроен на сервере",
+		"account_optional": "Вход необязателен — игра работает и без него.",
+		"signed_in": "ВЫ ВОШЛИ",
+		"signed_in_via": "Вход через %s",
+		"server_best": "РЕКОРД В АККАУНТЕ: %s",
+		"local_best": "РЕКОРД НА ЭТОМ УСТРОЙСТВЕ: %d",
+		"sync": "СИНХРОНИЗИРОВАТЬ",
+		"syncing": "Синхронизация…",
+		"sync_ok": "Рекорд синхронизирован",
+		"sync_error": "Не удалось синхронизировать",
+		"logout": "ВЫЙТИ",
+		"logout_done": "Вы вышли из аккаунта",
+		"repo_link": "ИСХОДНЫЙ КОД НА GITHUB",
+		"session_expired": "Сессия истекла — войдите снова",
 	},
 }
 
@@ -190,6 +264,26 @@ var music_track_index: int = 0
 var _saved_music_id: String = ""
 var _saved_skin_id: String = ""
 var settings_tab: int = 0
+var api_base: String = API_BASE_DEFAULT
+var auth_token: String = ""
+var auth_provider: String = ""
+var auth_name: String = ""
+var auth_login: String = ""
+var auth_account_id: int = 0
+var auth_providers: Array = []
+var auth_providers_loaded: bool = false
+var auth_server_ok: bool = false
+var auth_remote_best: int = -1
+var auth_login_active: bool = false
+var auth_login_id: String = ""
+var auth_user_code: String = ""
+var auth_verification_uri: String = ""
+var auth_login_provider: String = ""
+var auth_login_interval: float = 5.0
+var auth_login_expires_at: float = 0.0
+var auth_login_generation: int = 0
+var auth_loading: bool = false
+var auth_syncing: bool = false
 var _file_dialog: FileDialog
 var _notice_text: String = ""
 var _notice_t: float = 0.0
@@ -256,6 +350,8 @@ func _ready() -> void:
 	for a in args:
 		if a.begins_with("--lang="):
 			_lang_fixed = a.substr(7).to_lower()
+		elif a.begins_with("--api="):
+			api_base = a.substr(6).strip_edges().trim_suffix("/")
 	_lang = _lang_fixed if _lang_fixed != "" else _detect_language()
 	if not _no_persist:
 		_load_progress()
@@ -272,7 +368,7 @@ func _ready() -> void:
 	_track_sb = StyleBoxFlat.new()
 	_track_sb.bg_color = Color(0.14, 0.05, 0.03, 0.65)
 	_track_sb.set_corner_radius_all(10)
-	for k in ["play", "settings", "back", "settings_menu", "gear", "undo", "reroll", "skin_l", "skin_r", "vibrate", "ove_primary", "ove_secondary", "tab_audio", "tab_skins", "music_prev", "music_next", "music_custom", "narrator", "skin_upload"]:
+	for k in ["play", "settings", "back", "settings_menu", "gear", "undo", "reroll", "skin_l", "skin_r", "vibrate", "ove_primary", "ove_secondary", "tab_audio", "tab_skins", "tab_account", "music_prev", "music_next", "music_custom", "narrator", "skin_upload", "auth_google", "auth_github", "auth_open", "auth_cancel", "account_sync", "account_logout", "account_repo"]:
 		hover_anim[k] = 0.0
 	if args.has("--selftest"):
 		_run_selftest()
@@ -301,6 +397,7 @@ func _ready() -> void:
 		tw.tween_property(self, "trans_alpha", 0.0, 0.5).set_trans(Tween.TRANS_SINE)
 		tw.parallel().tween_property(self, "enter_t", 1.0, 0.55).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		tw.tween_callback(_on_transition_done)
+		call_deferred("_account_bootstrap")
 
 
 func _init_skins() -> void:
@@ -584,6 +681,10 @@ func _load_progress() -> void:
 		vibration = bool(cfg.get_value("game", "vibration", true))
 		_saved_skin_id = str(cfg.get_value("game", "skin_id", ""))
 		_saved_music_id = str(cfg.get_value("audio", "track_id", ""))
+		auth_token = str(cfg.get_value("account", "token", ""))
+		auth_provider = str(cfg.get_value("account", "provider", ""))
+		auth_name = str(cfg.get_value("account", "name", ""))
+		auth_login = str(cfg.get_value("account", "login", ""))
 
 func _save_progress() -> void:
 	if _no_persist:
@@ -597,6 +698,10 @@ func _save_progress() -> void:
 	cfg.set_value("audio", "sfx", sfx_volume)
 	cfg.set_value("audio", "voice", voice_enabled)
 	cfg.set_value("audio", "track_id", _current_music_id())
+	cfg.set_value("account", "token", auth_token)
+	cfg.set_value("account", "provider", auth_provider)
+	cfg.set_value("account", "name", auth_name)
+	cfg.set_value("account", "login", auth_login)
 	cfg.save(CFG_PATH)
 
 func _init_music_tracks() -> void:
@@ -1043,6 +1148,8 @@ func _game_over() -> void:
 	if score > best:
 		best = score
 	_save_progress()
+	if auth_token != "":
+		_sync_progress(false)
 	_sfx("gameover")
 	_vibrate(40)
 	overlay_mode = "life" if lives > 0 else "final"
@@ -1204,11 +1311,15 @@ func _open_settings() -> void:
 
 func _close_settings() -> void:
 	_sfx("pick")
+	if auth_login_active:
+		_auth_cancel_login()
 	_save_progress()
 	_transition_to(settings_return)
 
 func _to_menu() -> void:
 	_sfx("pick")
+	if auth_login_active:
+		_auth_cancel_login()
 	_transition_to(Screen.MENU, Callable(_leave_game))
 
 
@@ -1267,6 +1378,10 @@ func _on_press(pos: Vector2) -> void:
 		elif R_TAB_SKINS.has_point(pos):
 			settings_tab = 1
 			_sfx("pick")
+		elif R_TAB_ACCOUNT.has_point(pos):
+			settings_tab = 2
+			_sfx("pick")
+			_account_open_tab()
 		elif settings_tab == 0:
 			if R_MUSIC_PREV.has_point(pos):
 				_cycle_music_track(-1)
@@ -1287,7 +1402,7 @@ func _on_press(pos: Vector2) -> void:
 				dragging_slider = 1
 				_drag_slider(pos.x)
 				_sfx("pick")
-		else:
+		elif settings_tab == 1:
 			if R_SKIN_LEFT.has_point(pos):
 				_cycle_skin(-1)
 			elif R_SKIN_RIGHT.has_point(pos):
@@ -1295,6 +1410,31 @@ func _on_press(pos: Vector2) -> void:
 			elif R_SKIN_UPLOAD.has_point(pos):
 				_sfx("pick")
 				_pick_skin_file()
+		else:
+			if auth_login_active:
+				if R_AUTH_OPEN.has_point(pos):
+					_sfx("pick")
+					_open_auth_browser()
+				elif R_AUTH_CANCEL.has_point(pos):
+					_sfx("pick")
+					_auth_cancel_login()
+			elif auth_token != "":
+				if R_ACCOUNT_SYNC.has_point(pos):
+					_sfx("pick")
+					_sync_progress(true)
+				elif R_ACCOUNT_LOGOUT.has_point(pos):
+					_sfx("pick")
+					_auth_logout()
+			else:
+				if R_AUTH_GOOGLE.has_point(pos):
+					_sfx("pick")
+					_auth_login_start("google")
+				elif R_AUTH_GITHUB.has_point(pos):
+					_sfx("pick")
+					_auth_login_start("github")
+			if R_ACCOUNT_REPO.has_point(pos):
+				_sfx("pick")
+				_open_repo()
 		return
 	if overlay_mode != "":
 		if not game_over or overlay_t < 0.8:
@@ -1498,6 +1638,256 @@ func _on_image_file_selected(path: String) -> void:
 	_show_notice(_t("skin_loaded"))
 	_close_file_dialog()
 
+func _provider_label(provider: String) -> String:
+	if provider == "github":
+		return "GitHub"
+	if provider == "google":
+		return "Google"
+	return provider.capitalize()
+
+func _api_request(method: int, path: String, payload = null, use_auth := true) -> Dictionary:
+	var req := HTTPRequest.new()
+	req.timeout = 15.0
+	add_child(req)
+	var headers := PackedStringArray(["Accept: application/json", "User-Agent: GlowBlocksGame/2.0"])
+	if use_auth and auth_token != "":
+		headers.append("Authorization: Bearer " + auth_token)
+	var body := ""
+	if payload != null:
+		headers.append("Content-Type: application/json")
+		body = JSON.stringify(payload)
+	var err := req.request(api_base + path, headers, method, body)
+	if err != OK:
+		req.queue_free()
+		return {"ok": false, "http_status": 0, "error": "local_request"}
+	var result = await req.request_completed
+	req.queue_free()
+	var result_code: int = int(result[0])
+	var status: int = int(result[1])
+	var response_body: PackedByteArray = result[3]
+	if result_code != HTTPRequest.RESULT_SUCCESS:
+		return {"ok": false, "http_status": 0, "error": "network"}
+	var parsed = JSON.parse_string(response_body.get_string_from_utf8())
+	if not (parsed is Dictionary):
+		return {"ok": false, "http_status": status, "error": "bad_response"}
+	if status < 200 or status >= 300:
+		return {"ok": false, "http_status": status, "error": str(parsed.get("error", "http_error")), "data": parsed}
+	parsed["ok"] = true
+	parsed["http_status"] = status
+	return parsed
+
+func _auth_refresh_providers() -> void:
+	var res = await _api_request(HTTPClient.METHOD_GET, "/auth/providers", null, false)
+	if res.ok:
+		var listed = res.get("providers", [])
+		auth_providers = listed if listed is Array else []
+		auth_providers_loaded = true
+		auth_server_ok = true
+	else:
+		auth_providers_loaded = true
+		auth_server_ok = false
+	queue_redraw()
+
+func _account_bootstrap() -> void:
+	if _no_persist:
+		return
+	_auth_refresh_providers()
+	if auth_token != "":
+		_auth_me()
+
+func _account_open_tab() -> void:
+	if _no_persist:
+		return
+	_auth_refresh_providers()
+	if auth_token != "" and auth_name == "":
+		_auth_me()
+
+func _apply_account(account: Dictionary) -> void:
+	auth_provider = str(account.get("provider", ""))
+	auth_login = str(account.get("login", ""))
+	auth_name = str(account.get("display_name", auth_login))
+	auth_account_id = int(account.get("id", 0))
+
+func _auth_me() -> void:
+	if auth_token == "":
+		return
+	var res = await _api_request(HTTPClient.METHOD_GET, "/auth/me")
+	if res.ok:
+		_apply_account(res.get("account", {}))
+		auth_remote_best = int(res.get("best", -1))
+		_save_progress()
+		queue_redraw()
+		_sync_progress(false)
+	elif int(res.get("http_status", 0)) == 401:
+		_clear_auth()
+		_show_notice(_t("session_expired"))
+	queue_redraw()
+
+func _clear_auth() -> void:
+	auth_token = ""
+	auth_provider = ""
+	auth_name = ""
+	auth_login = ""
+	auth_account_id = 0
+	auth_remote_best = -1
+	auth_loading = false
+	_save_progress()
+	queue_redraw()
+
+func _auth_login_start(provider: String) -> void:
+	if auth_login_active or auth_loading or auth_token != "":
+		return
+	if auth_providers_loaded:
+		if not auth_server_ok:
+			_show_notice(_t("login_no_server"))
+			return
+		if not auth_providers.has(provider):
+			_show_notice(_t("login_unavailable") % _provider_label(provider))
+			return
+	auth_loading = true
+	queue_redraw()
+	var res = await _api_request(HTTPClient.METHOD_POST, "/auth/%s/start" % provider, {}, false)
+	auth_loading = false
+	if not res.ok:
+		if str(res.get("error", "")) == "provider_not_configured":
+			_show_notice(_t("login_unavailable") % _provider_label(provider))
+		elif int(res.get("http_status", 0)) == 0:
+			_show_notice(_t("login_no_server"))
+		else:
+			_show_notice(_t("login_error"))
+		_auth_refresh_providers()
+		queue_redraw()
+		return
+	auth_login_active = true
+	auth_login_provider = provider
+	auth_login_id = str(res.get("login_id", ""))
+	auth_user_code = str(res.get("user_code", ""))
+	auth_verification_uri = str(res.get("verification_uri", ""))
+	auth_login_interval = maxf(1.0, float(res.get("interval", 5)))
+	auth_login_expires_at = Time.get_unix_time_from_system() + float(res.get("expires_in", 900))
+	auth_login_generation += 1
+	DisplayServer.clipboard_set(auth_user_code)
+	queue_redraw()
+	_open_auth_browser()
+	_show_notice(_t("login_copied"))
+	_poll_auth_login(auth_login_generation)
+
+func _open_auth_browser() -> void:
+	if auth_verification_uri != "":
+		OS.shell_open(auth_verification_uri)
+
+func _poll_auth_login(generation: int) -> void:
+	while auth_login_active and generation == auth_login_generation:
+		if Time.get_unix_time_from_system() >= auth_login_expires_at:
+			_fail_auth_login(_t("login_expired"))
+			return
+		await get_tree().create_timer(maxf(1.0, auth_login_interval)).timeout
+		if not auth_login_active or generation != auth_login_generation:
+			return
+		var res = await _api_request(HTTPClient.METHOD_GET, "/auth/poll/" + auth_login_id, null, false)
+		if not auth_login_active or generation != auth_login_generation:
+			return
+		if not res.ok:
+			if int(res.get("http_status", 0)) == 0:
+				_fail_auth_login(_t("login_no_server"))
+			else:
+				_fail_auth_login(_t("login_error"))
+			return
+		var status := str(res.get("status", ""))
+		if status == "pending":
+			if res.has("interval"):
+				auth_login_interval = maxf(1.0, float(res.get("interval", auth_login_interval)))
+			queue_redraw()
+			continue
+		if status == "ok":
+			var token_value := str(res.get("token", ""))
+			if token_value == "":
+				_fail_auth_login(_t("login_error"))
+				return
+			auth_login_generation += 1
+			auth_login_active = false
+			auth_token = token_value
+			auth_loading = false
+			_apply_account(res.get("account", {}))
+			_clear_login_code()
+			_save_progress()
+			_show_notice(_t("login_success"))
+			_sync_progress(false)
+			queue_redraw()
+			return
+		var error := str(res.get("error", ""))
+		var message := _t("login_error")
+		if error == "expired_token":
+			message = _t("login_expired")
+		elif error == "access_denied":
+			message = _t("login_denied")
+		elif error == "provider_not_configured":
+			message = _t("login_no_providers")
+		_fail_auth_login(message)
+		return
+
+func _clear_login_code() -> void:
+	auth_login_id = ""
+	auth_user_code = ""
+	auth_verification_uri = ""
+	auth_login_provider = ""
+
+func _fail_auth_login(message: String) -> void:
+	auth_login_generation += 1
+	auth_login_active = false
+	auth_loading = false
+	_clear_login_code()
+	_show_notice(message)
+	queue_redraw()
+
+func _auth_cancel_login() -> void:
+	if not auth_login_active and not auth_loading:
+		return
+	auth_login_generation += 1
+	auth_login_active = false
+	auth_loading = false
+	_clear_login_code()
+	queue_redraw()
+
+func _auth_logout() -> void:
+	if auth_token == "" or auth_loading:
+		return
+	auth_loading = true
+	queue_redraw()
+	await _api_request(HTTPClient.METHOD_POST, "/auth/logout", {}, true)
+	auth_loading = false
+	_clear_auth()
+	_show_notice(_t("logout_done"))
+	queue_redraw()
+
+func _sync_progress(show_notice := true) -> bool:
+	if auth_token == "" or auth_syncing:
+		return false
+	auth_syncing = true
+	queue_redraw()
+	var res = await _api_request(HTTPClient.METHOD_POST, "/sync", {"best": best})
+	auth_syncing = false
+	if res.ok:
+		auth_remote_best = int(res.get("best", best))
+		if auth_remote_best > best:
+			best = auth_remote_best
+			_save_progress()
+		if show_notice:
+			_show_notice(_t("sync_ok"))
+		queue_redraw()
+		return true
+	if int(res.get("http_status", 0)) == 401:
+		_clear_auth()
+		if show_notice:
+			_show_notice(_t("session_expired"))
+	elif show_notice:
+		_show_notice(_t("sync_error"))
+	queue_redraw()
+	return false
+
+func _open_repo() -> void:
+	OS.shell_open(REPO_URL)
+
 
 func _burst(cells: Array, cis: Array) -> void:
 	var sk: Dictionary = SKINS[skin_index]
@@ -1674,11 +2064,15 @@ func _process(delta: float) -> void:
 	elif screen == Screen.SETTINGS and not transitioning:
 		active = [
 			["back", R_SETTINGS_BACK], ["settings_menu", R_SETTINGS_MENU],
-			["tab_audio", R_TAB_AUDIO], ["tab_skins", R_TAB_SKINS],
+			["tab_audio", R_TAB_AUDIO], ["tab_skins", R_TAB_SKINS], ["tab_account", R_TAB_ACCOUNT],
 			["music_prev", R_MUSIC_PREV], ["music_next", R_MUSIC_NEXT],
 			["music_custom", R_MUSIC_CUSTOM], ["narrator", R_NARRATOR],
 			["vibrate", R_VIBRATION], ["skin_l", R_SKIN_LEFT],
 			["skin_r", R_SKIN_RIGHT], ["skin_upload", R_SKIN_UPLOAD],
+			["auth_google", R_AUTH_GOOGLE], ["auth_github", R_AUTH_GITHUB],
+			["auth_open", R_AUTH_OPEN], ["auth_cancel", R_AUTH_CANCEL],
+			["account_sync", R_ACCOUNT_SYNC], ["account_logout", R_ACCOUNT_LOGOUT],
+			["account_repo", R_ACCOUNT_REPO],
 		]
 	elif screen == Screen.GAME and not transitioning:
 		if overlay_mode != "" and game_over:
@@ -2144,13 +2538,16 @@ func _draw_overlay() -> void:
 
 func _draw_settings() -> void:
 	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 148, _t("settings"), 54, C_CREAM, true, 10)
-	_draw_pill(R_TAB_AUDIO, _t("tab_audio"), settings_tab == 0, "tab_audio", 26)
-	_draw_pill(R_TAB_SKINS, _t("tab_skins"), settings_tab == 1, "tab_skins", 26)
+	_draw_pill(R_TAB_AUDIO, _t("tab_audio"), settings_tab == 0, "tab_audio", 24)
+	_draw_pill(R_TAB_SKINS, _t("tab_skins"), settings_tab == 1, "tab_skins", 24)
+	_draw_pill(R_TAB_ACCOUNT, _t("tab_account"), settings_tab == 2, "tab_account", 24)
 	draw_style_box(_panel_sb, Rect2(60, 270, 600, 610))
 	if settings_tab == 0:
 		_draw_settings_audio()
-	else:
+	elif settings_tab == 1:
 		_draw_settings_skins()
+	else:
+		_draw_settings_account()
 	_draw_block_button(R_SETTINGS_BACK, "back", "orange", _t("back"), 32, C_CREAM, 1.0, 4)
 	_draw_block_button(R_SETTINGS_MENU, "settings_menu", "red", _t("main_menu"), 28, C_CREAM, 1.0, 4)
 	if _notice_t > 0.0:
@@ -2195,6 +2592,43 @@ func _draw_settings_skins() -> void:
 	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 638, _t("skin_hint"), 18, _a(C_CREAM, 0.4), false, 0)
 	_draw_pill(R_SKIN_UPLOAD, _t("skin_upload"), false, "skin_upload", 24)
 	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 782, _t("formats_image"), 16, _a(C_CREAM, 0.35), false, 0)
+
+func _draw_settings_account() -> void:
+	if auth_login_active:
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 326, _t("login_title") % _provider_label(auth_login_provider), 22, _a(C_CREAM, 0.65), false, 0)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 388, _t("login_hint"), 22, C_CREAM, true, 4)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 492, auth_user_code, 64, SKINS[skin_index].accent, true, 12)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 540, _t("login_wait"), 18, _a(C_CREAM, 0.6), false, 0)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 562, _t("login_copied"), 16, _a(C_CREAM, 0.4), false, 0)
+		_draw_block_button(R_AUTH_OPEN, "auth_open", "blue", _t("login_open"), 28, C_CREAM, 1.0, 4)
+		_draw_pill(R_AUTH_CANCEL, _t("login_cancel"), false, "auth_cancel", 24)
+	elif auth_token != "":
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 330, _t("signed_in"), 20, _a(C_CREAM, 0.6), false, 0)
+		var display := auth_name if auth_name != "" else auth_login
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 398, display, 36, C_CREAM, true, 8)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 440, _t("signed_in_via") % _provider_label(auth_provider), 20, _a(C_CREAM, 0.6), false, 0)
+		var remote_text := str(auth_remote_best) if auth_remote_best >= 0 else "—"
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 498, _t("server_best") % remote_text, 20, C_CREAM, true, 4)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 534, _t("local_best") % best, 20, C_CREAM, true, 4)
+		if auth_syncing:
+			_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 562, _t("syncing"), 18, _a(C_CREAM, 0.55), false, 0)
+		_draw_block_button(R_ACCOUNT_SYNC, "account_sync", "green", _t("sync"), 28, C_DARK, 1.0, 0)
+		_draw_block_button(R_ACCOUNT_LOGOUT, "account_logout", "red", _t("logout"), 26, C_CREAM, 1.0, 4)
+	else:
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 330, _t("tab_account"), 22, _a(C_CREAM, 0.65), false, 0)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 378, _t("account_intro_1"), 20, C_CREAM, true, 4)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 406, _t("account_intro_2"), 20, C_CREAM, true, 4)
+		var google_on := not auth_providers_loaded or (auth_server_ok and auth_providers.has("google"))
+		var github_on := not auth_providers_loaded or (auth_server_ok and auth_providers.has("github"))
+		_draw_block_button(R_AUTH_GOOGLE, "auth_google", "blue", _t("login_google"), 28, C_CREAM, 1.0 if google_on else 0.4, 4)
+		_draw_block_button(R_AUTH_GITHUB, "auth_github", "dark", _t("login_github"), 28, C_CREAM, 1.0 if github_on else 0.4, 4)
+		if auth_providers_loaded and not auth_server_ok:
+			_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 682, _t("login_no_server"), 18, _a(C_CREAM, 0.55), false, 0)
+		elif auth_providers_loaded and auth_providers.is_empty():
+			_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 682, _t("login_no_providers"), 18, _a(C_CREAM, 0.55), false, 0)
+		else:
+			_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 682, _t("account_optional"), 18, _a(C_CREAM, 0.45), false, 0)
+	_draw_pill(R_ACCOUNT_REPO, _t("repo_link"), false, "account_repo", 22)
 
 func _draw_pill(rect: Rect2, label: String, selected: bool, key: String, size: int) -> void:
 	var h := float(hover_anim.get(key, 0.0))
@@ -2541,6 +2975,9 @@ func _test_settings() -> bool:
 	if skin_index == before_skin:
 		return false
 	_on_press(R_SKIN_LEFT.get_center())
+	_on_press(R_TAB_ACCOUNT.get_center())
+	if settings_tab != 2:
+		return false
 	_on_press(R_TAB_AUDIO.get_center())
 	return settings_tab == 0
 
@@ -2655,7 +3092,27 @@ func _setup_shot_state(args: PackedStringArray) -> void:
 			if skin_img != null:
 				_install_custom_skin(skin_img, 256, true, false)
 		elif a.begins_with("--tab="):
-			settings_tab = 1 if int(a.substr(6)) == 1 else 0
+			settings_tab = clampi(int(a.substr(6)), 0, 2)
+		elif a.begins_with("--authproviders="):
+			auth_providers = Array(a.substr(16).split(",", false))
+			auth_providers_loaded = true
+			auth_server_ok = true
+		elif a.begins_with("--fakeaccount="):
+			var account_value := a.substr(14)
+			var parts := account_value.split(":", true, 1)
+			auth_token = "debug"
+			auth_provider = parts[0]
+			auth_name = parts[1] if parts.size() > 1 else parts[0].capitalize()
+			auth_login = auth_name
+		elif a.begins_with("--authremote="):
+			auth_remote_best = int(a.substr(13))
+		elif a.begins_with("--fakelogin="):
+			auth_login_active = true
+			auth_login_provider = a.substr(12)
+			auth_user_code = "ABCD-1234"
+			auth_verification_uri = "https://github.com/login/device"
+			auth_login_interval = 5.0
+			auth_login_expires_at = Time.get_unix_time_from_system() + 900.0
 	if args.has("--demo") or args.has("--over") or args.has("--over2") or args.has("--fx") or args.has("--hover") or args.has("--fever") or args.has("--reroll") or args.has("--traytest"):
 		screen = Screen.GAME
 		_start_run()

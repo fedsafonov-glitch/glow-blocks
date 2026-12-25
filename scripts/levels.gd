@@ -2,7 +2,7 @@ extends RefCounted
 
 # Level data for the Tasks mode.
 #
-# "board": eight rows of eight cells. Digits 0-5 are placed blocks, "." is empty.
+# "board": eight rows of eight cells. Digits 0-7 are placed blocks, "." is empty.
 # "gems": eight rows using E (emerald), R (ruby), D (diamond), G (gold bar) and ".".
 # Every gem must sit on a filled board cell. Targets are:
 # [emeralds, rubies, diamonds, gold bars].
@@ -21,6 +21,11 @@ const LEVELS := [
 		],
 		"fill": 0,
 		"seed": 9001,
+		"deck": [
+			[9, 1, 3],
+			[9, 1, 2],
+			[13, 5, 2],
+		],
 	},
 	{
 		"type": "picture",
@@ -36,6 +41,11 @@ const LEVELS := [
 		],
 		"fill": 0,
 		"seed": 9002,
+		"deck": [
+			[8, 1, 2],
+			[13, 3, 2],
+			[5, 5, 2],
+		],
 	},
 	{
 		"type": "picture",
@@ -51,6 +61,12 @@ const LEVELS := [
 		],
 		"fill": 1,
 		"seed": 9003,
+		"deck": [
+			[3, 1, 4],
+			[3, 4, 4],
+			[3, 1, 2],
+			[3, 4, 2],
+		],
 	},
 	{
 		"type": "picture",
@@ -66,6 +82,12 @@ const LEVELS := [
 		],
 		"fill": 5,
 		"seed": 9004,
+		"deck": [
+			[7, 2, 4],
+			[6, 4, 4],
+			[8, 2, 1],
+			[5, 4, 1],
+		],
 	},
 	{
 		"type": "picture",
@@ -81,6 +103,11 @@ const LEVELS := [
 		],
 		"fill": 2,
 		"seed": 9005,
+		"deck": [
+			[18, 1, 3],
+			[14, 3, 3],
+			[20, 5, 3],
+		],
 	},
 	{
 		"type": "picture",
@@ -96,6 +123,11 @@ const LEVELS := [
 		],
 		"fill": 6,
 		"seed": 9006,
+		"deck": [
+			[24, 2, 3],
+			[22, 4, 3],
+			[9, 2, 2],
+		],
 	},
 	{
 		"type": "picture",
@@ -111,6 +143,11 @@ const LEVELS := [
 		],
 		"fill": 1,
 		"seed": 9007,
+		"deck": [
+			[30, 4, 5],
+			[31, 3, 4],
+			[8, 5, 4],
+		],
 	},
 	{
 		"type": "picture",
@@ -126,6 +163,12 @@ const LEVELS := [
 		],
 		"fill": 2,
 		"seed": 9008,
+		"deck": [
+			[9, 2, 5],
+			[9, 2, 4],
+			[9, 2, 3],
+			[9, 2, 2],
+		],
 	},
 	{
 		"type": "picture",
@@ -141,6 +184,11 @@ const LEVELS := [
 		],
 		"fill": 0,
 		"seed": 9009,
+		"deck": [
+			[19, 1, 3],
+			[19, 4, 3],
+			[13, 3, 2],
+		],
 	},
 	{
 		"type": "picture",
@@ -156,6 +204,74 @@ const LEVELS := [
 		],
 		"fill": 2,
 		"seed": 9010,
+		"deck": [
+			[9, 1, 4],
+			[9, 1, 3],
+			[13, 5, 3],
+		],
+	},
+	{
+		"type": "picture",
+		"board": [
+			"44422444",
+			"444..444",
+			"44....44",
+			"4......4",
+			"44....44",
+			"444..444",
+			"44477444",
+			"44477444",
+		],
+		"fill": 3,
+		"seed": 9011,
+		"deck": [
+			[14, 3, 3],
+			[18, 1, 2],
+			[20, 5, 2],
+			[13, 3, 1],
+		],
+	},
+	{
+		"type": "picture",
+		"board": [
+			"44444444",
+			"44444444",
+			"44422444",
+			"4..22..4",
+			"4..22..4",
+			"4..22..4",
+			"4..22..4",
+			"44444444",
+		],
+		"fill": 0,
+		"seed": 9012,
+		"deck": [
+			[10, 1, 3],
+			[10, 2, 3],
+			[10, 5, 3],
+			[10, 6, 3],
+		],
+	},
+	{
+		"type": "picture",
+		"board": [
+			"44444444",
+			"44444444",
+			"44444464",
+			"44444..4",
+			"4444...4",
+			"444....4",
+			"44.....4",
+			"44666664",
+		],
+		"fill": 0,
+		"seed": 9013,
+		"deck": [
+			[8, 2, 5],
+			[5, 4, 4],
+			[36, 4, 4],
+			[6, 5, 3],
+		],
 	},
 	{
 		"type": "gems",

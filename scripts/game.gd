@@ -24,15 +24,16 @@ const API_BASE_DEFAULT := "https://109-248-161-218.sslip.io:8443/glow-api"
 const UPDATE_URL_DEFAULT := "https://109-248-161-218.sslip.io:8443/glow-blocks/latest.json"
 const UPDATE_APK_PATH := "user://update.apk"
 const REPO_URL := "https://github.com/fedsafonov-glitch/glow-blocks"
-const LEVEL_COUNT := 30
+const LEVEL_COUNT := 33
 const GEM_COUNT := 4
 const GEM_EMERALD := 0
 const GEM_RUBY := 1
 const GEM_DIAMOND := 2
 const GEM_GOLD := 3
-const LEVEL_GRID_ORIGIN := Vector2(52, 238)
-const LEVEL_TILE_SIZE := Vector2(118, 130)
-const LEVEL_TILE_STEP := Vector2(124, 138)
+const LEVEL_GRID_COLS := 6
+const LEVEL_GRID_ORIGIN := Vector2(57, 238)
+const LEVEL_TILE_SIZE := Vector2(96, 130)
+const LEVEL_TILE_STEP := Vector2(102, 138)
 const BOSS_INTRO_DURATION := 2.3
 const MONSTER_EVENT_DURATION := 4.8
 const MONSTER_RISE_START := 0.30
@@ -219,8 +220,9 @@ const LOCALE_TEXT := {
 		"level_win_cannon": "All emeralds collected",
 		"level_win_picture": "Picture complete",
 		"level_fail_cannon": "The cannon destroyed the board",
+		"level_fail_picture": "The piece was placed in the wrong spot",
 		"level_picture_hint": "FINISH THE PICTURE",
-		"picture_cells_left": "CELLS LEFT: %d",
+		"picture_cells_left": "CELLS LEFT: %d · DECK: %d",
 		"next_level": "NEXT LEVEL",
 		"to_tasks": "TO TASKS",
 		"all_levels_done": "ALL LEVELS COMPLETE",
@@ -345,8 +347,9 @@ const LOCALE_TEXT := {
 		"level_win_cannon": "Все изумруды собраны",
 		"level_win_picture": "Рисунок завершён",
 		"level_fail_cannon": "Пушка разнесла доску",
+		"level_fail_picture": "Фигура поставлена не туда",
 		"level_picture_hint": "ДОРИСУЙТЕ КАРТИНКУ",
-		"picture_cells_left": "ОСТАЛОСЬ КЛЕТОК: %d",
+		"picture_cells_left": "ОСТАЛОСЬ КЛЕТОК: %d · КОЛОДА: %d",
 		"next_level": "СЛЕДУЮЩИЙ УРОВЕНЬ",
 		"to_tasks": "К ЗАДАНИЯМ",
 		"all_levels_done": "ВСЕ ЗАДАНИЯ ПРОЙДЕНЫ",
@@ -391,6 +394,10 @@ var level_mode: bool = false
 var current_level: int = -1
 var level_type: String = ""
 var level_picture_fill: int = 0
+var level_picture_strict: bool = false
+var level_picture_deck: Array = []
+var level_picture_step: int = 0
+var level_picture_wrong_mask: int = 0
 var level_gems: Array = []
 var level_targets: Array = [0, 0, 0, 0]
 var level_collected: Array = [0, 0, 0, 0]
@@ -967,10 +974,17 @@ func _load_progress() -> void:
 		auth_login = str(cfg.get_value("account", "login", ""))
 		level_progress = clampi(int(cfg.get_value("levels", "progress", 0)), 0, LEVEL_COUNT)
 		var structure := int(cfg.get_value("levels", "structure", 1))
-		if structure < 2:
-			if level_progress > 0:
-				level_progress = clampi(level_progress + 10, 0, LEVEL_COUNT)
+		var migrated := _migrate_level_progress(level_progress, structure)
+		if structure < 3 or migrated != level_progress:
+			level_progress = migrated
 			_levels_structure_dirty = true
+
+func _migrate_level_progress(progress: int, structure: int) -> int:
+	if structure < 2 and progress > 0:
+		progress = clampi(progress + 10, 0, LEVEL_COUNT)
+	if structure < 3 and progress > 0:
+		progress = clampi(progress + 3, 0, LEVEL_COUNT)
+	return progress
 
 func _save_progress() -> void:
 	if _no_persist:
@@ -989,7 +1003,7 @@ func _save_progress() -> void:
 	cfg.set_value("account", "name", auth_name)
 	cfg.set_value("account", "login", auth_login)
 	cfg.set_value("levels", "progress", level_progress)
-	cfg.set_value("levels", "structure", 2)
+	cfg.set_value("levels", "structure", 3)
 	cfg.save(CFG_PATH)
 	_levels_structure_dirty = false
 
@@ -1236,6 +1250,10 @@ func _start_run(level_index: int = -1) -> void:
 func _reset_level_state() -> void:
 	level_type = ""
 	level_picture_fill = 0
+	level_picture_strict = false
+	level_picture_deck.clear()
+	level_picture_step = 0
+	level_picture_wrong_mask = 0
 	level_gems.clear()
 	level_gems.resize(64)
 	level_gems.fill(-1)
@@ -1325,8 +1343,33 @@ func _setup_level(index: int) -> void:
 	if level_seed_override != 0:
 		seed_value = level_seed_override
 	dealer = DealerClass.new(seed_value)
+	if level_type == "picture":
+		var raw_deck: Array = def.get("deck", [])
+		for entry in raw_deck:
+			if not (entry is Array) or entry.size() < 3:
+				continue
+			var shape_index := int(entry[0])
+			if shape_index < 0 or shape_index >= dealer.shapes.size():
+				continue
+			level_picture_deck.append({
+				"shape": shape_index,
+				"anchor": Vector2i(int(entry[1]), int(entry[2])),
+			})
+		level_picture_strict = not level_picture_deck.is_empty()
 
 func _new_hand() -> void:
+	if level_mode and level_type == "picture" and level_picture_strict:
+		hand.clear()
+		hand_used = [false, false, false]
+		for k in 3:
+			var deck_index := level_picture_step + k
+			if deck_index >= level_picture_deck.size():
+				break
+			var queued: Dictionary = dealer.shapes[int(level_picture_deck[deck_index].shape)].duplicate()
+			queued.ci = level_picture_fill
+			hand.append(queued)
+		wave_t = 0.0
+		return
 	if level_mode and level_type == "picture":
 		hand = dealer.generate_wave_no_clear(board)
 		for i in hand.size():
@@ -1406,6 +1449,8 @@ func _can_place(piece: Dictionary, anchor: Vector2i) -> bool:
 
 func _any_piece_fits() -> bool:
 	for i in 3:
+		if i >= hand.size():
+			continue
 		if not hand_used[i] and dealer.can_place(hand[i], board):
 			return true
 	return false
@@ -1420,6 +1465,16 @@ func _place_piece(idx: int, anchor: Vector2i) -> void:
 	if not level_mode:
 		_push_undo_snapshot()
 	var piece: Dictionary = hand[idx]
+	if not _can_place(piece, anchor):
+		return
+	if level_mode and level_type == "picture" and level_picture_strict:
+		var wrong: bool = idx != 0 or level_picture_step >= level_picture_deck.size()
+		if not wrong:
+			var expected_anchor: Vector2i = level_picture_deck[level_picture_step].anchor
+			wrong = anchor != expected_anchor
+		if wrong:
+			_picture_mistake(piece, anchor)
+			return
 	var mask := _placement_mask(piece, anchor)
 	for c in piece.cells:
 		var ci: int = (anchor.y + c.y) * 8 + anchor.x + c.x
@@ -1427,6 +1482,8 @@ func _place_piece(idx: int, anchor: Vector2i) -> void:
 		cell_pop[ci] = 0.0
 	board |= mask
 	hand_used[idx] = true
+	if level_mode and level_type == "picture" and level_picture_strict:
+		level_picture_step += 1
 	_add_score(int(piece.count))
 	_sfx("place")
 	_vibrate(6)
@@ -1488,6 +1545,9 @@ func _place_piece(idx: int, anchor: Vector2i) -> void:
 	if hand_used[0] and hand_used[1] and hand_used[2]:
 		_new_hand()
 	if level_mode and level_type == "picture":
+		if level_picture_strict:
+			_new_hand()
+			return
 		for attempt in 12:
 			if _any_piece_fits():
 				break
@@ -1697,6 +1757,16 @@ func _level_cannon_fail() -> void:
 	level_cannon_impact_done = false
 	_level_begin_end(false, "cannon", 1.75)
 	_vibrate(20)
+
+func _picture_mistake(piece: Dictionary, anchor: Vector2i) -> void:
+	if game_over or level_ending:
+		return
+	level_picture_wrong_mask = _placement_mask(piece, anchor)
+	drag_index = -1
+	_level_begin_end(false, "picture_mistake", 0.62)
+	_sfx("boss_hit")
+	_vibrate(45)
+	_start_screen_shake(3.2, 0.22)
 
 func _cannon_impact() -> void:
 	var cells: Array = []
@@ -2340,7 +2410,7 @@ func _open_levels() -> void:
 
 func _level_tile_rect(index: int) -> Rect2:
 	return Rect2(
-		LEVEL_GRID_ORIGIN + Vector2(index % 5, index / 5) * LEVEL_TILE_STEP,
+		LEVEL_GRID_ORIGIN + Vector2(index % LEVEL_GRID_COLS, index / LEVEL_GRID_COLS) * LEVEL_TILE_STEP,
 		LEVEL_TILE_SIZE
 	)
 
@@ -2566,7 +2636,10 @@ func _on_press(pos: Vector2) -> void:
 		return
 	if drag_index >= 0:
 		return
+	var picture_queue := level_mode and level_type == "picture" and level_picture_strict
 	for i in 3:
+		if picture_queue and i != 0:
+			continue
 		if hand_used[i] or i >= hand.size():
 			continue
 		var p: Dictionary = hand[i]
@@ -4156,7 +4229,27 @@ func _draw_picture_hud() -> void:
 	var def := _level_def(current_level)
 	_draw_picture_icon(def, Vector2(122.0, 167.0), 8.0, 1.0)
 	_text(HORIZONTAL_ALIGNMENT_LEFT, 180, -1, 164, _t("level_picture_hint"), 24, C_CREAM, true, 0)
-	_text(HORIZONTAL_ALIGNMENT_LEFT, 180, -1, 198, _t("picture_cells_left") % _empty_cell_count(), 18, _a(C_CREAM, 0.70), false, 0)
+	_text(HORIZONTAL_ALIGNMENT_LEFT, 180, -1, 198, _t("picture_cells_left") % [_empty_cell_count(), maxi(0, level_picture_deck.size() - level_picture_step)], 18, _a(C_CREAM, 0.70), false, 0)
+
+func _draw_picture_mistake(boff: Vector2) -> void:
+	if level_picture_wrong_mask == 0:
+		return
+	var pulse := 0.58 + 0.18 * sin(game_time * 18.0)
+	var sx := 0.0
+	var sy := 0.0
+	var n := 0
+	for idx in 64:
+		if not (level_picture_wrong_mask & (1 << idx)):
+			continue
+		var r := Rect2(BOARD_ORIGIN + Vector2(idx % 8, idx / 8) * BOARD_CELL + boff, Vector2(BOARD_CELL, BOARD_CELL)).grow(-1)
+		draw_texture_rect(tex_white, r, false, Color(1.0, 0.18, 0.12, pulse))
+		draw_rect(r.grow(-3.0), Color(1.0, 0.90, 0.80, 0.90), false, 3.0)
+		sx += float(idx % 8) + 0.5
+		sy += float(idx / 8) + 0.5
+		n += 1
+	if n > 0:
+		var center := BOARD_ORIGIN + Vector2(sx / float(n), sy / float(n)) * BOARD_CELL + boff
+		_draw_emoji("❌", center, 96, 1.0)
 
 func _boss_intro_center() -> Vector2:
 	var p := clampf((level_boss_intro_t - 0.15) / 0.90, 0.0, 1.0)
@@ -4441,7 +4534,7 @@ func _draw_game() -> void:
 			var r := Rect2(BOARD_ORIGIN + Vector2(x, y) * BOARD_CELL + boff, Vector2(BOARD_CELL, BOARD_CELL)).grow(-1)
 			if level_mode and level_type == "picture":
 				var ghost: Color = PICTURE_COLORS[clampi(level_picture_fill, 0, PICTURE_COLOR_COUNT - 1)]
-				var ghost_a := 0.27 + 0.04 * sin(bg_time * 2.0 + float(x + y) * 0.4)
+				var ghost_a := 0.34 + 0.04 * sin(bg_time * 2.0 + float(x + y) * 0.4)
 				draw_texture_rect(tex_white, r, false, Color(ghost.r, ghost.g, ghost.b, ghost_a))
 			else:
 				draw_texture_rect(empty_tex[sid], r, false)
@@ -4498,6 +4591,8 @@ func _draw_game() -> void:
 	if fever_t > 0.0 or monster_event_active:
 		var fever_alpha := clampf(fever_t / 0.5, 0.0, 1.0) if fever_t > 0.0 else clampf((MONSTER_EVENT_DURATION - monster_event_t) / 0.5, 0.0, 1.0)
 		_draw_fever_board(boff, fever_alpha)
+	if level_mode and level_type == "picture" and level_picture_wrong_mask != 0:
+		_draw_picture_mistake(boff)
 	if reroll_phase == "out" and not monster_event_active:
 		for i in 3:
 			if i >= reroll_old_hand.size() or reroll_old_used[i]:
@@ -4536,8 +4631,11 @@ func _draw_game() -> void:
 			var we := _ease_out_cubic(wp)
 			var center := Vector2(SLOT_X[i], TRAY_Y + (1.0 - we) * 44.0)
 			var ws := 0.82 + 0.18 * we
-			draw_set_transform(center, 0.0, Vector2(ws, ws))
-			_draw_piece(p, Vector2.ZERO, _tray_cell_for_hand(hand), we)
+			var active_piece := not (level_mode and level_type == "picture" and level_picture_strict) or i == 0
+			var piece_alpha := we if active_piece else we * 0.34
+			var piece_scale := ws if active_piece else ws * 0.84
+			draw_set_transform(center, 0.0, Vector2(piece_scale, piece_scale))
+			_draw_piece(p, Vector2.ZERO, _tray_cell_for_hand(hand), piece_alpha)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if drag_index >= 0 and drag_index < hand.size():
 		var p: Dictionary = hand[drag_index]
@@ -4545,14 +4643,23 @@ func _draw_game() -> void:
 		var anchor := _drag_anchor(p, center)
 		if _can_place(p, anchor):
 			var full := _full_lines(board | _placement_mask(p, anchor))
+			var picture_queue := level_mode and level_type == "picture" and level_picture_strict
+			var expected_anchor := Vector2i(-1, -1)
+			if picture_queue and level_picture_step < level_picture_deck.size():
+				expected_anchor = level_picture_deck[level_picture_step].anchor
 			for c in p.cells:
 				var r := Rect2(BOARD_ORIGIN + Vector2(anchor.x + c.x, anchor.y + c.y) * BOARD_CELL + boff, Vector2(BOARD_CELL, BOARD_CELL)).grow(-1)
-				if level_mode and level_type == "picture":
+				if picture_queue:
+					var correct := anchor == expected_anchor
+					var hint := Color(0.40, 1.0, 0.52, 0.46) if correct else Color(1.0, 0.22, 0.18, 0.52)
+					draw_texture_rect(tex_white, r, false, hint)
+					draw_rect(r.grow(-3.0), Color(hint.r, hint.g, hint.b, 0.80), false, 2.5)
+				elif level_mode and level_type == "picture":
 					var pcol: Color = PICTURE_COLORS[clampi(int(p.ci), 0, PICTURE_COLOR_COUNT - 1)]
 					draw_texture_rect(tex_white, r, false, Color(pcol.r, pcol.g, pcol.b, 0.38))
 				else:
 					draw_texture_rect(skin_tex[sid][int(p.ci) % COLOR_COUNT], r, false, Color(1, 1, 1, 0.38))
-			if full != 0:
+			if full != 0 and not picture_queue:
 				_draw_rainbow_line(full, boff, game_time)
 		draw_set_transform(center, 0.0, Vector2(1.06, 1.06))
 		_draw_piece(p, Vector2.ZERO, BOARD_CELL, 1.0)
@@ -4669,7 +4776,11 @@ func _draw_overlay() -> void:
 				_draw_overlay_block_button(Rect2(-200, 64, 400, 104), "ove_primary", "green", _t("next_level"), 27, C_DARK, a, 0)
 				_draw_overlay_block_button(Rect2(-115, 186, 230, 72), "ove_secondary", "dark", _t("to_tasks"), 22, C_CREAM, a, 4)
 		else:
-			var fail_text := _t("level_fail_cannon") if level_fail_reason == "cannon" else _t("no_moves")
+			var fail_text := _t("no_moves")
+			if level_fail_reason == "cannon":
+				fail_text = _t("level_fail_cannon")
+			elif level_fail_reason == "picture_mistake":
+				fail_text = _t("level_fail_picture")
 			_text_local(-112, fail_text, 22, _a(C_CREAM, 0.80), false, 0, a)
 			_draw_overlay_block_button(Rect2(-200, 64, 400, 104), "ove_primary", "green", _t("play_again"), 30, C_DARK, a, 0)
 			_draw_overlay_block_button(Rect2(-115, 186, 230, 72), "ove_secondary", "dark", _t("to_tasks"), 22, C_CREAM, a, 4)
@@ -4911,6 +5022,12 @@ func _bot_potential(mask: int) -> float:
 func _bot_choose_move() -> Dictionary:
 	var best := {}
 	var best_score := -1.0e18
+	if level_type == "picture" and level_picture_strict:
+		if not hand.is_empty() and level_picture_step < level_picture_deck.size():
+			var expected: Vector2i = level_picture_deck[level_picture_step].anchor
+			if _can_place(hand[0], expected):
+				return {"idx": 0, "anchor": expected}
+		return {}
 	if level_type == "picture":
 		for i in 3:
 			if i >= hand.size() or hand_used[i]:
@@ -5012,6 +5129,9 @@ func _run_leveltest() -> void:
 
 func _level_rules_selftest() -> int:
 	var fails := 0
+	if _migrate_level_progress(20, 1) != 33 or _migrate_level_progress(17, 2) != 20 or _migrate_level_progress(30, 2) != 33 or _migrate_level_progress(17, 3) != 17:
+		fails += 1
+		print("LEVELRULES FAIL: progress migration")
 	var gem_index := -1
 	var boss_index := -1
 	var cannon_index := -1
@@ -5116,28 +5236,66 @@ func _level_rules_selftest() -> int:
 	game_over = false
 	_clear_overlay()
 	if picture_index >= 0:
+		# Each picture level has a fixed deck that covers exactly the empty cells.
+		for level_i in LEVEL_COUNT:
+			if str(_level_def(level_i).get("type", "")) != "picture":
+				continue
+			_start_run(level_i)
+			screen = Screen.GAME
+			if not level_picture_strict:
+				fails += 1
+				print("LEVELRULES FAIL: picture deck missing")
+				continue
+			var covered := 0
+			for entry in level_picture_deck:
+				var shape_index := int(entry.shape)
+				if shape_index < 0 or shape_index >= dealer.shapes.size():
+					fails += 1
+					print("LEVELRULES FAIL: picture deck shape")
+					continue
+				var deck_piece: Dictionary = dealer.shapes[shape_index]
+				var deck_mask := _placement_mask(deck_piece, entry.anchor)
+				if (board & deck_mask) != 0 or (covered & deck_mask) != 0:
+					fails += 1
+					print("LEVELRULES FAIL: picture deck overlap")
+				covered |= deck_mask
+			if not _mask_is_full(board | covered):
+				fails += 1
+				print("LEVELRULES FAIL: picture deck coverage")
+		# The first deck piece is the only accepted first move.
 		_start_run(picture_index)
 		screen = Screen.GAME
-		board = 0
-		colors.fill(-1)
-		for x in range(1, 8):
-			board |= 1 << x
-			colors[x] = 0
-		var pic_one: Dictionary = {}
-		for s in dealer.shapes:
-			if s.count == 1:
-				pic_one = s
+		var first_anchor: Vector2i = level_picture_deck[0].anchor
+		var first_board := board
+		_place_piece(0, first_anchor)
+		if board == first_board or level_picture_step != 1 or level_ending:
+			fails += 1
+			print("LEVELRULES FAIL: picture correct move")
+		# Dropping the active piece on any other valid spot loses immediately.
+		_start_run(picture_index)
+		screen = Screen.GAME
+		var expected_anchor: Vector2i = level_picture_deck[0].anchor
+		var wrong_anchor := Vector2i(-1, -1)
+		for mask in dealer.placements(hand[0], board):
+			var candidate_anchor := _anchor_from_mask(hand[0], mask)
+			if candidate_anchor.x >= 0 and candidate_anchor != expected_anchor:
+				wrong_anchor = candidate_anchor
 				break
-		hand = [pic_one, pic_one, pic_one]
-		hand_used = [false, false, true]
-		_place_piece(0, Vector2i(0, 0))
-		if (board & 0xFF) != 0xFF:
+		if wrong_anchor.x < 0:
 			fails += 1
-			print("LEVELRULES FAIL: picture line clear")
-		board = -1
-		if not _level_objective_complete():
-			fails += 1
-			print("LEVELRULES FAIL: picture objective")
+			print("LEVELRULES FAIL: picture wrong move missing")
+		else:
+			var wrong_board := board
+			_place_piece(0, wrong_anchor)
+			if not level_ending or level_end_win or level_end_reason != "picture_mistake" or board != wrong_board or level_picture_step != 0:
+				fails += 1
+				print("LEVELRULES FAIL: picture wrong move state")
+			_level_tick(1.0)
+			if not game_over or overlay_mode != "level_lose" or level_fail_reason != "picture_mistake":
+				fails += 1
+				print("LEVELRULES FAIL: picture wrong move overlay")
+			game_over = false
+			_clear_overlay()
 	print("LEVELRULES fails=%d" % fails)
 	return fails
 
@@ -5630,6 +5788,24 @@ func _setup_shot_state(args: PackedStringArray) -> void:
 			if bot_move.is_empty():
 				break
 			_place_piece(int(bot_move.idx), Vector2i(bot_move.anchor))
+		if level_type == "picture" and level_picture_strict:
+			if args.has("--picturehint") and not hand.is_empty():
+				drag_index = 0
+				drag_pick = Vector2.ZERO
+				var hint_anchor: Vector2i = level_picture_deck[level_picture_step].anchor
+				var hint_piece: Dictionary = hand[0]
+				var hint_center := BOARD_ORIGIN + Vector2(float(hint_anchor.x) + float(hint_piece.w) * 0.5, float(hint_anchor.y) + float(hint_piece.h) * 0.5) * BOARD_CELL
+				mouse_pos = hint_center + Vector2(0.0, _drag_lift(hint_piece))
+			if args.has("--picturewrong") and not hand.is_empty() and level_picture_step < level_picture_deck.size():
+				var expected_anchor: Vector2i = level_picture_deck[level_picture_step].anchor
+				var bad_anchor := Vector2i(-1, -1)
+				for mask in dealer.placements(hand[0], board):
+					var candidate_anchor := _anchor_from_mask(hand[0], mask)
+					if candidate_anchor.x >= 0 and candidate_anchor != expected_anchor:
+						bad_anchor = candidate_anchor
+						break
+				if bad_anchor.x >= 0:
+					_place_piece(0, bad_anchor)
 	if args.has("--demo") or args.has("--over") or args.has("--over2") or args.has("--fx") or args.has("--hover") or args.has("--fever") or args.has("--monsterevent") or args.has("--scorefx") or args.has("--reroll") or args.has("--traytest"):
 		screen = Screen.GAME
 		_start_run()

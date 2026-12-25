@@ -118,6 +118,49 @@ def make_revive():
     return s
 
 
+def make_boss_enter():
+    s = silence(1.9)
+    # Low rumbling build-up.
+    for i, f in enumerate([42.0, 55.0, 73.0, 92.0]):
+        mix(s, sweep(f, f * 0.70, 0.45, 0.28, 3.0), i * 0.15)
+    for i in range(7):
+        mix(s, noise(0.22, 0.18, 11), 0.10 + i * 0.14)
+    # Giant slam.
+    mix(s, sweep(115.0, 32.0, 0.75, 0.95, 2.2), 1.10)
+    mix(s, noise(0.55, 0.62, 7.0), 1.10)
+    mix(s, tone(82.0, 0.65, 0.38, attack=0.01, decay=3.0, wave_kind="triangle"), 1.12)
+    return s
+
+
+def make_boss_slam():
+    s = silence(0.65)
+    mix(s, sweep(120.0, 30.0, 0.55, 0.95, 3.0), 0.0)
+    mix(s, noise(0.35, 0.60, 10.0), 0.0)
+    mix(s, tone(60.0, 0.45, 0.32, attack=0.01, decay=4.0, wave_kind="triangle"), 0.0)
+    return s
+
+
+def make_boss_throw():
+    s = sweep(190.0, 75.0, 0.25, 0.55, 8.0)
+    mix(s, noise(0.16, 0.28, 24.0), 0.0)
+    return s
+
+
+def make_boss_hit():
+    s = silence(0.42)
+    mix(s, sweep(640.0, 110.0, 0.28, 0.55, 7.0), 0.0)
+    mix(s, noise(0.18, 0.34, 24.0), 0.0)
+    return s
+
+
+def make_cannon_fire():
+    s = silence(1.05)
+    mix(s, sweep(150.0, 28.0, 0.85, 1.0, 2.6), 0.0)
+    mix(s, noise(0.70, 0.72, 5.0), 0.0)
+    mix(s, tone(48.0, 0.65, 0.38, attack=0.01, decay=3.1, wave_kind="triangle"), 0.02)
+    return s
+
+
 def make_music():
     beat = 0.5
     total = 8.0
@@ -145,4 +188,9 @@ if __name__ == "__main__":
     write("combo", make_combo(), 0.9)
     write("gameover", make_gameover(), 0.9)
     write("revive", make_revive(), 0.9)
+    write("boss_enter", make_boss_enter(), 0.95)
+    write("boss_slam", make_boss_slam(), 0.95)
+    write("boss_throw", make_boss_throw(), 0.85)
+    write("boss_hit", make_boss_hit(), 0.85)
+    write("cannon_fire", make_cannon_fire(), 0.95)
     write("music", make_music(), 0.7)

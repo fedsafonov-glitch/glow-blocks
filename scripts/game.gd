@@ -31,6 +31,7 @@ const GEM_GOLD := 3
 const LEVEL_GRID_ORIGIN := Vector2(75, 238)
 const LEVEL_TILE_SIZE := Vector2(132, 146)
 const LEVEL_TILE_STEP := Vector2(146, 158)
+const BOSS_INTRO_DURATION := 2.3
 const GEM_CHARS := {"E": 0, "R": 1, "D": 2, "G": 3}
 const GEM_KEYS := ["gem_emerald", "gem_ruby", "gem_diamond", "gem_gold"]
 const BOSS_COLORS := {
@@ -330,8 +331,16 @@ var level_boss_throw: int = 1
 var level_boss_stun: int = 0
 var level_boss_hit_t: float = 0.0
 var level_boss_cast_t: float = 0.0
+var level_boss_active: bool = false
+var level_boss_intro_active: bool = false
+var level_boss_intro_t: float = 0.0
+var level_boss_intro_after: int = 3
+var level_boss_intro_moves: int = 0
+var level_boss_flyers: Array = []
+var level_boss_slam_done: bool = false
 var boss_cells: int = 0
 var boss_bombs: Array = []
+var boss_projectiles: Array = []
 var level_gem_pops: Array = []
 var level_ending: bool = false
 var level_end_win: bool = false
@@ -340,6 +349,8 @@ var level_end_delay: float = 0.0
 var level_cannon_fire_t: float = 0.0
 var level_fail_reason: String = ""
 var level_seed_override: int = 0
+var _base_position: Vector2 = Vector2.ZERO
+var _base_visible_rect: Rect2 = Rect2(0, 0, W, H)
 
 var dealer: DealerClass
 var board: int = 0
@@ -962,7 +973,7 @@ func _cycle_music_track(dir: int) -> void:
 	_sfx("pick")
 
 func _setup_audio() -> void:
-	for n in ["pick", "place", "clear", "combo", "gameover", "revive"]:
+	for n in ["pick", "place", "clear", "combo", "gameover", "revive", "boss_enter", "boss_slam", "boss_throw", "boss_hit", "cannon_fire"]:
 		var path := "res://assets/sounds/%s.%s" % [n, "ogg" if n == "place" else "wav"]
 		if n == "place" and not ResourceLoader.exists(path):
 			path = "res://assets/sounds/place.wav"
@@ -1100,8 +1111,16 @@ func _reset_level_state() -> void:
 	level_boss_stun = 0
 	level_boss_hit_t = 0.0
 	level_boss_cast_t = 0.0
+	level_boss_active = false
+	level_boss_intro_active = false
+	level_boss_intro_t = 0.0
+	level_boss_intro_after = 3
+	level_boss_intro_moves = 0
+	level_boss_flyers.clear()
+	level_boss_slam_done = false
 	boss_cells = 0
 	boss_bombs.clear()
+	boss_projectiles.clear()
 	level_gem_pops.clear()
 	level_ending = false
 	level_end_win = false
@@ -1156,6 +1175,7 @@ func _setup_level(index: int) -> void:
 		level_boss_color = str(boss.get("color", "blue"))
 		level_boss_throw = maxi(1, int(boss.get("throw", 1)))
 		level_boss_stun = 0
+		level_boss_intro_after = maxi(1, int(def.get("intro_after", 3)))
 	var seed_value := int(def.get("seed", 1000 + index))
 	if level_seed_override != 0:
 		seed_value = level_seed_override
@@ -1290,6 +1310,11 @@ func _place_piece(idx: int, anchor: Vector2i) -> void:
 	if hand_used[0] and hand_used[1] and hand_used[2]:
 		_new_hand()
 	if level_mode:
+		if level_type == "boss" and not level_boss_active and not level_boss_intro_active and not level_ending and not game_over:
+			level_boss_intro_moves += 1
+			if level_boss_intro_moves >= level_boss_intro_after:
+				_start_boss_intro()
+				return
 		_level_enemy_turn(lines)
 		if level_ending or game_over:
 			return
@@ -1313,11 +1338,12 @@ func _level_collect_gems(cells: Array) -> void:
 		level_gem_pops.append({"gem": g, "p": pos, "t": 0.0})
 
 func _level_damage_boss(lines: int, full: int) -> void:
-	if level_boss_hp <= 0:
+	if not level_boss_active or level_boss_hp <= 0:
 		return
 	level_boss_hp = maxi(0, level_boss_hp - lines)
 	level_boss_stun = maxi(level_boss_stun, lines)
 	level_boss_hit_t = 0.35
+	_sfx("boss_hit")
 	var centers: Array = []
 	for y in 8:
 		var row: int = 0xFF << (y * 8)
@@ -1358,25 +1384,91 @@ func _boss_throw_blocks(count: int) -> int:
 		colors[ci] = 0
 		boss_cells |= 1 << ci
 		cell_pop[ci] = 0.0
+		boss_projectiles.append({
+			"start": _level_boss_center(),
+			"target": BOARD_ORIGIN + Vector2(ci % 8 + 0.5, ci / 8 + 0.5) * BOARD_CELL,
+			"t": 0.0,
+			"dur": 0.24,
+		})
 		placed += 1
 	if placed > 0:
 		level_boss_cast_t = 0.45
-		_sfx("place")
+		_sfx("boss_throw")
 	return placed
 
 func _level_enemy_turn(lines: int) -> void:
 	if level_ending or game_over:
 		return
-	if level_type == "boss" and level_boss_hp > 0:
+	if level_type == "boss" and level_boss_active and level_boss_hp > 0:
 		if lines == 0:
 			if level_boss_stun > 0:
 				level_boss_stun -= 1
 			else:
 				_boss_throw_blocks(level_boss_throw)
 
+func _start_boss_intro() -> void:
+	if game_over or level_boss_active or level_boss_intro_active:
+		return
+	level_boss_intro_active = true
+	level_boss_intro_t = 0.0
+	level_boss_slam_done = false
+	level_boss_intro_moves = 0
+	drag_index = -1
+	callout = {}
+	level_boss_flyers.clear()
+	var shapes: Array = []
+	for i in hand.size():
+		shapes.append(hand[i])
+	for k in 5:
+		if dealer.shapes.is_empty():
+			break
+		shapes.append(dealer.shapes[randi_range(0, dealer.shapes.size() - 1)])
+	for i in shapes.size():
+		var shape: Dictionary = shapes[i]
+		var from_tray := i < hand.size()
+		var pos := Vector2(randf_range(150.0, 570.0), randf_range(330.0, 930.0))
+		var angle := randf_range(0.0, TAU)
+		var speed := randf_range(120.0, 360.0)
+		if from_tray:
+			pos = Vector2(SLOT_X[i], TRAY_Y)
+			angle = randf_range(-PI * 0.88, -PI * 0.12)
+			speed = randf_range(260.0, 560.0)
+		var cell := randf_range(30.0, 44.0) if int(shape.count) <= 4 else randf_range(24.0, 36.0)
+		level_boss_flyers.append({
+			"piece": shape,
+			"pos": pos,
+			"vel": Vector2(cos(angle), sin(angle)) * speed,
+			"rot": randf_range(-PI, PI),
+			"spin": randf_range(-3.2, 3.2),
+			"cell": cell,
+		})
+	hand_used = [true, true, true]
+	_sfx("boss_enter")
+	_vibrate(120)
+	shake = maxf(shake, 2.5)
+
+func _update_boss_flyers(delta: float) -> void:
+	var bounds := Rect2(70.0, 90.0, 580.0, 1000.0)
+	for f in level_boss_flyers:
+		var pos: Vector2 = f.pos
+		var vel: Vector2 = f.vel
+		vel.y += 140.0 * delta
+		pos += vel * delta
+		if pos.x < bounds.position.x and vel.x < 0.0:
+			vel.x = absf(vel.x)
+		elif pos.x > bounds.end.x and vel.x > 0.0:
+			vel.x = -absf(vel.x)
+		if pos.y < bounds.position.y and vel.y < 0.0:
+			vel.y = absf(vel.y)
+		elif pos.y > bounds.end.y and vel.y > 0.0:
+			vel.y = -absf(vel.y)
+		f.pos = pos
+		f.vel = vel
+		f.rot = float(f.rot) + float(f.spin) * delta
+
 func _level_objective_complete() -> bool:
 	if level_type == "boss":
-		return level_boss_hp <= 0
+		return level_boss_active and level_boss_hp <= 0
 	var has_target := false
 	for g in GEM_COUNT:
 		if int(level_targets[g]) <= 0:
@@ -1411,7 +1503,7 @@ func _level_cannon_fail() -> void:
 	level_gems.fill(-1)
 	level_cannon_fire_t = 0.0
 	shake = 4.0
-	_sfx("clear")
+	_sfx("cannon_fire")
 	_vibrate(45)
 	_level_begin_end(false, "cannon", 0.9)
 
@@ -1460,11 +1552,33 @@ func _level_tick(delta: float) -> void:
 		b.t = float(b.t) + delta
 		if float(b.t) >= float(b.dur):
 			boss_bombs.remove_at(i)
+	for i in range(boss_projectiles.size() - 1, -1, -1):
+		var proj: Dictionary = boss_projectiles[i]
+		proj.t = float(proj.t) + delta
+		if float(proj.t) >= float(proj.dur):
+			boss_projectiles.remove_at(i)
 	for i in range(level_gem_pops.size() - 1, -1, -1):
 		var gp: Dictionary = level_gem_pops[i]
 		gp.t = float(gp.t) + delta
 		if float(gp.t) >= 0.62:
 			level_gem_pops.remove_at(i)
+	if level_boss_intro_active:
+		level_boss_intro_t += delta
+		_update_boss_flyers(delta)
+		if not level_boss_slam_done and level_boss_intro_t >= 1.05:
+			level_boss_slam_done = true
+			_sfx("boss_slam")
+			_vibrate(220)
+			shake = maxf(shake, 5.5)
+		if level_boss_intro_t >= BOSS_INTRO_DURATION:
+			level_boss_intro_active = false
+			level_boss_intro_t = 0.0
+			level_boss_intro_moves = 0
+			level_boss_flyers.clear()
+			level_boss_active = true
+			_new_hand()
+			if not _any_piece_fits():
+				_level_begin_end(false, "no_moves", 0.05)
 	if level_ending and not game_over:
 		if level_end_reason == "cannon":
 			level_cannon_fire_t += delta
@@ -1735,6 +1849,8 @@ func _apply_mobile_layout() -> void:
 		_tray_hit_grow = 4.0
 		var half := 104.0
 		SLOT_X = [left + half, 360.0, right - half]
+	_base_position = position
+	_base_visible_rect = _visible_stage_rect
 
 func _is_mobile_layout() -> bool:
 	return OS.has_feature("mobile") or _force_mobile_layout
@@ -1929,7 +2045,7 @@ func _on_press(pos: Vector2) -> void:
 				_sfx("pick")
 				_open_repo()
 		return
-	if level_mode and level_ending:
+	if level_mode and (level_ending or level_boss_intro_active):
 		return
 	if overlay_mode != "":
 		if not game_over or overlay_t < 0.8:
@@ -2002,7 +2118,7 @@ func _on_release(pos: Vector2) -> void:
 		return
 	if screen != Screen.GAME or overlay_mode != "":
 		return
-	if level_mode and (level_ending or game_over):
+	if level_mode and (level_ending or game_over or level_boss_intro_active):
 		return
 	if fever_t > 0.0:
 		return
@@ -2487,6 +2603,21 @@ func _process(delta: float) -> void:
 	game_time += delta
 	bg_time += delta
 	_level_tick(delta)
+	var intro_amp := 0.0
+	if level_mode and level_boss_intro_active and screen == Screen.GAME:
+		var it := level_boss_intro_t
+		if it < 0.55:
+			intro_amp = 5.0 + 9.0 * (it / 0.55)
+		elif it < 1.25:
+			intro_amp = 14.0 + 8.0 * ((it - 0.55) / 0.7)
+		elif it < 2.05:
+			intro_amp = 22.0 * (1.0 - (it - 1.25) / 0.8)
+	if intro_amp > 0.05:
+		position = _base_position + Vector2(sin(bg_time * 75.0), cos(bg_time * 61.0)) * intro_amp
+		_visible_stage_rect = _base_visible_rect.grow(70.0)
+	else:
+		position = _base_position
+		_visible_stage_rect = _base_visible_rect
 	if _lang_fixed == "":
 		_lang_poll -= delta
 		if _lang_poll <= 0.0:
@@ -2916,7 +3047,7 @@ func _boss_block_color(cell_index: int) -> Color:
 	return _boss_color_for(level_boss_color, cell_index)
 
 func _level_boss_center() -> Vector2:
-	return Vector2(360.0, 152.0)
+	return Vector2(360.0, 142.0)
 
 func _draw_gem_icon(g: int, center: Vector2, size: float, alpha := 1.0) -> void:
 	if g < 0 or g >= gem_tex.size() or gem_tex[g] == null:
@@ -2949,31 +3080,144 @@ func _draw_gem_objectives(center_y: float, icon_size: float, text_size: int, gap
 		draw_string(font_bold, Vector2(x + icon_size + 4.0, center_y + text_size * 0.34), str(part.txt), HORIZONTAL_ALIGNMENT_LEFT, -1, text_size, col)
 		x += icon_size + 4.0 + float(part.w) + gap
 
-func _draw_boss_face(center: Vector2, block_size: float, gap: float, color_name: String, stunned: int, alpha := 1.0) -> void:
+func _draw_boss_block(rect: Rect2, col: Color) -> void:
+	draw_texture_rect(tex_white, rect, false, col)
+
+func _draw_boss_monster(center: Vector2, block_size: float, color_name: String, stunned: int, alpha := 1.0, animate := false) -> void:
+	var gap := maxf(1.2, block_size * 0.14)
 	var cols := 5
 	var rows := BOSS_FACE_ROWS.size()
 	var grid := Vector2(cols * block_size + (cols - 1) * gap, rows * block_size + (rows - 1) * gap)
 	var origin := center - grid * 0.5
 	var info := _boss_color_info(color_name)
-	var glow_col: Color = info.color
-	draw_circle(center, grid.x * 0.62, Color(glow_col.r, glow_col.g, glow_col.b, 0.10 * alpha))
+	var base_col: Color = info.color
+	var cast := 0.0
+	var hit := 0.0
+	if animate:
+		cast = clampf(level_boss_cast_t / 0.45, 0.0, 1.0)
+		hit = clampf(level_boss_hit_t / 0.35, 0.0, 1.0)
+	# Aura and a soft shadow under the creature.
+	draw_circle(center + Vector2(0, block_size * 0.35), grid.x * 0.80, Color(base_col.r, base_col.g, base_col.b, 0.075 * alpha))
+	draw_circle(center + Vector2(0, block_size * 2.1), grid.x * 0.95, Color(0, 0, 0, 0.18 * alpha))
+	if animate:
+		for k in 4:
+			var ang := bg_time * 1.05 + float(k) * PI * 0.5
+			var p := center + Vector2(cos(ang) * grid.x * 0.64, sin(ang) * grid.y * 0.52 - block_size * 0.55)
+			draw_circle(p, maxf(1.6, block_size * 0.055), Color(1.0, 0.86, 0.55, 0.34))
+	# Arms are behind the head.
+	var arm_sway := 0.0
+	var arm_drop := 0.0
+	if animate:
+		arm_sway = sin(bg_time * 2.4) * block_size * 0.05
+		if stunned > 0:
+			arm_drop = block_size * 0.38
+		elif cast > 0.0:
+			arm_drop = -sin(cast * PI) * block_size * 0.38
+	var arm_col := _boss_color_for(color_name, 71)
+	if hit > 0.0:
+		arm_col = arm_col.lerp(Color.WHITE, 0.45 * hit)
+	arm_col.a = alpha
+	for side_v in [-1.0, 1.0]:
+		var side: float = float(side_v)
+		var ax := center.x + side * (grid.x * 0.5 + block_size * 0.42)
+		var ay := center.y + block_size * 0.25 + arm_sway + arm_drop
+		_draw_boss_block(Rect2(ax - block_size * 0.5, ay - block_size * 0.5, block_size, block_size), arm_col)
+		_draw_boss_block(Rect2(ax - block_size * 0.45 + side * block_size * 0.28, ay + block_size * 0.65, block_size * 0.90, block_size * 0.90), arm_col)
+		var claw_col := Color(1.0, 0.93, 0.75, alpha)
+		for ci in 3:
+			var cw := block_size * 0.16
+			var cx := ax + side * block_size * 0.18 + float(ci - 1) * block_size * 0.23
+			draw_rect(Rect2(cx - cw * 0.5, ay + block_size * 1.30, cw, block_size * 0.25), claw_col)
+	# Horns.
+	var horn_col := base_col.lerp(Color(1.0, 0.90, 0.62), 0.55)
+	if hit > 0.0:
+		horn_col = horn_col.lerp(Color.WHITE, 0.5 * hit)
+	horn_col.a = alpha
+	var horn_edge := Color(0.06, 0.025, 0.015, alpha)
+	var left_horn := PackedVector2Array([
+		origin + Vector2(block_size * 0.20, block_size * 0.20),
+		origin + Vector2(-block_size * 0.48, -block_size * 0.85),
+		origin + Vector2(block_size * 0.90, -block_size * 0.05),
+	])
+	var right_horn := PackedVector2Array()
+	for p in left_horn:
+		right_horn.append(Vector2(center.x * 2.0 - p.x, p.y))
+	for horn in [left_horn, right_horn]:
+		draw_colored_polygon(horn, horn_col)
+		var outline := PackedVector2Array([horn[0], horn[1], horn[2], horn[0]])
+		draw_polyline(outline, horn_edge, maxf(1.5, block_size * 0.14), true)
+	# Dark rounded backing gives the face a readable silhouette.
+	var backing := StyleBoxFlat.new()
+	backing.bg_color = Color(0.065, 0.03, 0.02, 0.94 * alpha)
+	backing.set_corner_radius_all(block_size * 0.34)
+	draw_style_box(backing, Rect2(origin - Vector2(block_size * 0.16, block_size * 0.16), grid + Vector2(block_size * 0.32, block_size * 0.32)))
+	# Head built from blocks.
+	var eye_positions: Array = []
 	for y in rows:
 		var row := str(BOSS_FACE_ROWS[y])
 		for x in cols:
 			var ch := row.substr(x, 1)
 			if ch == "0":
 				continue
-			var col := Color(0.055, 0.028, 0.02, alpha)
+			var r := Rect2(origin + Vector2(x, y) * (block_size + gap), Vector2(block_size, block_size))
+			var cell_col := Color(0.055, 0.025, 0.02, alpha)
 			if ch == "2":
-				col = Color(1.0, 0.96, 0.86, alpha)
+				cell_col = Color(1.0, 0.96, 0.86, alpha)
+				eye_positions.append(r.get_center())
 			elif ch == "1":
-				col = _boss_color_for(color_name, y * cols + x)
-				col.a = alpha
-			draw_texture_rect(tex_white, Rect2(origin + Vector2(x, y) * (block_size + gap), Vector2(block_size, block_size)), false, col)
+				cell_col = _boss_color_for(color_name, y * cols + x)
+				if hit > 0.0:
+					cell_col = cell_col.lerp(Color.WHITE, 0.35 * hit)
+				cell_col.a = alpha
+			draw_texture_rect(tex_white, r, false, cell_col)
+	# Eyes, pupils, eyebrows.
+	var blink := animate and stunned == 0 and cast <= 0.1 and fmod(bg_time + 1.3, 4.6) < 0.14
+	var eye_dark := Color(0.055, 0.025, 0.02, alpha)
+	var inner_eye := block_size * 0.25
+	for ei in eye_positions.size():
+		var ep: Vector2 = eye_positions[ei]
+		if stunned > 0:
+			var xr := block_size * 0.20
+			draw_line(ep - Vector2(xr, xr), ep + Vector2(xr, xr), eye_dark, block_size * 0.13, true)
+			draw_line(ep + Vector2(-xr, xr), ep + Vector2(xr, -xr), eye_dark, block_size * 0.13, true)
+		elif blink:
+			draw_line(ep - Vector2(block_size * 0.28, 0), ep + Vector2(block_size * 0.28, 0), eye_dark, block_size * 0.11, true)
+		else:
+			var look := Vector2(sin(bg_time * 1.5 + float(ei) * 1.7) * block_size * 0.09, block_size * 0.10)
+			if cast > 0.0:
+				look = Vector2(0, block_size * (0.12 + 0.08 * cast))
+			draw_circle(ep + look, inner_eye, eye_dark)
+			draw_circle(ep + look - Vector2(block_size * 0.07, block_size * 0.07), block_size * 0.06, Color(1, 1, 1, alpha))
+			if cast > 0.0:
+				draw_circle(ep + look, inner_eye * 1.9, Color(1.0, 0.25, 0.15, 0.16 * cast))
+		if stunned == 0 and not blink:
+			var side := signf(ep.x - center.x)
+			if side == 0.0:
+				side = 1.0
+			var outer := ep + Vector2(side * block_size * 0.34, -block_size * 0.64)
+			var inner := ep + Vector2(-side * block_size * 0.27, -block_size * 0.50)
+			draw_line(outer, inner, eye_dark, block_size * 0.13, true)
+	# Mouth.
+	var mouth_rect := Rect2(origin + Vector2(1, 3) * (block_size + gap), Vector2(3 * block_size + 2 * gap, block_size))
+	if cast > 0.0:
+		mouth_rect.size.y += block_size * 0.22 * cast
+		mouth_rect.position.y -= block_size * 0.05 * cast
+	var mouth := StyleBoxFlat.new()
+	mouth.bg_color = Color(0.045, 0.018, 0.012, alpha)
+	mouth.set_corner_radius_all(block_size * 0.20)
+	draw_style_box(mouth, mouth_rect)
+	var tooth_col := Color(1.0, 0.94, 0.78, alpha)
+	var tooth_count := 4
+	var tooth_w := block_size * 0.22
+	var tooth_h := block_size * 0.19
+	for ti in tooth_count:
+		var tx := mouth_rect.position.x + mouth_rect.size.x * (float(ti) + 0.5) / float(tooth_count) - tooth_w * 0.5
+		draw_rect(Rect2(tx, mouth_rect.position.y + block_size * 0.04, tooth_w, tooth_h), tooth_col)
+		draw_rect(Rect2(tx, mouth_rect.end.y - block_size * 0.04 - tooth_h, tooth_w, tooth_h), tooth_col)
 	if stunned > 0:
 		for k in 3:
 			var ang := bg_time * 2.0 + float(k) * TAU / 3.0
-			_draw_emoji("💫", center + Vector2(cos(ang) * grid.x * 0.58, sin(ang) * grid.y * 0.32 - grid.y * 0.55), 18.0, 0.9)
+			_draw_emoji("💫", center + Vector2(cos(ang) * grid.x * 0.66, sin(ang) * grid.y * 0.30 - grid.y * 0.60), maxf(14.0, block_size * 0.9), 0.9)
 
 func _draw_level_back() -> void:
 	var h := float(hover_anim.get("level_back", 0.0))
@@ -2998,21 +3242,43 @@ func _draw_cannon_hud() -> void:
 	_draw_gem_objectives(196.0, 30.0, 20, 10.0)
 
 func _draw_boss_hud() -> void:
+	if not level_boss_active and not level_boss_intro_active:
+		return
+	var intro := level_boss_intro_active and not level_boss_active
+	var enter_k := 1.0
+	if intro:
+		enter_k = clampf((level_boss_intro_t - 0.55) / 0.65, 0.0, 1.0)
+		if enter_k <= 0.0:
+			return
 	var center := _level_boss_center()
 	var off := Vector2.ZERO
 	if level_boss_hit_t > 0.0:
-		off.x = sin(game_time * 65.0) * 5.0 * clampf(level_boss_hit_t / 0.35, 0.0, 1.0)
+		off.x = sin(game_time * 65.0) * 6.0 * clampf(level_boss_hit_t / 0.35, 0.0, 1.0)
 	if level_boss_cast_t > 0.0:
-		off.y = -sin(clampf(level_boss_cast_t / 0.45, 0.0, 1.0) * PI) * 5.0
-	_draw_boss_face(center + off, 16.5, 3.0, level_boss_color, level_boss_stun, 1.0)
+		off.y = -sin(clampf(level_boss_cast_t / 0.45, 0.0, 1.0) * PI) * 6.0
+	if intro:
+		var e := _ease_out_cubic(enter_k)
+		var dy := -170.0 * (1.0 - e)
+		var sc := 0.45 + 0.55 * e
+		draw_set_transform(center + off + Vector2(0, dy), 0.0, Vector2(sc, sc))
+		_draw_boss_monster(Vector2.ZERO, 23.0, level_boss_color, level_boss_stun, 1.0, true)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	else:
+		var draw_center := center + off
+		draw_center.y += sin(bg_time * 2.3) * 2.0
+		var boss_size := 23.0 * (1.0 + 0.012 * sin(bg_time * 3.1))
+		_draw_boss_monster(draw_center, boss_size, level_boss_color, level_boss_stun, 1.0, true)
 	if level_boss_stun > 0:
-		_text(HORIZONTAL_ALIGNMENT_LEFT, 88, -1, 132, _t("boss_stunned"), 16, SKINS[skin_index].accent, true, 0)
+		_text(HORIZONTAL_ALIGNMENT_LEFT, 88, -1, 120, _t("boss_stunned"), 17, SKINS[skin_index].accent, true, 0)
 	else:
 		var color_label := _t(str(_boss_color_info(level_boss_color).get("label", "color_blue")))
-		_text(HORIZONTAL_ALIGNMENT_LEFT, 88, -1, 132, "%s: %s" % [_t("level_type_boss"), color_label], 16, _a(C_CREAM, 0.48), false, 0)
-	var bar := Rect2(210, 194, 300, 12)
+		_text(HORIZONTAL_ALIGNMENT_LEFT, 88, -1, 120, "%s: %s" % [_t("level_type_boss"), color_label], 17, _a(C_CREAM, 0.55), false, 0)
+	var stats_a := 1.0 if level_boss_active else clampf((level_boss_intro_t - 1.0) / 0.3, 0.0, 1.0)
+	if stats_a <= 0.0:
+		return
+	var bar := Rect2(210, 198, 300, 12)
 	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0.10, 0.04, 0.03, 0.92)
+	bg.bg_color = Color(0.10, 0.04, 0.03, 0.92 * stats_a)
 	bg.set_corner_radius_all(6)
 	draw_style_box(bg, bar)
 	var ratio := clampf(float(level_boss_hp) / maxf(1.0, float(level_boss_max_hp)), 0.0, 1.0)
@@ -3022,20 +3288,59 @@ func _draw_boss_hud() -> void:
 		var fcol: Color = info.color
 		if bool(info.get("rainbow", false)):
 			fcol = Color.from_hsv(fposmod(bg_time * 0.18, 1.0), 0.66, 1.0, 1.0)
-		fill.bg_color = fcol
+		fill.bg_color = Color(fcol.r, fcol.g, fcol.b, stats_a)
 		fill.set_corner_radius_all(6)
 		draw_style_box(fill, Rect2(bar.position, Vector2(bar.size.x * ratio, bar.size.y)))
-	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 222, _t("boss_lines") % maxi(level_boss_hp, 0), 18, C_CREAM, true, 0)
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 227, _t("boss_lines") % maxi(level_boss_hp, 0), 18, _a(C_CREAM, stats_a), true, 0)
+
+func _draw_boss_prelude() -> void:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.045, 0.018, 0.035, 0.93)
+	sb.set_corner_radius_all(26)
+	sb.border_color = Color(0.48, 0.20, 0.72, 0.38)
+	sb.set_border_width_all(2)
+	sb.shadow_color = Color(0, 0, 0, 0.34)
+	sb.shadow_size = 14
+	sb.shadow_offset = Vector2(0, 8)
+	draw_style_box(sb, Rect2(56, 88, 608, 144))
+	for k in 5:
+		var cx := 160.0 + float(k) * 100.0 + sin(bg_time * 0.55 + float(k) * 1.3) * 32.0
+		var cy := 158.0 + sin(bg_time * 0.8 + float(k) * 1.1) * 12.0
+		draw_circle(Vector2(cx, cy), 56.0, Color(0.10, 0.038, 0.11, 0.62))
+	var center := Vector2(360.0, 160.0)
+	draw_circle(center, 58.0, Color(0.055, 0.018, 0.065, 0.82))
+	for k in 3:
+		var ang := bg_time * 0.70 + float(k) * TAU / 3.0
+		draw_arc(center, 30.0 + float(k) * 13.0, ang, ang + PI * 1.15, 24, Color(0.58, 0.25, 0.82, 0.26), 5.0, true)
+	draw_circle(center, 9.0 + 2.0 * sin(bg_time * 3.0), Color(0.70, 0.35, 0.95, 0.26))
 
 func _draw_level_hud() -> void:
 	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 58, _t("level") % (current_level + 1), 30, C_CREAM, true, 6)
+	if level_type == "boss":
+		if not level_boss_active and not level_boss_intro_active:
+			_draw_boss_prelude()
+			return
+		if level_boss_intro_active and level_boss_intro_t < 0.55:
+			_draw_boss_prelude()
+			return
+		var boss_sb := StyleBoxFlat.new()
+		boss_sb.bg_color = Color(0.075, 0.03, 0.025, 0.96)
+		boss_sb.set_corner_radius_all(26)
+		var boss_info := _boss_color_info(level_boss_color)
+		var bcol: Color = boss_info.color
+		boss_sb.border_color = Color(bcol.r, bcol.g, bcol.b, 0.55)
+		boss_sb.set_border_width_all(2)
+		boss_sb.shadow_color = Color(0, 0, 0, 0.34)
+		boss_sb.shadow_size = 14
+		boss_sb.shadow_offset = Vector2(0, 8)
+		draw_style_box(boss_sb, Rect2(56, 88, 608, 144))
+		_draw_boss_hud()
+		return
 	draw_style_box(_hud_sb, Rect2(60, 106, 600, 122))
 	if level_type == "gems":
 		_draw_gem_hud()
 	elif level_type == "cannon":
 		_draw_cannon_hud()
-	elif level_type == "boss":
-		_draw_boss_hud()
 
 func _draw_level_effects() -> void:
 	for gp in level_gem_pops:
@@ -3051,6 +3356,42 @@ func _draw_level_effects() -> void:
 		var pos: Vector2 = Vector2(b.start).lerp(target, e)
 		pos.y -= sin(e * PI) * 150.0
 		_draw_emoji("💣", pos, 34, 1.0, 1.0, 0.0)
+	for proj in boss_projectiles:
+		var p := clampf(float(proj.t) / maxf(float(proj.dur), 0.001), 0.0, 1.0)
+		var e := _ease_out_cubic(p)
+		var pos: Vector2 = Vector2(proj.start).lerp(Vector2(proj.target), e)
+		pos.y -= sin(e * PI) * 95.0
+		var sz := 34.0 * (1.0 - 0.18 * p)
+		var pcol := _boss_color_for(level_boss_color, 0)
+		draw_circle(pos + Vector2(0, 3), sz * 0.62, Color(0, 0, 0, 0.18))
+		draw_texture_rect(tex_white, Rect2(pos - Vector2(sz, sz) * 0.5, Vector2(sz, sz)), false, pcol)
+
+func _draw_boss_flyers() -> void:
+	if level_boss_flyers.is_empty():
+		return
+	var fade := 1.0
+	if level_boss_intro_active:
+		fade = clampf((BOSS_INTRO_DURATION - level_boss_intro_t) / 0.35, 0.0, 1.0)
+	for f in level_boss_flyers:
+		var piece: Dictionary = f.piece
+		draw_set_transform(f.pos, float(f.rot), Vector2.ONE)
+		_draw_piece(piece, Vector2.ZERO, float(f.cell), fade)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+func _draw_boss_intro_flash() -> void:
+	if not level_mode or not level_boss_intro_active or screen != Screen.GAME:
+		return
+	var t := level_boss_intro_t
+	var a := 0.0
+	if t < 0.18:
+		a = (1.0 - t / 0.18) * 0.34
+	if t >= 0.95 and t < 1.35:
+		a = maxf(a, (1.0 - absf(t - 1.15) / 0.20) * 0.42)
+	if a > 0.0:
+		draw_rect(Rect2(-160, -160, W + 320, H + 320), Color(1.0, 0.90, 0.74, a))
+	if t >= 1.05 and t < 1.60:
+		var p := (t - 1.05) / 0.55
+		draw_arc(_level_boss_center(), 78.0 + 235.0 * p, 0.0, TAU, 64, Color(1.0, 0.83, 0.5, (1.0 - p) * 0.62), 7.0)
 
 func _draw_level_tile(index: int) -> void:
 	var rect := _level_tile_rect(index)
@@ -3094,7 +3435,7 @@ func _draw_level_tile(index: int) -> void:
 		var tp := str(def.get("type", "gems"))
 		if tp == "boss":
 			var boss: Dictionary = def.get("boss", {})
-			_draw_boss_face(Vector2(center_x, rect.position.y + 91), 8.0, 2.0, str(boss.get("color", "blue")), 0, 1.0)
+			_draw_boss_monster(Vector2(center_x, rect.position.y + 91), 9.0, str(boss.get("color", "blue")), 0, 1.0, false)
 		elif tp == "cannon":
 			draw_texture_rect(tex_cannon, Rect2(center_x - 39.0, rect.position.y + 62.0, 78.0, 58.0), false)
 		else:
@@ -3274,6 +3615,8 @@ func _draw_game() -> void:
 		draw_set_transform(c.p, float(c.rot), Vector2.ONE)
 		draw_texture_rect(skin_tex[sid][int(c.ci) % COLOR_COUNT], Rect2(-size * 0.5, -size * 0.5, size, size), false, Color(1, 1, 1, alpha))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if level_mode:
+		_draw_boss_flyers()
 	if fever_t > 0.0:
 		_draw_fever_pieces(clampf(fever_t / 0.5, 0.0, 1.0))
 	if level_mode:
@@ -3281,6 +3624,7 @@ func _draw_game() -> void:
 		_draw_level_hud()
 		_draw_gear()
 		_draw_level_effects()
+		_draw_boss_intro_flash()
 	else:
 		_draw_best_badge()
 		_draw_undo_button()
@@ -3667,6 +4011,9 @@ func _simulate_level(index: int) -> Dictionary:
 			return {"win": level_end_win, "reason": level_end_reason, "steps": step}
 		if game_over:
 			return {"win": overlay_mode == "level_win", "reason": overlay_mode, "steps": step}
+		if level_boss_intro_active:
+			_level_tick(0.5)
+			continue
 		var move := _bot_choose_move()
 		if move.is_empty():
 			return {"win": false, "reason": "no_move", "steps": step}
@@ -3687,8 +4034,19 @@ func _run_leveltest() -> void:
 
 func _level_rules_selftest() -> int:
 	var fails := 0
+	var gem_index := -1
+	var boss_index := -1
+	var cannon_index := -1
+	for i in LEVEL_COUNT:
+		var tp := str(_level_def(i).get("type", ""))
+		if tp == "gems" and gem_index < 0:
+			gem_index = i
+		elif tp == "boss" and boss_index < 0:
+			boss_index = i
+		elif tp == "cannon" and cannon_index < 0:
+			cannon_index = i
 	# A gem is credited only when a cleared-line cell containing it is passed in.
-	_start_run(0)
+	_start_run(gem_index)
 	var gem_cell := -1
 	for i in 64:
 		if int(level_gems[i]) >= 0:
@@ -3704,7 +4062,7 @@ func _level_rules_selftest() -> int:
 		print("LEVELRULES FAIL: no gem on level 1")
 	# Completing a level updates and unlocks the next one.
 	level_progress = 0
-	_start_run(0)
+	_start_run(gem_index)
 	_level_win()
 	if level_progress != 1 or overlay_mode != "level_win":
 		fails += 1
@@ -3712,13 +4070,15 @@ func _level_rules_selftest() -> int:
 	game_over = false
 	_clear_overlay()
 	# Boss damage also stuns and drops bombs.
-	_start_run(3)
+	_start_run(boss_index)
+	level_boss_active = true
 	var hp_before := level_boss_hp
 	_level_damage_boss(2, 0xFF)
 	if level_boss_hp != hp_before - 2 or level_boss_stun < 2 or boss_bombs.is_empty():
 		fails += 1
 		print("LEVELRULES FAIL: boss damage")
-	_start_run(3)
+	_start_run(boss_index)
+	level_boss_active = true
 	board = 0
 	colors.fill(-1)
 	boss_cells = 0
@@ -3727,7 +4087,8 @@ func _level_rules_selftest() -> int:
 	if boss_cells == 0:
 		fails += 1
 		print("LEVELRULES FAIL: boss throw")
-	_start_run(3)
+	_start_run(boss_index)
+	level_boss_active = true
 	board = 0
 	colors.fill(-1)
 	boss_cells = 0
@@ -3737,7 +4098,7 @@ func _level_rules_selftest() -> int:
 		fails += 1
 		print("LEVELRULES FAIL: boss stun")
 	# A non-line cannon placement spends exactly one move.
-	_start_run(4)
+	_start_run(cannon_index)
 	screen = Screen.GAME
 	var moves_before := level_moves
 	var placed_no_line := false
@@ -3761,7 +4122,7 @@ func _level_rules_selftest() -> int:
 		fails += 1
 		print("LEVELRULES FAIL: cannon move cost")
 	# Running out of moves fires the cannon and loses the level.
-	_start_run(4)
+	_start_run(cannon_index)
 	screen = Screen.GAME
 	_level_cannon_fail()
 	if not level_ending or board != 0:
@@ -4323,11 +4684,18 @@ func _setup_shot_state(args: PackedStringArray) -> void:
 	if shot_level >= 0:
 		if args.has("--levelwin"):
 			_level_win()
-		elif args.has("--levelbossthrow"):
+		if args.has("--levelbossintro"):
+			_start_boss_intro()
+		if args.has("--levelbossactive"):
+			level_boss_active = true
+			level_boss_intro_active = false
+			level_boss_intro_t = 0.0
+			level_boss_flyers.clear()
+		if args.has("--levelbossthrow"):
 			_boss_throw_blocks(level_boss_throw)
-		elif args.has("--levelcannonfire"):
+		if args.has("--levelcannonfire"):
 			_level_cannon_fail()
-		elif args.has("--levellose"):
+		if args.has("--levellose"):
 			_level_fail("cannon" if level_type == "cannon" else "no_moves")
 
 func _auto_shot() -> void:

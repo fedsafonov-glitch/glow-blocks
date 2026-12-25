@@ -220,7 +220,7 @@ const LOCALE_TEXT := {
 		"level_win_cannon": "All emeralds collected",
 		"level_win_picture": "Picture complete",
 		"level_fail_cannon": "The cannon destroyed the board",
-		"level_fail_picture": "The piece was placed in the wrong spot",
+		"level_fail_picture": "Wrong piece or wrong spot",
 		"level_picture_hint": "FINISH THE PICTURE",
 		"picture_cells_left": "CELLS LEFT: %d · DECK: %d",
 		"next_level": "NEXT LEVEL",
@@ -347,7 +347,7 @@ const LOCALE_TEXT := {
 		"level_win_cannon": "Все изумруды собраны",
 		"level_win_picture": "Рисунок завершён",
 		"level_fail_cannon": "Пушка разнесла доску",
-		"level_fail_picture": "Фигура поставлена не туда",
+		"level_fail_picture": "Не та фигура или не её место",
 		"level_picture_hint": "ДОРИСУЙТЕ КАРТИНКУ",
 		"picture_cells_left": "ОСТАЛОСЬ КЛЕТОК: %d · КОЛОДА: %d",
 		"next_level": "СЛЕДУЮЩИЙ УРОВЕНЬ",
@@ -396,7 +396,6 @@ var level_type: String = ""
 var level_picture_fill: int = 0
 var level_picture_strict: bool = false
 var level_picture_deck: Array = []
-var level_picture_step: int = 0
 var level_picture_wrong_mask: int = 0
 var level_gems: Array = []
 var level_targets: Array = [0, 0, 0, 0]
@@ -1252,7 +1251,6 @@ func _reset_level_state() -> void:
 	level_picture_fill = 0
 	level_picture_strict = false
 	level_picture_deck.clear()
-	level_picture_step = 0
 	level_picture_wrong_mask = 0
 	level_gems.clear()
 	level_gems.resize(64)
@@ -1360,14 +1358,14 @@ func _setup_level(index: int) -> void:
 func _new_hand() -> void:
 	if level_mode and level_type == "picture" and level_picture_strict:
 		hand.clear()
-		hand_used = [false, false, false]
-		for k in 3:
-			var deck_index := level_picture_step + k
-			if deck_index >= level_picture_deck.size():
-				break
-			var queued: Dictionary = dealer.shapes[int(level_picture_deck[deck_index].shape)].duplicate()
+		hand_used = []
+		for entry in level_picture_deck:
+			var shape_index := int(entry.shape)
+			var queued: Dictionary = dealer.shapes[shape_index].duplicate()
 			queued.ci = level_picture_fill
+			queued.deck_shape = shape_index
 			hand.append(queued)
+			hand_used.append(false)
 		wave_t = 0.0
 		return
 	if level_mode and level_type == "picture":
@@ -1448,12 +1446,18 @@ func _can_place(piece: Dictionary, anchor: Vector2i) -> bool:
 	return (board & _placement_mask(piece, anchor)) == 0
 
 func _any_piece_fits() -> bool:
-	for i in 3:
-		if i >= hand.size():
-			continue
+	for i in hand.size():
 		if not hand_used[i] and dealer.can_place(hand[i], board):
 			return true
 	return false
+
+func _all_hand_used() -> bool:
+	if hand_used.is_empty():
+		return false
+	for used in hand_used:
+		if not used:
+			return false
+	return true
 
 func _add_score(n: int) -> void:
 	score += n
@@ -1467,12 +1471,17 @@ func _place_piece(idx: int, anchor: Vector2i) -> void:
 	var piece: Dictionary = hand[idx]
 	if not _can_place(piece, anchor):
 		return
+	var match_index := -1
 	if level_mode and level_type == "picture" and level_picture_strict:
-		var wrong: bool = idx != 0 or level_picture_step >= level_picture_deck.size()
-		if not wrong:
-			var expected_anchor: Vector2i = level_picture_deck[level_picture_step].anchor
-			wrong = anchor != expected_anchor
-		if wrong:
+		var piece_shape := int(piece.get("deck_shape", -1))
+		var next_shape := int(level_picture_deck[0].shape) if not level_picture_deck.is_empty() else -1
+		if piece_shape == next_shape:
+			for deck_i in level_picture_deck.size():
+				var entry: Dictionary = level_picture_deck[deck_i]
+				if int(entry.shape) == piece_shape and Vector2i(entry.anchor) == anchor:
+					match_index = deck_i
+					break
+		if match_index < 0:
 			_picture_mistake(piece, anchor)
 			return
 	var mask := _placement_mask(piece, anchor)
@@ -1483,7 +1492,7 @@ func _place_piece(idx: int, anchor: Vector2i) -> void:
 	board |= mask
 	hand_used[idx] = true
 	if level_mode and level_type == "picture" and level_picture_strict:
-		level_picture_step += 1
+		level_picture_deck.remove_at(match_index)
 	_add_score(int(piece.count))
 	_sfx("place")
 	_vibrate(6)
@@ -1542,17 +1551,19 @@ func _place_piece(idx: int, anchor: Vector2i) -> void:
 			_level_cannon_fail()
 		if level_ending or game_over:
 			return
-	if hand_used[0] and hand_used[1] and hand_used[2]:
-		_new_hand()
 	if level_mode and level_type == "picture":
 		if level_picture_strict:
 			_new_hand()
 			return
+		if _all_hand_used():
+			_new_hand()
 		for attempt in 12:
 			if _any_piece_fits():
 				break
 			_new_hand()
 		return
+	if _all_hand_used():
+		_new_hand()
 	if level_mode:
 		if level_type == "boss" and not level_boss_active and not level_boss_intro_active and not level_ending and not game_over:
 			level_boss_intro_moves += 1
@@ -2396,9 +2407,30 @@ func _drag_lift(piece: Dictionary) -> float:
 
 func _tray_cell_for_hand(pieces: Array) -> float:
 	var cell := TRAY_CELL
+	var slot_width := TRAY_SLOT_WIDTH
+	if level_mode and level_type == "picture" and level_picture_strict:
+		if pieces.size() >= 4:
+			slot_width = 150.0
+		elif pieces.size() == 3:
+			slot_width = 180.0
 	for piece in pieces:
-		cell = minf(cell, minf(TRAY_SLOT_WIDTH / maxf(float(piece.w), 1.0), TRAY_MAX_HEIGHT / maxf(float(piece.h), 1.0)))
+		cell = minf(cell, minf(slot_width / maxf(float(piece.w), 1.0), TRAY_MAX_HEIGHT / maxf(float(piece.h), 1.0)))
 	return cell
+
+func _hand_slot_x(index: int) -> float:
+	if level_mode and level_type == "picture" and level_picture_strict:
+		var n := maxi(hand.size(), 1)
+		if n <= 1:
+			return 360.0
+		var spacing := 192.0
+		if n == 2:
+			spacing = 230.0
+		elif n >= 4:
+			spacing = 166.0
+		return 360.0 + (float(index) - float(n - 1) * 0.5) * spacing
+	if index < SLOT_X.size():
+		return SLOT_X[index]
+	return SLOT_X[SLOT_X.size() - 1]
 
 func _play_pressed() -> void:
 	_sfx("pick")
@@ -2636,14 +2668,11 @@ func _on_press(pos: Vector2) -> void:
 		return
 	if drag_index >= 0:
 		return
-	var picture_queue := level_mode and level_type == "picture" and level_picture_strict
-	for i in 3:
-		if picture_queue and i != 0:
-			continue
-		if hand_used[i] or i >= hand.size():
+	for i in hand.size():
+		if hand_used[i]:
 			continue
 		var p: Dictionary = hand[i]
-		var center := Vector2(SLOT_X[i], TRAY_Y)
+		var center := Vector2(_hand_slot_x(i), TRAY_Y)
 		var cell := _tray_cell_for_hand(hand)
 		var rect := Rect2(center - Vector2(p.w, p.h) * cell * 0.5, Vector2(p.w, p.h) * cell).grow(_tray_hit_grow)
 		if rect.has_point(pos):
@@ -4229,7 +4258,7 @@ func _draw_picture_hud() -> void:
 	var def := _level_def(current_level)
 	_draw_picture_icon(def, Vector2(122.0, 167.0), 8.0, 1.0)
 	_text(HORIZONTAL_ALIGNMENT_LEFT, 180, -1, 164, _t("level_picture_hint"), 24, C_CREAM, true, 0)
-	_text(HORIZONTAL_ALIGNMENT_LEFT, 180, -1, 198, _t("picture_cells_left") % [_empty_cell_count(), maxi(0, level_picture_deck.size() - level_picture_step)], 18, _a(C_CREAM, 0.70), false, 0)
+	_text(HORIZONTAL_ALIGNMENT_LEFT, 180, -1, 198, _t("picture_cells_left") % [_empty_cell_count(), level_picture_deck.size()], 18, _a(C_CREAM, 0.70), false, 0)
 
 func _draw_picture_mistake(boff: Vector2) -> void:
 	if level_picture_wrong_mask == 0:
@@ -4620,8 +4649,8 @@ func _draw_game() -> void:
 			_draw_piece(p, Vector2.ZERO, _tray_cell_for_hand(hand), raw)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	elif not monster_event_active:
-		for i in 3:
-			if hand_used[i] or i >= hand.size() or drag_index == i:
+		for i in hand.size():
+			if hand_used[i] or drag_index == i:
 				continue
 			var p: Dictionary = hand[i]
 			var wd := i * 0.07
@@ -4629,13 +4658,10 @@ func _draw_game() -> void:
 			if wp <= 0.0:
 				continue
 			var we := _ease_out_cubic(wp)
-			var center := Vector2(SLOT_X[i], TRAY_Y + (1.0 - we) * 44.0)
+			var center := Vector2(_hand_slot_x(i), TRAY_Y + (1.0 - we) * 44.0)
 			var ws := 0.82 + 0.18 * we
-			var active_piece := not (level_mode and level_type == "picture" and level_picture_strict) or i == 0
-			var piece_alpha := we if active_piece else we * 0.34
-			var piece_scale := ws if active_piece else ws * 0.84
-			draw_set_transform(center, 0.0, Vector2(piece_scale, piece_scale))
-			_draw_piece(p, Vector2.ZERO, _tray_cell_for_hand(hand), piece_alpha)
+			draw_set_transform(center, 0.0, Vector2(ws, ws))
+			_draw_piece(p, Vector2.ZERO, _tray_cell_for_hand(hand), we)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if drag_index >= 0 and drag_index < hand.size():
 		var p: Dictionary = hand[drag_index]
@@ -4643,23 +4669,15 @@ func _draw_game() -> void:
 		var anchor := _drag_anchor(p, center)
 		if _can_place(p, anchor):
 			var full := _full_lines(board | _placement_mask(p, anchor))
-			var picture_queue := level_mode and level_type == "picture" and level_picture_strict
-			var expected_anchor := Vector2i(-1, -1)
-			if picture_queue and level_picture_step < level_picture_deck.size():
-				expected_anchor = level_picture_deck[level_picture_step].anchor
+			var picture_level := level_mode and level_type == "picture"
 			for c in p.cells:
 				var r := Rect2(BOARD_ORIGIN + Vector2(anchor.x + c.x, anchor.y + c.y) * BOARD_CELL + boff, Vector2(BOARD_CELL, BOARD_CELL)).grow(-1)
-				if picture_queue:
-					var correct := anchor == expected_anchor
-					var hint := Color(0.40, 1.0, 0.52, 0.46) if correct else Color(1.0, 0.22, 0.18, 0.52)
-					draw_texture_rect(tex_white, r, false, hint)
-					draw_rect(r.grow(-3.0), Color(hint.r, hint.g, hint.b, 0.80), false, 2.5)
-				elif level_mode and level_type == "picture":
+				if picture_level:
 					var pcol: Color = PICTURE_COLORS[clampi(int(p.ci), 0, PICTURE_COLOR_COUNT - 1)]
 					draw_texture_rect(tex_white, r, false, Color(pcol.r, pcol.g, pcol.b, 0.38))
 				else:
 					draw_texture_rect(skin_tex[sid][int(p.ci) % COLOR_COUNT], r, false, Color(1, 1, 1, 0.38))
-			if full != 0 and not picture_queue:
+			if full != 0 and not picture_level:
 				_draw_rainbow_line(full, boff, game_time)
 		draw_set_transform(center, 0.0, Vector2(1.06, 1.06))
 		_draw_piece(p, Vector2.ZERO, BOARD_CELL, 1.0)
@@ -5023,14 +5041,19 @@ func _bot_choose_move() -> Dictionary:
 	var best := {}
 	var best_score := -1.0e18
 	if level_type == "picture" and level_picture_strict:
-		if not hand.is_empty() and level_picture_step < level_picture_deck.size():
-			var expected: Vector2i = level_picture_deck[level_picture_step].anchor
-			if _can_place(hand[0], expected):
-				return {"idx": 0, "anchor": expected}
+		if not hand.is_empty() and not level_picture_deck.is_empty():
+			var entry: Dictionary = level_picture_deck[0]
+			var shape_index := int(entry.shape)
+			var target_anchor: Vector2i = entry.anchor
+			for i in hand.size():
+				if hand_used[i]:
+					continue
+				if int(hand[i].get("deck_shape", -1)) == shape_index and _can_place(hand[i], target_anchor):
+					return {"idx": i, "anchor": target_anchor}
 		return {}
 	if level_type == "picture":
-		for i in 3:
-			if i >= hand.size() or hand_used[i]:
+		for i in hand.size():
+			if hand_used[i]:
 				continue
 			var piece: Dictionary = hand[i]
 			for mask in dealer.placements(piece, board):
@@ -5045,8 +5068,8 @@ func _bot_choose_move() -> Dictionary:
 					best_score = score
 					best = {"idx": i, "anchor": anchor}
 		return best
-	for i in 3:
-		if i >= hand.size() or hand_used[i]:
+	for i in hand.size():
+		if hand_used[i]:
 			continue
 		var piece: Dictionary = hand[i]
 		for mask in dealer.placements(piece, board):
@@ -5246,6 +5269,15 @@ func _level_rules_selftest() -> int:
 				fails += 1
 				print("LEVELRULES FAIL: picture deck missing")
 				continue
+			if hand.size() != level_picture_deck.size():
+				fails += 1
+				print("LEVELRULES FAIL: picture hand size")
+			for i in hand.size():
+				_on_press(Vector2(_hand_slot_x(i), TRAY_Y))
+				if drag_index != i:
+					fails += 1
+					print("LEVELRULES FAIL: picture piece not selectable")
+				drag_index = -1
 			var covered := 0
 			for entry in level_picture_deck:
 				var shape_index := int(entry.shape)
@@ -5262,32 +5294,87 @@ func _level_rules_selftest() -> int:
 			if not _mask_is_full(board | covered):
 				fails += 1
 				print("LEVELRULES FAIL: picture deck coverage")
-		# The first deck piece is the only accepted first move.
+		# Any remaining piece can be placed, but only at its own target.
 		_start_run(picture_index)
 		screen = Screen.GAME
-		var first_anchor: Vector2i = level_picture_deck[0].anchor
-		var first_board := board
-		_place_piece(0, first_anchor)
-		if board == first_board or level_picture_step != 1 or level_ending:
-			fails += 1
-			print("LEVELRULES FAIL: picture correct move")
-		# Dropping the active piece on any other valid spot loses immediately.
-		_start_run(picture_index)
-		screen = Screen.GAME
-		var expected_anchor: Vector2i = level_picture_deck[0].anchor
-		var wrong_anchor := Vector2i(-1, -1)
-		for mask in dealer.placements(hand[0], board):
-			var candidate_anchor := _anchor_from_mask(hand[0], mask)
-			if candidate_anchor.x >= 0 and candidate_anchor != expected_anchor:
-				wrong_anchor = candidate_anchor
+		var first_entry: Dictionary = level_picture_deck[0]
+		var first_shape := int(first_entry.shape)
+		var first_idx := -1
+		for i in hand.size():
+			if not hand_used[i] and int(hand[i].get("deck_shape", -1)) == first_shape:
+				first_idx = i
 				break
-		if wrong_anchor.x < 0:
+		var first_anchor: Vector2i = first_entry.anchor
+		var first_board := board
+		var first_deck_size := level_picture_deck.size()
+		if first_idx < 0:
+			fails += 1
+			print("LEVELRULES FAIL: picture hand missing shape")
+		else:
+			_place_piece(first_idx, first_anchor)
+			if board == first_board or level_ending or level_picture_deck.size() != first_deck_size - 1:
+				fails += 1
+				print("LEVELRULES FAIL: picture correct move")
+		# Choosing a piece other than the next deck entry loses, even in its own spot.
+		_start_run(picture_index)
+		screen = Screen.GAME
+		var next_shape := int(level_picture_deck[0].shape)
+		var wrong_piece_idx := -1
+		var wrong_piece_anchor := Vector2i(-1, -1)
+		for i in hand.size():
+			var hand_shape := int(hand[i].get("deck_shape", -1))
+			if hand_shape == next_shape:
+				continue
+			for entry in level_picture_deck:
+				if int(entry.shape) == hand_shape:
+					wrong_piece_idx = i
+					wrong_piece_anchor = entry.anchor
+					break
+			if wrong_piece_idx >= 0:
+				break
+		if wrong_piece_idx >= 0:
+			var order_board := board
+			var order_deck_size := level_picture_deck.size()
+			_place_piece(wrong_piece_idx, wrong_piece_anchor)
+			if not level_ending or level_end_win or level_end_reason != "picture_mistake" or board != order_board or level_picture_deck.size() != order_deck_size:
+				fails += 1
+				print("LEVELRULES FAIL: picture order choice")
+		else:
+			fails += 1
+			print("LEVELRULES FAIL: picture order case missing")
+		# A valid placement at a spot that is not a target loses immediately.
+		_start_run(picture_index)
+		screen = Screen.GAME
+		var wrong_idx := -1
+		var wrong_anchor := Vector2i(-1, -1)
+		var wrong_next_shape := int(level_picture_deck[0].shape)
+		for i in hand.size():
+			var hand_shape := int(hand[i].get("deck_shape", -1))
+			if hand_shape != wrong_next_shape:
+				continue
+			for mask in dealer.placements(hand[i], board):
+				var candidate_anchor := _anchor_from_mask(hand[i], mask)
+				if candidate_anchor.x < 0:
+					continue
+				var is_target := false
+				for entry in level_picture_deck:
+					if int(entry.shape) == hand_shape and Vector2i(entry.anchor) == candidate_anchor:
+						is_target = true
+						break
+				if not is_target:
+					wrong_idx = i
+					wrong_anchor = candidate_anchor
+					break
+			if wrong_idx >= 0:
+				break
+		if wrong_idx < 0:
 			fails += 1
 			print("LEVELRULES FAIL: picture wrong move missing")
 		else:
 			var wrong_board := board
-			_place_piece(0, wrong_anchor)
-			if not level_ending or level_end_win or level_end_reason != "picture_mistake" or board != wrong_board or level_picture_step != 0:
+			var wrong_deck_size := level_picture_deck.size()
+			_place_piece(wrong_idx, wrong_anchor)
+			if not level_ending or level_end_win or level_end_reason != "picture_mistake" or board != wrong_board or level_picture_deck.size() != wrong_deck_size:
 				fails += 1
 				print("LEVELRULES FAIL: picture wrong move state")
 			_level_tick(1.0)
@@ -5789,23 +5876,28 @@ func _setup_shot_state(args: PackedStringArray) -> void:
 				break
 			_place_piece(int(bot_move.idx), Vector2i(bot_move.anchor))
 		if level_type == "picture" and level_picture_strict:
-			if args.has("--picturehint") and not hand.is_empty():
-				drag_index = 0
-				drag_pick = Vector2.ZERO
-				var hint_anchor: Vector2i = level_picture_deck[level_picture_step].anchor
-				var hint_piece: Dictionary = hand[0]
-				var hint_center := BOARD_ORIGIN + Vector2(float(hint_anchor.x) + float(hint_piece.w) * 0.5, float(hint_anchor.y) + float(hint_piece.h) * 0.5) * BOARD_CELL
-				mouse_pos = hint_center + Vector2(0.0, _drag_lift(hint_piece))
-			if args.has("--picturewrong") and not hand.is_empty() and level_picture_step < level_picture_deck.size():
-				var expected_anchor: Vector2i = level_picture_deck[level_picture_step].anchor
+			if args.has("--picturewrong") and not hand.is_empty():
+				var bad_idx := -1
 				var bad_anchor := Vector2i(-1, -1)
-				for mask in dealer.placements(hand[0], board):
-					var candidate_anchor := _anchor_from_mask(hand[0], mask)
-					if candidate_anchor.x >= 0 and candidate_anchor != expected_anchor:
-						bad_anchor = candidate_anchor
+				for i in hand.size():
+					var hand_shape := int(hand[i].get("deck_shape", -1))
+					for mask in dealer.placements(hand[i], board):
+						var candidate_anchor := _anchor_from_mask(hand[i], mask)
+						if candidate_anchor.x < 0:
+							continue
+						var is_target := false
+						for entry in level_picture_deck:
+							if int(entry.shape) == hand_shape and Vector2i(entry.anchor) == candidate_anchor:
+								is_target = true
+								break
+						if not is_target:
+							bad_idx = i
+							bad_anchor = candidate_anchor
+							break
+					if bad_idx >= 0:
 						break
-				if bad_anchor.x >= 0:
-					_place_piece(0, bad_anchor)
+				if bad_idx >= 0:
+					_place_piece(bad_idx, bad_anchor)
 	if args.has("--demo") or args.has("--over") or args.has("--over2") or args.has("--fx") or args.has("--hover") or args.has("--fever") or args.has("--monsterevent") or args.has("--scorefx") or args.has("--reroll") or args.has("--traytest"):
 		screen = Screen.GAME
 		_start_run()

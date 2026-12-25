@@ -53,13 +53,13 @@ const R_MUSIC_PREV := Rect2(100, 408, 64, 64)
 const R_MUSIC_NEXT := Rect2(556, 408, 64, 64)
 const R_MUSIC_CUSTOM := Rect2(210, 486, 300, 58)
 const R_SKIN_UPLOAD := Rect2(190, 676, 340, 64)
-const R_AUTH_GOOGLE := Rect2(150, 450, 420, 84)
-const R_AUTH_GITHUB := Rect2(150, 556, 420, 84)
-const R_AUTH_OPEN := Rect2(150, 590, 420, 84)
-const R_AUTH_CANCEL := Rect2(220, 710, 280, 64)
-const R_ACCOUNT_SYNC := Rect2(150, 590, 420, 84)
-const R_ACCOUNT_LOGOUT := Rect2(200, 700, 320, 68)
-const R_ACCOUNT_REPO := Rect2(150, 786, 420, 60)
+const R_AUTH_GOOGLE := Rect2(140, 432, 440, 96)
+const R_AUTH_GITHUB := Rect2(140, 544, 440, 96)
+const R_AUTH_OPEN := Rect2(140, 566, 440, 96)
+const R_AUTH_CANCEL := Rect2(220, 678, 280, 64)
+const R_ACCOUNT_SYNC := Rect2(140, 538, 440, 96)
+const R_ACCOUNT_LOGOUT := Rect2(200, 652, 320, 68)
+const R_ACCOUNT_REPO := Rect2(150, 788, 420, 56)
 const R_OVER_PRIMARY_LIFE := Rect2(160, 670, 400, 104)
 const R_OVER_SECONDARY_LIFE := Rect2(245, 796, 230, 72)
 const R_OVER_PRIMARY_FINAL := Rect2(160, 694, 400, 104)
@@ -114,8 +114,8 @@ const LOCALE_TEXT := {
 		"account_intro": "Sign in to sync your best score between devices.",
 		"account_intro_1": "Sign in to sync your best score",
 		"account_intro_2": "between devices.",
-		"login_google": "SIGN IN WITH GOOGLE",
-		"login_github": "SIGN IN WITH GITHUB",
+		"login_google": "Sign in with Google",
+		"login_github": "Sign in with GitHub",
 		"login_title": "SIGN IN WITH %s",
 		"login_hint": "Enter this code in your browser:",
 		"login_wait": "Waiting for confirmation...",
@@ -141,6 +141,7 @@ const LOCALE_TEXT := {
 		"logout": "SIGN OUT",
 		"logout_done": "Signed out",
 		"repo_link": "SOURCE CODE ON GITHUB",
+		"repo_heading": "Source code",
 		"session_expired": "Session expired — sign in again",
 	},
 	"ru": {
@@ -187,8 +188,8 @@ const LOCALE_TEXT := {
 		"account_intro": "Войдите, чтобы синхронизировать рекорд между устройствами.",
 		"account_intro_1": "Войдите, чтобы синхронизировать",
 		"account_intro_2": "рекорд между устройствами.",
-		"login_google": "ВОЙТИ ЧЕРЕЗ GOOGLE",
-		"login_github": "ВОЙТИ ЧЕРЕЗ GITHUB",
+		"login_google": "Войти через Google",
+		"login_github": "Войти через GitHub",
 		"login_title": "ВХОД ЧЕРЕЗ %s",
 		"login_hint": "Введите этот код в браузере:",
 		"login_wait": "Ожидание подтверждения…",
@@ -214,6 +215,7 @@ const LOCALE_TEXT := {
 		"logout": "ВЫЙТИ",
 		"logout_done": "Вы вышли из аккаунта",
 		"repo_link": "ИСХОДНЫЙ КОД НА GITHUB",
+		"repo_heading": "Исходный код",
 		"session_expired": "Сессия истекла — войдите снова",
 	},
 }
@@ -299,6 +301,8 @@ var tex_diamond: Texture2D
 var tex_spark: Texture2D
 var tex_white: Texture2D
 var tex_app_icon: Texture2D
+var tex_github_mark: Texture2D
+var tex_google_g: Texture2D
 var tile_tex: Dictionary = {}
 var font_regular: Font
 var font_bold: Font
@@ -466,6 +470,8 @@ func _load_textures() -> void:
 	tex_spark = load("res://assets/ui/spark.png")
 	tex_white = load("res://assets/ui/block_white.png")
 	tex_app_icon = load("res://assets/icon.png")
+	tex_github_mark = load("res://assets/ui/github-mark-white.png")
+	tex_google_g = load("res://assets/ui/google-g.png")
 	for n in ["green", "orange", "dark", "blue", "pink", "red"]:
 		tile_tex[n] = load("res://assets/ui/tile_%s.png" % n)
 
@@ -2595,40 +2601,90 @@ func _draw_settings_skins() -> void:
 
 func _draw_settings_account() -> void:
 	if auth_login_active:
-		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 326, _t("login_title") % _provider_label(auth_login_provider), 22, _a(C_CREAM, 0.65), false, 0)
-		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 388, _t("login_hint"), 22, C_CREAM, true, 4)
-		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 492, auth_user_code, 64, SKINS[skin_index].accent, true, 12)
-		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 540, _t("login_wait"), 18, _a(C_CREAM, 0.6), false, 0)
-		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 562, _t("login_copied"), 16, _a(C_CREAM, 0.4), false, 0)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 322, _t("login_title") % _provider_label(auth_login_provider), 22, _a(C_CREAM, 0.65), false, 0)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 378, _t("login_hint"), 22, C_CREAM, true, 4)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 474, auth_user_code, 64, SKINS[skin_index].accent, true, 12)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 522, _t("login_wait"), 18, _a(C_CREAM, 0.6), false, 0)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 544, _t("login_copied"), 16, _a(C_CREAM, 0.4), false, 0)
 		_draw_block_button(R_AUTH_OPEN, "auth_open", "blue", _t("login_open"), 28, C_CREAM, 1.0, 4)
 		_draw_pill(R_AUTH_CANCEL, _t("login_cancel"), false, "auth_cancel", 24)
 	elif auth_token != "":
-		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 330, _t("signed_in"), 20, _a(C_CREAM, 0.6), false, 0)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 322, _t("signed_in"), 20, _a(C_CREAM, 0.6), false, 0)
 		var display := auth_name if auth_name != "" else auth_login
-		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 398, display, 36, C_CREAM, true, 8)
-		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 440, _t("signed_in_via") % _provider_label(auth_provider), 20, _a(C_CREAM, 0.6), false, 0)
+		if display.length() > 28:
+			display = display.substr(0, 27) + "…"
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 378, display, 36, C_CREAM, true, 8)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 416, _t("signed_in_via") % _provider_label(auth_provider), 20, _a(C_CREAM, 0.6), false, 0)
 		var remote_text := str(auth_remote_best) if auth_remote_best >= 0 else "—"
-		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 498, _t("server_best") % remote_text, 20, C_CREAM, true, 4)
-		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 534, _t("local_best") % best, 20, C_CREAM, true, 4)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 460, _t("server_best") % remote_text, 20, C_CREAM, true, 4)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 492, _t("local_best") % best, 20, C_CREAM, true, 4)
 		if auth_syncing:
-			_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 562, _t("syncing"), 18, _a(C_CREAM, 0.55), false, 0)
+			_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 520, _t("syncing"), 18, _a(C_CREAM, 0.55), false, 0)
 		_draw_block_button(R_ACCOUNT_SYNC, "account_sync", "green", _t("sync"), 28, C_DARK, 1.0, 0)
 		_draw_block_button(R_ACCOUNT_LOGOUT, "account_logout", "red", _t("logout"), 26, C_CREAM, 1.0, 4)
 	else:
-		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 330, _t("tab_account"), 22, _a(C_CREAM, 0.65), false, 0)
-		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 378, _t("account_intro_1"), 20, C_CREAM, true, 4)
-		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 406, _t("account_intro_2"), 20, C_CREAM, true, 4)
-		var google_on := not auth_providers_loaded or (auth_server_ok and auth_providers.has("google"))
-		var github_on := not auth_providers_loaded or (auth_server_ok and auth_providers.has("github"))
-		_draw_block_button(R_AUTH_GOOGLE, "auth_google", "blue", _t("login_google"), 28, C_CREAM, 1.0 if google_on else 0.4, 4)
-		_draw_block_button(R_AUTH_GITHUB, "auth_github", "dark", _t("login_github"), 28, C_CREAM, 1.0 if github_on else 0.4, 4)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 328, _t("tab_account"), 22, _a(C_CREAM, 0.65), false, 0)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 374, _t("account_intro_1"), 20, C_CREAM, true, 4)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 400, _t("account_intro_2"), 20, C_CREAM, true, 4)
+		_draw_provider_button("google", R_AUTH_GOOGLE, _t("login_google"), "auth_google")
+		_draw_provider_button("github", R_AUTH_GITHUB, _t("login_github"), "auth_github")
 		if auth_providers_loaded and not auth_server_ok:
-			_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 682, _t("login_no_server"), 18, _a(C_CREAM, 0.55), false, 0)
+			_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 676, _t("login_no_server"), 18, _a(C_CREAM, 0.55), false, 0)
 		elif auth_providers_loaded and auth_providers.is_empty():
-			_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 682, _t("login_no_providers"), 18, _a(C_CREAM, 0.55), false, 0)
+			_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 676, _t("login_no_providers"), 18, _a(C_CREAM, 0.55), false, 0)
+		elif auth_providers_loaded and not auth_providers.has("google"):
+			_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 676, _t("login_unavailable") % "Google", 18, _a(C_CREAM, 0.55), false, 0)
+		elif auth_providers_loaded and not auth_providers.has("github"):
+			_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 676, _t("login_unavailable") % "GitHub", 18, _a(C_CREAM, 0.55), false, 0)
 		else:
-			_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 682, _t("account_optional"), 18, _a(C_CREAM, 0.45), false, 0)
-	_draw_pill(R_ACCOUNT_REPO, _t("repo_link"), false, "account_repo", 22)
+			_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 676, _t("account_optional"), 18, _a(C_CREAM, 0.45), false, 0)
+	_draw_repo_link()
+
+func _draw_provider_button(provider: String, rect: Rect2, label: String, key: String) -> void:
+	var h := float(hover_anim.get(key, 0.0))
+	var bg := Color(0.086, 0.086, 0.086).lerp(Color(0.16, 0.16, 0.16), h)
+	if provider == "google":
+		bg = Color(0.259, 0.522, 0.957).lerp(Color(0.32, 0.58, 1.0), h)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.set_corner_radius_all(14)
+	sb.border_color = Color(1, 1, 1, 0.16)
+	sb.set_border_width_all(2)
+	sb.shadow_color = Color(0, 0, 0, 0.28)
+	sb.shadow_size = 10
+	sb.shadow_offset = Vector2(0, 4)
+	draw_style_box(sb, rect)
+	var icon_size := rect.size.y * (52.0 / 96.0)
+	var icon_center := Vector2(rect.position.x + 58.0, rect.position.y + rect.size.y * 0.5)
+	if provider == "google":
+		var box_size := rect.size.y * (74.0 / 96.0)
+		var box_sb := StyleBoxFlat.new()
+		box_sb.bg_color = Color(1, 1, 1, 1)
+		box_sb.set_corner_radius_all(10)
+		draw_style_box(box_sb, Rect2(icon_center - Vector2(box_size, box_size) * 0.5, Vector2(box_size, box_size)))
+		draw_texture_rect(tex_google_g, Rect2(icon_center - Vector2(icon_size, icon_size) * 0.5, Vector2(icon_size, icon_size)), false)
+	else:
+		draw_texture_rect(tex_github_mark, Rect2(icon_center - Vector2(icon_size, icon_size) * 0.5, Vector2(icon_size, icon_size)), false)
+	var text_size := 28
+	_text(HORIZONTAL_ALIGNMENT_CENTER, rect.position.x + 98.0, rect.size.x - 118.0, rect.position.y + rect.size.y * 0.5 + text_size * 0.34, label, text_size, Color(1, 1, 1, 0.98), true, 0)
+
+func _draw_repo_link() -> void:
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 768, _t("repo_heading"), 20, _a(C_CREAM, 0.62), false, 0)
+	var link_text := REPO_URL.trim_prefix("https://github.com/")
+	var link_size := 20
+	var text_width := font_bold.get_string_size(link_text, HORIZONTAL_ALIGNMENT_LEFT, -1, link_size).x
+	var icon_size := 30.0
+	var gap := 10.0
+	var total := icon_size + gap + text_width
+	var x0 := (W - total) * 0.5
+	var cy := 810.0
+	var h := float(hover_anim.get("account_repo", 0.0))
+	var link_color := Color(0.76, 0.88, 1.0).lerp(Color(1, 1, 1), 0.55 * h)
+	draw_texture_rect(tex_github_mark, Rect2(x0, cy - icon_size * 0.5, icon_size, icon_size), false)
+	var baseline := cy + link_size * 0.34
+	var tx := x0 + icon_size + gap
+	draw_string(font_bold, Vector2(tx, baseline), link_text, HORIZONTAL_ALIGNMENT_LEFT, -1, link_size, link_color)
+	draw_line(Vector2(tx, baseline + 4.0), Vector2(tx + text_width, baseline + 4.0), Color(link_color.r, link_color.g, link_color.b, 0.4 + 0.4 * h), 2.0)
 
 func _draw_pill(rect: Rect2, label: String, selected: bool, key: String, size: int) -> void:
 	var h := float(hover_anim.get(key, 0.0))

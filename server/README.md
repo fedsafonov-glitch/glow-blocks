@@ -1,7 +1,7 @@
 # Glow Blocks sync API
 
 Small Flask service for optional Google/GitHub device-flow sign-in and
-syncing the player's best score between devices.
+syncing the player's best score and task progress between devices.
 
 The game connects to:
 

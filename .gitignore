@@ -7,3 +7,4 @@ shot.png
 /*.png.import
 *.tmp
 *.log
+__pycache__/

@@ -18,6 +18,8 @@ from flask import Flask, g, jsonify, request
 DB_PATH = os.environ.get("GLOW_DB_PATH", "/var/lib/glowblocks-api/glow.db")
 SESSION_DAYS = int(os.environ.get("GLOW_SESSION_DAYS", "180"))
 MAX_BEST = 1_000_000_000
+CURRENT_LEVEL_STRUCTURE = 3
+MAX_LEVEL_PROGRESS = 33
 
 GITHUB_CLIENT_ID = os.environ.get("GLOW_GITHUB_CLIENT_ID", "").strip()
 GOOGLE_CLIENT_ID = os.environ.get("GLOW_GOOGLE_CLIENT_ID", "").strip()
@@ -77,6 +79,8 @@ def _init_db() -> None:
         CREATE TABLE IF NOT EXISTS progress (
             account_id INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
             best INTEGER NOT NULL DEFAULT 0,
+            level_progress INTEGER NOT NULL DEFAULT 0,
+            level_structure INTEGER NOT NULL DEFAULT 3,
             updated_at INTEGER NOT NULL
         );
         CREATE TABLE IF NOT EXISTS device_logins (
@@ -91,8 +95,22 @@ def _init_db() -> None:
         );
         """
     )
+    columns = {row[1] for row in con.execute("PRAGMA table_info(progress)")}
+    if "level_progress" not in columns:
+        con.execute("ALTER TABLE progress ADD COLUMN level_progress INTEGER NOT NULL DEFAULT 0")
+    if "level_structure" not in columns:
+        con.execute("ALTER TABLE progress ADD COLUMN level_structure INTEGER NOT NULL DEFAULT 3")
     con.commit()
     con.close()
+
+
+def _normalize_level_progress(progress: int, structure: int) -> int:
+    progress = max(0, min(MAX_LEVEL_PROGRESS, progress))
+    if structure < 2 and progress > 0:
+        progress = min(MAX_LEVEL_PROGRESS, progress + 10)
+    if structure < 3 and progress > 0:
+        progress = min(MAX_LEVEL_PROGRESS, progress + 3)
+    return progress
 
 
 def _provider_configured(provider: str) -> bool:
@@ -446,8 +464,18 @@ def auth_me():
     if account is None:
         return _json({"error": "unauthorized"}, 401)
     con = _db()
-    row = con.execute("SELECT best FROM progress WHERE account_id = ?", (account["id"],)).fetchone()
-    return _json({"account": account, "best": int(row["best"]) if row is not None else 0})
+    row = con.execute(
+        "SELECT best, level_progress, level_structure FROM progress WHERE account_id = ?",
+        (account["id"],),
+    ).fetchone()
+    return _json(
+        {
+            "account": account,
+            "best": int(row["best"]) if row is not None else 0,
+            "level_progress": int(row["level_progress"]) if row is not None else 0,
+            "level_structure": int(row["level_structure"]) if row is not None else CURRENT_LEVEL_STRUCTURE,
+        }
+    )
 
 
 @app.post("/auth/logout")
@@ -475,23 +503,54 @@ def sync():
     except (TypeError, ValueError):
         return _json({"error": "bad_request"}, 400)
     incoming = max(0, min(MAX_BEST, incoming))
+    has_level_progress = "level_progress" in payload
+    incoming_level = 0
+    incoming_structure = CURRENT_LEVEL_STRUCTURE
+    if has_level_progress:
+        try:
+            incoming_level = int(payload.get("level_progress", 0))
+            incoming_structure = int(payload.get("level_structure", CURRENT_LEVEL_STRUCTURE))
+        except (TypeError, ValueError):
+            return _json({"error": "bad_request"}, 400)
+        incoming_level = max(0, min(MAX_LEVEL_PROGRESS, incoming_level))
     now = _now()
     con = _db()
-    row = con.execute("SELECT best FROM progress WHERE account_id = ?", (account["id"],)).fetchone()
+    row = con.execute(
+        "SELECT best, level_progress, level_structure FROM progress WHERE account_id = ?",
+        (account["id"],),
+    ).fetchone()
     if row is None:
         best = incoming
+        level_progress = _normalize_level_progress(incoming_level, incoming_structure) if has_level_progress else 0
         con.execute(
-            "INSERT INTO progress(account_id, best, updated_at) VALUES(?,?,?)",
-            (account["id"], best, now),
+            "INSERT INTO progress(account_id, best, level_progress, level_structure, updated_at) VALUES(?,?,?,?,?)",
+            (account["id"], best, level_progress, CURRENT_LEVEL_STRUCTURE, now),
         )
     else:
         best = max(int(row["best"]), incoming)
+        level_progress = int(row["level_progress"] or 0)
+        level_structure = int(row["level_structure"] or CURRENT_LEVEL_STRUCTURE)
+        level_progress = _normalize_level_progress(level_progress, level_structure)
+        level_structure = CURRENT_LEVEL_STRUCTURE
+        if has_level_progress:
+            level_progress = max(
+                _normalize_level_progress(level_progress, level_structure),
+                _normalize_level_progress(incoming_level, incoming_structure),
+            )
+            level_structure = CURRENT_LEVEL_STRUCTURE
         con.execute(
-            "UPDATE progress SET best = ?, updated_at = ? WHERE account_id = ?",
-            (best, now, account["id"]),
+            "UPDATE progress SET best = ?, level_progress = ?, level_structure = ?, updated_at = ? WHERE account_id = ?",
+            (best, level_progress, level_structure, now, account["id"]),
         )
     con.commit()
-    return _json({"best": best, "updated_at": now})
+    return _json(
+        {
+            "best": best,
+            "level_progress": level_progress,
+            "level_structure": CURRENT_LEVEL_STRUCTURE,
+            "updated_at": now,
+        }
+    )
 
 
 _bootstrap()

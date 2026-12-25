@@ -20,6 +20,7 @@ const MAX_UNDOS := 2
 const MAX_REROLLS := 2
 const COLOR_COUNT := 6
 const CFG_PATH := "user://glowblocks.cfg"
+var run_path := "user://glowblocks_run.cfg"
 const API_BASE_DEFAULT := "https://109-248-161-218.sslip.io:8443/glow-api"
 const UPDATE_URL_DEFAULT := "https://109-248-161-218.sslip.io:8443/glow-blocks/latest.json"
 const UPDATE_APK_PATH := "user://update.apk"
@@ -83,10 +84,12 @@ var R_GEAR := Rect2(636, 10, 76, 76)
 var R_UNDO := Rect2(24, 82, 60, 60)
 var R_REROLL := Rect2(648, 830, 56, 56)
 var R_LEVEL_BACK := Rect2(24, 10, 76, 76)
+var R_LEVEL_UNDO := Rect2(24, 830, 60, 60)
 var R_UPDATE_REMINDER := Rect2(8, 470, 46, 176)
 const R_MENU_PLAY := Rect2(160, 610, 400, 120)
 const R_MENU_TASKS := Rect2(190, 760, 340, 92)
 const R_MENU_SETTINGS := Rect2(190, 878, 340, 92)
+const R_MENU_NEW := Rect2(190, 760, 340, 92)
 const R_LEVELS_BACK := Rect2(170, 1080, 380, 96)
 const R_SETTINGS_BACK := Rect2(170, 930, 380, 96)
 const R_SETTINGS_MENU := Rect2(170, 1050, 380, 96)
@@ -125,6 +128,8 @@ const C_OUTLINE := Color(0.17, 0.05, 0.02, 0.92)
 const LOCALE_TEXT := {
 	"en": {
 		"play": "PLAY",
+		"continue_game": "CONTINUE",
+		"new_game": "NEW GAME",
 		"settings": "SETTINGS",
 		"tab_audio": "SOUND",
 		"tab_skins": "BLOCKS",
@@ -165,9 +170,9 @@ const LOCALE_TEXT := {
 		"custom_music": "My music",
 		"formats_audio": "OGG · MP3 · WAV",
 		"formats_image": "PNG · JPG · WEBP · BMP",
-		"account_intro": "Sign in to sync your best score between devices.",
+		"account_intro": "Sign in to sync your best score and task progress between devices.",
 		"account_intro_1": "Sign in to sync your best score",
-		"account_intro_2": "between devices.",
+		"account_intro_2": "and task progress between devices.",
 		"login_google": "Sign in with Google",
 		"login_github": "Sign in with GitHub",
 		"login_title": "SIGN IN WITH %s",
@@ -186,11 +191,11 @@ const LOCALE_TEXT := {
 		"account_optional": "Sign-in is optional — the game works offline without it.",
 		"signed_in": "SIGNED IN",
 		"signed_in_via": "Signed in via %s",
-		"server_best": "ACCOUNT BEST: %s",
-		"local_best": "THIS DEVICE: %d",
+		"server_best": "ACCOUNT: BEST %s · LEVELS %s",
+		"local_best": "THIS DEVICE: BEST %d · LEVELS %d",
 		"sync": "SYNC",
 		"syncing": "Syncing...",
-		"sync_ok": "Best score synced",
+		"sync_ok": "Progress synced",
 		"sync_error": "Could not sync",
 		"logout": "SIGN OUT",
 		"logout_done": "Signed out",
@@ -221,6 +226,8 @@ const LOCALE_TEXT := {
 		"level_win_picture": "Picture complete",
 		"level_fail_cannon": "The cannon destroyed the board",
 		"level_fail_picture": "The picture can no longer be completed",
+		"level_life_q": "Use a life to try this level again?",
+		"picture_fixed_deck": "This level uses a fixed deck",
 		"level_picture_hint": "FINISH THE PICTURE",
 		"picture_cells_left": "CELLS LEFT: %d · DECK: %d",
 		"next_level": "NEXT LEVEL",
@@ -252,6 +259,8 @@ const LOCALE_TEXT := {
 	},
 	"ru": {
 		"play": "ИГРАТЬ",
+		"continue_game": "ПРОДОЛЖИТЬ ИГРУ",
+		"new_game": "НАЧАТЬ НОВУЮ ИГРУ",
 		"settings": "НАСТРОЙКИ",
 		"tab_audio": "ЗВУК",
 		"tab_skins": "БЛОКИ",
@@ -292,9 +301,9 @@ const LOCALE_TEXT := {
 		"custom_music": "Своя музыка",
 		"formats_audio": "OGG · MP3 · WAV",
 		"formats_image": "PNG · JPG · WEBP · BMP",
-		"account_intro": "Войдите, чтобы синхронизировать рекорд между устройствами.",
+		"account_intro": "Войдите, чтобы синхронизировать рекорд и прогресс заданий между устройствами.",
 		"account_intro_1": "Войдите, чтобы синхронизировать",
-		"account_intro_2": "рекорд между устройствами.",
+		"account_intro_2": "рекорд и прогресс заданий между устройствами.",
 		"login_google": "Войти через Google",
 		"login_github": "Войти через GitHub",
 		"login_title": "ВХОД ЧЕРЕЗ %s",
@@ -313,11 +322,11 @@ const LOCALE_TEXT := {
 		"account_optional": "Вход необязателен — игра работает и без него.",
 		"signed_in": "ВЫ ВОШЛИ",
 		"signed_in_via": "Вход через %s",
-		"server_best": "РЕКОРД В АККАУНТЕ: %s",
-		"local_best": "РЕКОРД НА ЭТОМ УСТРОЙСТВЕ: %d",
+		"server_best": "В АККАУНТЕ: РЕКОРД %s · ЗАДАНИЯ %s",
+		"local_best": "НА УСТРОЙСТВЕ: РЕКОРД %d · ЗАДАНИЯ %d",
 		"sync": "СИНХРОНИЗИРОВАТЬ",
 		"syncing": "Синхронизация…",
-		"sync_ok": "Рекорд синхронизирован",
+		"sync_ok": "Прогресс синхронизирован",
 		"sync_error": "Не удалось синхронизировать",
 		"logout": "ВЫЙТИ",
 		"logout_done": "Вы вышли из аккаунта",
@@ -348,6 +357,8 @@ const LOCALE_TEXT := {
 		"level_win_picture": "Рисунок завершён",
 		"level_fail_cannon": "Пушка разнесла доску",
 		"level_fail_picture": "Рисунок уже не собрать",
+		"level_life_q": "Потратить жизнь и пройти уровень заново?",
+		"picture_fixed_deck": "В этом задании фиксированная колода",
 		"level_picture_hint": "ДОРИСУЙТЕ КАРТИНКУ",
 		"picture_cells_left": "ОСТАЛОСЬ КЛЕТОК: %d · КОЛОДА: %d",
 		"next_level": "СЛЕДУЮЩИЙ УРОВЕНЬ",
@@ -390,6 +401,8 @@ var trans_alpha: float = 1.0
 var enter_t: float = 1.0
 var settings_return: int = Screen.MENU
 var level_progress: int = 0
+var _has_saved_run: bool = false
+var _free_run_active: bool = false
 var level_mode: bool = false
 var current_level: int = -1
 var level_type: String = ""
@@ -496,6 +509,7 @@ var auth_providers: Array = []
 var auth_providers_loaded: bool = false
 var auth_server_ok: bool = false
 var auth_remote_best: int = -1
+var auth_remote_level: int = -1
 var auth_login_active: bool = false
 var auth_login_id: String = ""
 var auth_user_code: String = ""
@@ -588,7 +602,7 @@ func _ready() -> void:
 	for a in args:
 		if a.begins_with("--seedsearch="):
 			has_seedsearch = true
-	_no_persist = _shot_mode or args.has("--selftest") or args.has("--machinetest") or args.has("--mobiletest") or args.has("--leveltest") or has_seedsearch
+	_no_persist = _shot_mode or args.has("--selftest") or args.has("--machinetest") or args.has("--mobiletest") or args.has("--leveltest") or args.has("--runtest") or has_seedsearch
 	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND if _is_mobile_layout() else Window.CONTENT_SCALE_ASPECT_KEEP
 	for a in args:
 		if a.begins_with("--lang="):
@@ -609,6 +623,7 @@ func _ready() -> void:
 	_lang = _lang_fixed if _lang_fixed != "" else _detect_language()
 	if not _no_persist:
 		_load_progress()
+		_load_saved_run_info()
 	if _levels_structure_dirty:
 		call_deferred("_save_progress")
 	_load_textures()
@@ -624,7 +639,7 @@ func _ready() -> void:
 	_track_sb = StyleBoxFlat.new()
 	_track_sb.bg_color = Color(0.14, 0.05, 0.03, 0.65)
 	_track_sb.set_corner_radius_all(10)
-	for k in ["play", "tasks", "settings", "back", "settings_menu", "levels_back", "level_back", "gear", "undo", "reroll", "skin_l", "skin_r", "vibrate", "ove_primary", "ove_secondary", "tab_audio", "tab_skins", "tab_account", "music_prev", "music_next", "music_custom", "narrator", "skin_upload", "auth_google", "auth_github", "auth_open", "auth_cancel", "account_sync", "account_logout", "account_repo", "update_primary", "update_secondary", "update_cancel", "update_reminder"]:
+	for k in ["play", "new_game", "tasks", "settings", "back", "settings_menu", "levels_back", "level_back", "gear", "undo", "reroll", "skin_l", "skin_r", "vibrate", "ove_primary", "ove_secondary", "tab_audio", "tab_skins", "tab_account", "music_prev", "music_next", "music_custom", "narrator", "skin_upload", "auth_google", "auth_github", "auth_open", "auth_cancel", "account_sync", "account_logout", "account_repo", "update_primary", "update_secondary", "update_cancel", "update_reminder"]:
 		hover_anim[k] = 0.0
 	for i in LEVEL_COUNT:
 		hover_anim["level_%d" % i] = 0.0
@@ -667,6 +682,8 @@ func _ready() -> void:
 		call_deferred("_account_bootstrap")
 		if OS.get_name() == "Android" or update_force_check:
 			call_deferred("_update_check_start")
+	if args.has("--runtest"):
+		call_deferred("_run_run_save_test")
 
 
 func _init_skins() -> void:
@@ -955,6 +972,12 @@ func _apply_skin() -> void:
 	_bg_tex.fill_from = Vector2(0, 0)
 	_bg_tex.fill_to = Vector2(0, 1)
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		if not _no_persist and _free_run_active and not level_mode:
+			_persist_free_run()
+			_save_progress()
+
 
 func _load_progress() -> void:
 	var cfg := ConfigFile.new()
@@ -1004,6 +1027,112 @@ func _save_progress() -> void:
 	cfg.set_value("levels", "progress", level_progress)
 	cfg.set_value("levels", "structure", 3)
 	cfg.save(CFG_PATH)
+
+func _read_run_cfg():
+	if not FileAccess.file_exists(run_path):
+		return null
+	var cfg := ConfigFile.new()
+	if cfg.load(run_path) != OK:
+		return null
+	if int(cfg.get_value("run", "version", 0)) != 1:
+		return null
+	var colors_value = cfg.get_value("run", "colors", [])
+	var hand_value = cfg.get_value("run", "hand_ids", [])
+	if not (colors_value is Array) or colors_value.size() != 64:
+		return null
+	if not (hand_value is Array) or hand_value.is_empty():
+		return null
+	return cfg
+
+func _load_saved_run_info() -> void:
+	if _no_persist:
+		_has_saved_run = false
+		return
+	_has_saved_run = _read_run_cfg() != null
+
+func _shape_index_for(piece: Dictionary) -> int:
+	for i in dealer.shapes.size():
+		var shape: Dictionary = dealer.shapes[i]
+		if int(shape.rel) == int(piece.rel) and int(shape.w) == int(piece.w) and int(shape.h) == int(piece.h):
+			return i
+	return -1
+
+func _serialize_piece_ids(pieces: Array) -> Array:
+	var ids: Array = []
+	for piece in pieces:
+		var shape_index := _shape_index_for(piece)
+		if shape_index < 0:
+			return []
+		ids.append(shape_index)
+	return ids
+
+func _serialize_undo_history() -> Array:
+	var out: Array = []
+	for snap in undo_history:
+		var hand_ids := _serialize_piece_ids(snap.hand)
+		if hand_ids.is_empty() and not snap.hand.is_empty():
+			continue
+		out.append({
+			"board": int(snap.board),
+			"colors": snap.colors.duplicate(),
+			"score": int(snap.score),
+			"combo": int(snap.combo),
+			"hand_ids": hand_ids,
+			"hand_used": snap.hand_used.duplicate(),
+			"wave_t": float(snap.wave_t),
+			"rng_state": int(snap.rng_state),
+		})
+	return out
+
+func _save_saved_run() -> void:
+	if _no_persist or not _free_run_active or level_mode or game_over:
+		return
+	if board == 0 and score == 0:
+		return
+	var hand_ids := _serialize_piece_ids(hand)
+	if hand_ids.is_empty():
+		return
+	var pending_score := 0
+	for flyer in score_flyers:
+		pending_score += int(flyer.value)
+	var cfg := ConfigFile.new()
+	cfg.set_value("run", "version", 1)
+	cfg.set_value("run", "board", board)
+	cfg.set_value("run", "colors", colors.duplicate())
+	cfg.set_value("run", "score", score)
+	cfg.set_value("run", "pending_score", pending_score)
+	cfg.set_value("run", "combo", combo)
+	cfg.set_value("run", "lives", lives)
+	cfg.set_value("run", "undo_left", undo_left)
+	cfg.set_value("run", "reroll_left", reroll_left)
+	cfg.set_value("run", "hand_ids", hand_ids)
+	cfg.set_value("run", "hand_used", hand_used.duplicate())
+	cfg.set_value("run", "rng_state", int(dealer.rng.state))
+	cfg.set_value("run", "undo_history", _serialize_undo_history())
+	if cfg.save(run_path) == OK:
+		_has_saved_run = true
+
+func _clear_saved_run() -> void:
+	_has_saved_run = false
+	if _no_persist:
+		return
+	if FileAccess.file_exists(run_path):
+		var dir := DirAccess.open("user://")
+		if dir != null:
+			dir.remove(run_path.get_file())
+
+func _persist_free_run() -> void:
+	if _no_persist:
+		return
+	if not _free_run_active or level_mode:
+		return
+	if game_over:
+		_clear_saved_run()
+		return
+	if board == 0 and score == 0:
+		_clear_saved_run()
+		return
+	_save_saved_run()
 	_levels_structure_dirty = false
 
 func _init_music_tracks() -> void:
@@ -1234,12 +1363,14 @@ func _start_run(level_index: int = -1) -> void:
 	score_pulse = 0.0
 	shake = 0.0
 	level_mode = level_index >= 0
+	if level_mode:
+		_free_run_active = false
+	else:
+		_free_run_active = true
+		_clear_saved_run()
 	_reset_level_state()
 	if level_mode:
 		current_level = clampi(level_index, 0, LEVEL_COUNT - 1)
-		lives = 0
-		undo_left = 0
-		reroll_left = 0
 		_setup_level(current_level)
 	else:
 		current_level = -1
@@ -1466,8 +1597,7 @@ func _add_score(n: int) -> void:
 		best = score
 
 func _place_piece(idx: int, anchor: Vector2i) -> void:
-	if not level_mode:
-		_push_undo_snapshot()
+	_push_undo_snapshot()
 	var piece: Dictionary = hand[idx]
 	if not _can_place(piece, anchor):
 		return
@@ -1581,6 +1711,8 @@ func _place_piece(idx: int, anchor: Vector2i) -> void:
 				_level_begin_end(false, "no_moves", 0.05)
 	elif not _any_piece_fits():
 		_game_over()
+	if not level_mode:
+		_persist_free_run()
 
 func _level_collect_gems(cells: Array) -> void:
 	for ci in cells:
@@ -1868,6 +2000,8 @@ func _level_win() -> void:
 	drag_index = -1
 	level_progress = maxi(level_progress, current_level + 1)
 	_save_progress()
+	if auth_token != "":
+		_sync_progress(false)
 	_sfx("combo")
 	_vibrate(40)
 	overlay_mode = "level_win"
@@ -1885,7 +2019,7 @@ func _level_fail(reason: String) -> void:
 	drag_index = -1
 	_sfx("gameover")
 	_vibrate(45)
-	overlay_mode = "level_lose"
+	overlay_mode = "level_life" if lives > 0 else "level_lose"
 	overlay_t = 0.0
 	var tw := create_tween()
 	tw.tween_property(self, "overlay_t", 1.0, 0.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -2226,7 +2360,7 @@ func _update_monster_event(delta: float) -> void:
 		_end_monster_event()
 
 func _push_undo_snapshot() -> void:
-	undo_history.append({
+	var snap := {
 		"board": board,
 		"colors": colors.duplicate(),
 		"score": score,
@@ -2235,12 +2369,32 @@ func _push_undo_snapshot() -> void:
 		"hand_used": hand_used.duplicate(),
 		"wave_t": wave_t,
 		"rng_state": dealer.rng.state,
-	})
+		"lives": lives,
+	}
+	if level_mode:
+		snap["level_picture_deck"] = level_picture_deck.duplicate(true)
+		snap["level_picture_wrong_mask"] = level_picture_wrong_mask
+		snap["level_gems"] = level_gems.duplicate()
+		snap["level_collected"] = level_collected.duplicate()
+		snap["level_moves"] = level_moves
+		snap["level_boss_hp"] = level_boss_hp
+		snap["level_boss_stun"] = level_boss_stun
+		snap["level_boss_active"] = level_boss_active
+		snap["level_boss_intro_active"] = level_boss_intro_active
+		snap["level_boss_intro_t"] = level_boss_intro_t
+		snap["level_boss_intro_moves"] = level_boss_intro_moves
+		snap["level_boss_slam_done"] = level_boss_slam_done
+		snap["level_boss_cast_t"] = level_boss_cast_t
+		snap["level_boss_hit_t"] = level_boss_hit_t
+		snap["boss_cells"] = boss_cells
+	undo_history.append(snap)
 	if undo_history.size() > 32:
 		undo_history.pop_front()
 
 func _try_undo() -> void:
 	if undo_left <= 0 or undo_history.is_empty() or game_over or overlay_mode != "" or fever_t > 0.0 or monster_event_active:
+		return
+	if level_mode and (level_ending or level_boss_intro_active):
 		return
 	var snap: Dictionary = undo_history.pop_back()
 	board = int(snap.board)
@@ -2253,6 +2407,32 @@ func _try_undo() -> void:
 	hand_used = snap.hand_used.duplicate()
 	wave_t = float(snap.wave_t)
 	dealer.rng.state = int(snap.rng_state)
+	lives = int(snap.get("lives", lives))
+	level_boss_active = bool(snap.get("level_boss_active", level_boss_active))
+	if level_mode and snap.has("level_picture_deck"):
+		level_picture_deck = snap.level_picture_deck.duplicate(true)
+		level_picture_wrong_mask = int(snap.get("level_picture_wrong_mask", 0))
+		level_gems = snap.level_gems.duplicate()
+		level_collected = snap.level_collected.duplicate()
+		level_moves = int(snap.level_moves)
+		level_boss_hp = int(snap.level_boss_hp)
+		level_boss_stun = int(snap.level_boss_stun)
+		level_boss_intro_active = bool(snap.get("level_boss_intro_active", false))
+		level_boss_intro_t = float(snap.get("level_boss_intro_t", 0.0))
+		level_boss_intro_moves = int(snap.get("level_boss_intro_moves", 0))
+		level_boss_slam_done = bool(snap.get("level_boss_slam_done", false))
+		level_boss_cast_t = float(snap.get("level_boss_cast_t", 0.0))
+		level_boss_hit_t = float(snap.get("level_boss_hit_t", 0.0))
+		boss_cells = int(snap.get("boss_cells", 0))
+		boss_bombs.clear()
+		boss_projectiles.clear()
+		level_boss_flyers.clear()
+		level_gem_pops.clear()
+		level_ending = false
+		level_end_win = false
+		level_end_reason = ""
+		level_end_delay = 0.0
+		level_fail_reason = ""
 	undo_left -= 1
 	game_over = false
 	overlay_mode = ""
@@ -2272,9 +2452,15 @@ func _try_undo() -> void:
 	shake = 0.0
 	drag_index = -1
 	_sfx("pick")
+	_persist_free_run()
 
 func _try_reroll() -> void:
 	if reroll_left <= 0 or reroll_phase != "" or game_over or overlay_mode != "" or fever_t > 0.0 or monster_event_active:
+		return
+	if level_mode and (level_ending or level_boss_intro_active):
+		return
+	if level_mode and level_type == "picture" and level_picture_strict:
+		_show_notice(_t("picture_fixed_deck"))
 		return
 	reroll_old_hand = hand.duplicate()
 	reroll_old_used = hand_used.duplicate()
@@ -2290,12 +2476,14 @@ func _try_reroll() -> void:
 	if voice_player:
 		voice_player.stop()
 	_sfx("pick")
+	_persist_free_run()
 
 func _game_over() -> void:
 	if game_over:
 		return
 	_flush_score_flyers()
 	game_over = true
+	_clear_saved_run()
 	undo_history.clear()
 	drag_index = -1
 	combo = 0
@@ -2333,6 +2521,7 @@ func _use_life() -> void:
 			colors[ci] = -1
 	combo = 0
 	_new_hand()
+	_persist_free_run()
 	_sfx("revive")
 	_vibrate(25)
 	var tw := create_tween()
@@ -2343,6 +2532,28 @@ func _use_life() -> void:
 
 func _open_final_overlay() -> void:
 	overlay_mode = "final"
+	overlay_t = 0.0
+	var tw := create_tween()
+	tw.tween_property(self, "overlay_t", 1.0, 0.25).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+func _use_level_life() -> void:
+	if not level_mode or lives <= 0 or not game_over or overlay_mode != "level_life":
+		return
+	var remaining := lives - 1
+	var level_index := current_level
+	game_over = false
+	_clear_overlay()
+	_sfx("revive")
+	_vibrate(30)
+	_start_run(level_index)
+	lives = remaining
+	if remaining >= 0 and remaining < MAX_LIVES:
+		heart_break[remaining] = 0.0
+
+func _open_level_lose_from_life() -> void:
+	if overlay_mode != "level_life":
+		return
+	overlay_mode = "level_lose"
 	overlay_t = 0.0
 	var tw := create_tween()
 	tw.tween_property(self, "overlay_t", 1.0, 0.25).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -2370,6 +2581,8 @@ func _next_level_pressed() -> void:
 
 func _leave_game() -> void:
 	_sfx("pick")
+	if _free_run_active and not level_mode:
+		_persist_free_run()
 	game_over = false
 	_clear_overlay()
 	drag_index = -1
@@ -2377,6 +2590,7 @@ func _leave_game() -> void:
 		voice_player.stop()
 	_flush_score_flyers()
 	_save_progress()
+	_free_run_active = false
 	level_mode = false
 	current_level = -1
 	level_ending = false
@@ -2438,6 +2652,7 @@ func _apply_mobile_layout() -> void:
 	R_LEVEL_BACK = Rect2(24, 10, 76, 76)
 	R_UNDO = Rect2(24, 82, 60, 60)
 	R_REROLL = Rect2(648, 830, 56, 56)
+	R_LEVEL_UNDO = Rect2(24, 830, 60, 60)
 	R_UPDATE_REMINDER = Rect2(left + 8.0, 470.0, 46.0, 176.0)
 	SLOT_X = [120.0, 360.0, 600.0]
 	_tray_hit_grow = 14.0
@@ -2448,6 +2663,7 @@ func _apply_mobile_layout() -> void:
 		R_UNDO = Rect2(left + 2.0, 82.0, 84.0, 84.0)
 		R_GEAR = Rect2(right - 8.0 - 96.0, 8.0, 96.0, 96.0)
 		R_REROLL = Rect2(right - 8.0 - 84.0 - 12.0, 798.0, 84.0, 84.0)
+		R_LEVEL_UNDO = Rect2(left + 2.0, 798.0, 84.0, 84.0)
 		_best_icon_center = Vector2(left + 36.0, 47.0)
 		_best_text_x = left + 70.0
 		_tray_hit_grow = 4.0
@@ -2497,6 +2713,108 @@ func _hand_slot_x(index: int) -> float:
 func _play_pressed() -> void:
 	_sfx("pick")
 	_transition_to(Screen.GAME, Callable(_start_run))
+
+func _continue_pressed() -> void:
+	if not _has_saved_run:
+		_play_pressed()
+		return
+	_sfx("pick")
+	_transition_to(Screen.GAME, Callable(_restore_saved_run))
+
+func _menu_tasks_rect() -> Rect2:
+	if _has_saved_run:
+		return Rect2(190, 878, 340, 92)
+	return R_MENU_TASKS
+
+func _menu_settings_rect() -> Rect2:
+	if _has_saved_run:
+		return Rect2(190, 996, 340, 92)
+	return R_MENU_SETTINGS
+
+func _restore_saved_run() -> void:
+	var cfg = _read_run_cfg()
+	if cfg == null:
+		_start_run()
+		return
+	var hand_ids: Array = cfg.get_value("run", "hand_ids", [])
+	var colors_value: Array = cfg.get_value("run", "colors", [])
+	var history_value = cfg.get_value("run", "undo_history", [])
+	var restored_dealer = DealerClass.new(0)
+	for shape_id in hand_ids:
+		if int(shape_id) < 0 or int(shape_id) >= restored_dealer.shapes.size():
+			_start_run()
+			return
+	if colors_value.size() != 64:
+		_start_run()
+		return
+	restored_dealer.rng.state = int(cfg.get_value("run", "rng_state", 0))
+	var saved_board := int(cfg.get_value("run", "board", 0))
+	var saved_score := int(cfg.get_value("run", "score", 0))
+	var pending_score := int(cfg.get_value("run", "pending_score", 0))
+	var saved_combo := int(cfg.get_value("run", "combo", 0))
+	var saved_lives := clampi(int(cfg.get_value("run", "lives", MAX_LIVES)), 0, MAX_LIVES)
+	var saved_undos := clampi(int(cfg.get_value("run", "undo_left", MAX_UNDOS)), 0, MAX_UNDOS)
+	var saved_rerolls := clampi(int(cfg.get_value("run", "reroll_left", MAX_REROLLS)), 0, MAX_REROLLS)
+	var saved_hand_used = cfg.get_value("run", "hand_used", [])
+	_start_run()
+	dealer = restored_dealer
+	board = saved_board
+	colors = colors_value.duplicate()
+	score = saved_score + pending_score
+	display_score = float(score)
+	combo = saved_combo
+	lives = saved_lives
+	undo_left = saved_undos
+	reroll_left = saved_rerolls
+	hand.clear()
+	for shape_id in hand_ids:
+		hand.append(dealer.shapes[int(shape_id)])
+	hand_used = []
+	for i in hand.size():
+		hand_used.append(bool(saved_hand_used[i]) if saved_hand_used is Array and i < saved_hand_used.size() else false)
+	undo_history.clear()
+	if history_value is Array:
+		for item in history_value:
+			if not (item is Dictionary):
+				continue
+			var item_ids = item.get("hand_ids", [])
+			if not (item_ids is Array):
+				continue
+			var restored_hand: Array = []
+			var valid := true
+			for shape_id in item_ids:
+				if int(shape_id) < 0 or int(shape_id) >= dealer.shapes.size():
+					valid = false
+					break
+				restored_hand.append(dealer.shapes[int(shape_id)])
+			if not valid:
+				continue
+			var item_colors = item.get("colors", [])
+			var item_used = item.get("hand_used", [])
+			if not (item_colors is Array) or item_colors.size() != 64 or not (item_used is Array):
+				continue
+			undo_history.append({
+				"board": int(item.get("board", 0)),
+				"colors": item_colors.duplicate(),
+				"score": int(item.get("score", 0)),
+				"combo": int(item.get("combo", 0)),
+				"hand": restored_hand,
+				"hand_used": item_used.duplicate(),
+				"wave_t": float(item.get("wave_t", 1.0)),
+				"rng_state": int(item.get("rng_state", 0)),
+			})
+	wave_t = 1.0
+	game_over = false
+	overlay_mode = ""
+	overlay_t = 0.0
+	level_mode = false
+	current_level = -1
+	_free_run_active = true
+	_has_saved_run = true
+	if score > best:
+		best = score
+	_save_progress()
+	_save_saved_run()
 
 func _open_levels() -> void:
 	_sfx("pick")
@@ -2593,10 +2911,15 @@ func _on_press(pos: Vector2) -> void:
 		return
 	if screen == Screen.MENU:
 		if R_MENU_PLAY.has_point(pos):
+			if _has_saved_run:
+				_continue_pressed()
+			else:
+				_play_pressed()
+		elif _has_saved_run and R_MENU_NEW.has_point(pos):
 			_play_pressed()
-		elif R_MENU_TASKS.has_point(pos):
+		elif _menu_tasks_rect().has_point(pos):
 			_open_levels()
-		elif R_MENU_SETTINGS.has_point(pos) or R_GEAR.has_point(pos):
+		elif _menu_settings_rect().has_point(pos) or R_GEAR.has_point(pos):
 			_open_settings()
 		return
 	if screen == Screen.LEVELS:
@@ -2689,6 +3012,13 @@ func _on_press(pos: Vector2) -> void:
 			elif R_OVER_SECONDARY_LIFE.has_point(pos):
 				_sfx("pick")
 				_open_final_overlay()
+		elif overlay_mode == "level_life":
+			if R_OVER_PRIMARY_LIFE.has_point(pos):
+				_sfx("pick")
+				_use_level_life()
+			elif R_OVER_SECONDARY_LIFE.has_point(pos):
+				_sfx("pick")
+				_open_level_lose_from_life()
 		elif overlay_mode == "level_win":
 			if current_level >= LEVEL_COUNT - 1:
 				if R_OVER_PRIMARY_FINAL.has_point(pos):
@@ -2718,13 +3048,17 @@ func _on_press(pos: Vector2) -> void:
 	if level_mode and R_LEVEL_BACK.has_point(pos):
 		_to_levels()
 		return
-	if not level_mode:
-		if R_REROLL.has_point(pos):
-			_try_reroll()
+	if level_mode:
+		if R_LEVEL_UNDO.has_point(pos):
+			_try_undo()
 			return
+	else:
 		if R_UNDO.has_point(pos):
 			_try_undo()
 			return
+	if R_REROLL.has_point(pos):
+		_try_reroll()
+		return
 	if R_GEAR.has_point(pos):
 		_open_settings()
 		return
@@ -3234,6 +3568,7 @@ func _auth_me() -> void:
 	if res.ok:
 		_apply_account(res.get("account", {}))
 		auth_remote_best = int(res.get("best", -1))
+		auth_remote_level = int(res.get("level_progress", -1))
 		_save_progress()
 		queue_redraw()
 		_sync_progress(false)
@@ -3249,6 +3584,7 @@ func _clear_auth() -> void:
 	auth_login = ""
 	auth_account_id = 0
 	auth_remote_best = -1
+	auth_remote_level = -1
 	auth_loading = false
 	_save_progress()
 	queue_redraw()
@@ -3384,12 +3720,26 @@ func _sync_progress(show_notice := true) -> bool:
 		return false
 	auth_syncing = true
 	queue_redraw()
-	var res = await _api_request(HTTPClient.METHOD_POST, "/sync", {"best": best})
+	var res = await _api_request(HTTPClient.METHOD_POST, "/sync", {
+		"best": best,
+		"level_progress": level_progress,
+		"level_structure": 3,
+	})
 	auth_syncing = false
 	if res.ok:
 		auth_remote_best = int(res.get("best", best))
+		auth_remote_level = clampi(int(res.get("level_progress", level_progress)), 0, LEVEL_COUNT)
+		var remote_level := _migrate_level_progress(auth_remote_level, int(res.get("level_structure", 3)))
+		remote_level = clampi(remote_level, 0, LEVEL_COUNT)
+		auth_remote_level = remote_level
+		var progress_changed := false
 		if auth_remote_best > best:
 			best = auth_remote_best
+			progress_changed = true
+		if remote_level > level_progress:
+			level_progress = remote_level
+			progress_changed = true
+		if progress_changed:
 			_save_progress()
 		if show_notice:
 			_show_notice(_t("sync_ok"))
@@ -3618,7 +3968,12 @@ func _process(delta: float) -> void:
 		hover_anim[k] = lerpf(float(hover_anim[k]), 0.0, 1.0 - exp(-delta * 14.0))
 	var active: Array = []
 	if screen == Screen.MENU and not transitioning:
-		active = [["play", R_MENU_PLAY], ["tasks", R_MENU_TASKS], ["settings", R_MENU_SETTINGS], ["gear", R_GEAR]]
+		active = [["play", R_MENU_PLAY]]
+		if _has_saved_run:
+			active.append(["new_game", R_MENU_NEW])
+		active.append(["tasks", _menu_tasks_rect()])
+		active.append(["settings", _menu_settings_rect()])
+		active.append(["gear", R_GEAR])
 	elif screen == Screen.LEVELS and not transitioning:
 		active = [["levels_back", R_LEVELS_BACK]]
 		for i in LEVEL_COUNT:
@@ -3638,7 +3993,7 @@ func _process(delta: float) -> void:
 		]
 	elif screen == Screen.GAME and not transitioning:
 		if overlay_mode != "" and game_over:
-			if overlay_mode == "life":
+			if overlay_mode == "life" or overlay_mode == "level_life":
 				active = [["ove_primary", R_OVER_PRIMARY_LIFE], ["ove_secondary", R_OVER_SECONDARY_LIFE]]
 			else:
 				active = [["ove_primary", R_OVER_PRIMARY_FINAL], ["ove_secondary", R_OVER_SECONDARY_FINAL]]
@@ -3646,9 +4001,9 @@ func _process(delta: float) -> void:
 			active = [["gear", R_GEAR]]
 			if level_mode and not level_ending:
 				active.append(["level_back", R_LEVEL_BACK])
-	if screen == Screen.GAME and not transitioning and not level_mode and overlay_mode == "" and fever_t <= 0.0 and not monster_event_active and undo_left > 0 and not undo_history.is_empty():
-		active.append(["undo", R_UNDO])
-	if screen == Screen.GAME and not transitioning and not level_mode and overlay_mode == "" and fever_t <= 0.0 and not monster_event_active and reroll_phase == "" and reroll_left > 0:
+	if screen == Screen.GAME and not transitioning and overlay_mode == "" and fever_t <= 0.0 and not monster_event_active and undo_left > 0 and not undo_history.is_empty() and not (level_mode and (level_ending or level_boss_intro_active)):
+		active.append(["undo", R_LEVEL_UNDO if level_mode else R_UNDO])
+	if screen == Screen.GAME and not transitioning and overlay_mode == "" and fever_t <= 0.0 and not monster_event_active and reroll_phase == "" and reroll_left > 0 and not (level_mode and (level_ending or level_boss_intro_active)):
 		active.append(["reroll", R_REROLL])
 	if update_dialog != "":
 		if update_dialog == "downloading":
@@ -3831,35 +4186,35 @@ func _draw_gear() -> void:
 	var s := 1.0 + 0.10 * h
 	_draw_emoji("⚙️", c, R_GEAR.size.x * 42.0 / 76.0, 1.0, s, 0.12 * sin(bg_time * 1.3))
 
-func _draw_undo_button() -> void:
-	var enabled := undo_left > 0 and not undo_history.is_empty() and not game_over and overlay_mode == "" and fever_t <= 0.0 and not monster_event_active
+func _draw_undo_button(rect: Rect2) -> void:
+	var enabled := undo_left > 0 and not undo_history.is_empty() and not game_over and overlay_mode == "" and fever_t <= 0.0 and not monster_event_active and not (level_mode and (level_ending or level_boss_intro_active))
 	var h := float(hover_anim.get("undo", 0.0)) if enabled else 0.0
 	var s := 1.0 + 0.06 * h
-	var c := R_UNDO.get_center()
+	var c := rect.get_center()
 	var a := 1.0 if enabled else 0.35
-	var bs := R_UNDO.size.x / 60.0
+	var bs := rect.size.x / 60.0
 	_draw_emoji("⬅️", c, 44.0 * bs, a, s)
-	var bc := R_UNDO.position + Vector2(R_UNDO.size.x - 4.0 * bs, 4.0 * bs)
+	var bc := rect.position + Vector2(rect.size.x - 4.0 * bs, 4.0 * bs)
 	draw_circle(bc + Vector2(0, 2.0 * bs), 12.5 * bs, Color(0, 0, 0, 0.35))
 	draw_circle(bc, 12.0 * bs, SKINS[skin_index].accent)
 	draw_string(font_bold, Vector2(bc.x - 30.0 * bs, bc.y + 7.0 * bs), str(undo_left), HORIZONTAL_ALIGNMENT_CENTER, 60.0 * bs, int(round(18.0 * bs)), C_DARK)
 
-func _draw_reroll_button() -> void:
-	var enabled := reroll_left > 0 and reroll_phase == "" and not game_over and overlay_mode == "" and fever_t <= 0.0 and not monster_event_active
+func _draw_reroll_button(rect: Rect2) -> void:
+	var enabled := reroll_left > 0 and reroll_phase == "" and not game_over and overlay_mode == "" and fever_t <= 0.0 and not monster_event_active and not (level_mode and (level_ending or level_boss_intro_active))
 	var h := float(hover_anim.get("reroll", 0.0)) if enabled else 0.0
 	var s := 1.0 + 0.06 * h
-	var c := R_REROLL.get_center()
+	var c := rect.get_center()
 	var a := 1.0 if enabled else 0.35
-	var bs := R_REROLL.size.x / 56.0
+	var bs := rect.size.x / 56.0
 	_draw_emoji("🔄", c, 42.0 * bs, a, s)
-	var bc := R_REROLL.position + Vector2(R_REROLL.size.x - 4.0 * bs, 4.0 * bs)
+	var bc := rect.position + Vector2(rect.size.x - 4.0 * bs, 4.0 * bs)
 	draw_circle(bc + Vector2(0, 2.0 * bs), 12.5 * bs, Color(0, 0, 0, 0.35))
 	draw_circle(bc, 12.0 * bs, SKINS[skin_index].accent)
 	draw_string(font_bold, Vector2(bc.x - 30.0 * bs, bc.y + 7.0 * bs), str(reroll_left), HORIZONTAL_ALIGNMENT_CENTER, 60.0 * bs, int(round(18.0 * bs)), C_DARK)
 
-func _draw_hearts() -> void:
+func _draw_hearts(offset: Vector2 = Vector2.ZERO) -> void:
 	for i in MAX_LIVES:
-		var rect := Rect2(312.0 + i * 54.0, 26.0, 46.0, 46.0)
+		var rect := Rect2(312.0 + i * 54.0 + offset.x, 26.0 + offset.y, 46.0, 46.0)
 		if i < lives:
 			var sc := 1.0 + 0.04 * sin(game_time * 3.0 + i * 1.7)
 			_draw_emoji("❤️", rect.get_center(), 40, 1.0, sc)
@@ -4002,9 +4357,13 @@ func _draw_menu() -> void:
 	draw_set_transform(logo_center, 0.0, Vector2(ls, ls))
 	draw_texture_rect(tex_logo, Rect2(-logo_size * 0.5, logo_size), false, Color(1, 1, 1, e))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	_draw_block_button(R_MENU_PLAY, "play", "green", _t("play"), 48, C_DARK, e, 0)
-	_draw_block_button(R_MENU_TASKS, "tasks", "orange", _t("tasks"), 32, C_CREAM, e, 4)
-	_draw_block_button(R_MENU_SETTINGS, "settings", "dark", _t("settings"), 30, C_CREAM, e, 4)
+	if _has_saved_run:
+		_draw_block_button(R_MENU_PLAY, "play", "green", _t("continue_game"), 36, C_DARK, e, 0)
+		_draw_block_button(R_MENU_NEW, "new_game", "orange", _t("new_game"), 26, C_CREAM, e, 4)
+	else:
+		_draw_block_button(R_MENU_PLAY, "play", "green", _t("play"), 48, C_DARK, e, 0)
+	_draw_block_button(_menu_tasks_rect(), "tasks", "orange", _t("tasks"), 32, C_CREAM, e, 4)
+	_draw_block_button(_menu_settings_rect(), "settings", "dark", _t("settings"), 30, C_CREAM, e, 4)
 
 func _level_def(index: int) -> Dictionary:
 	if index < 0 or index >= LevelsData.LEVELS.size():
@@ -4765,14 +5124,17 @@ func _draw_game() -> void:
 	if level_mode:
 		_draw_level_back()
 		_draw_level_hud()
+		_draw_hearts(Vector2(-170, 0))
+		_draw_undo_button(R_LEVEL_UNDO)
+		_draw_reroll_button(R_REROLL)
 		_draw_gear()
 		_draw_level_effects()
 		_draw_boss_intro_flash()
 	else:
 		if not monster_event_active or monster_event_t < MONSTER_HUD_HIDE:
 			_draw_best_badge()
-			_draw_undo_button()
-			_draw_reroll_button()
+			_draw_undo_button(R_UNDO)
+			_draw_reroll_button(R_REROLL)
 			_draw_hearts()
 			_draw_gear()
 			draw_texture_rect(tex_diamond, Rect2(272, 64, 176, 176), false, Color(1, 1, 1, 0.24 + 0.05 * sin(game_time * 2.2)))
@@ -4800,6 +5162,8 @@ func _draw_game() -> void:
 			draw_texture_rect(tex_spark, Rect2(-330, -120, 660, 240), false, glow_col)
 			_draw_callout_text(str(callout.text), int(callout.get("size", 70)), a)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if _notice_t > 0.0:
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 1216, _notice_text, 20, SKINS[skin_index].accent, true, 4)
 	if overlay_mode != "":
 		_draw_overlay()
 
@@ -4826,6 +5190,12 @@ func _draw_overlay() -> void:
 		_text_local(-96, _t("score"), 18, _a(C_CREAM, 0.55), false, 0, a)
 		_text_local(-30, str(roundi(display_score)), 72, sk.accent, true, 10, a)
 		_text_local(14, _lives_text(lives), 18, _a(C_CREAM, 0.65), false, 0, a)
+		_draw_overlay_block_button(Rect2(-200, 40, 400, 104), "ove_primary", "green", _t("use_life"), 30, C_DARK, a, 0)
+		_draw_overlay_block_button(Rect2(-115, 166, 230, 72), "ove_secondary", "dark", _t("give_up"), 24, C_CREAM, a, 4)
+	elif overlay_mode == "level_life":
+		_text_local(-190, _t("level") % (current_level + 1), 40, C_CREAM, true, 8, a)
+		_text_local(-132, _t("level_life_q"), 24, _a(C_CREAM, 0.80), false, 0, a)
+		_text_local(-72, _lives_text(lives), 20, _a(C_CREAM, 0.65), false, 0, a)
 		_draw_overlay_block_button(Rect2(-200, 40, 400, 104), "ove_primary", "green", _t("use_life"), 30, C_DARK, a, 0)
 		_draw_overlay_block_button(Rect2(-115, 166, 230, 72), "ove_secondary", "dark", _t("give_up"), 24, C_CREAM, a, 4)
 	elif overlay_mode == "level_win" or overlay_mode == "level_lose":
@@ -4947,8 +5317,9 @@ func _draw_settings_account() -> void:
 		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 378, display, 36, C_CREAM, true, 8)
 		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 416, _t("signed_in_via") % _provider_label(auth_provider), 20, _a(C_CREAM, 0.6), false, 0)
 		var remote_text := str(auth_remote_best) if auth_remote_best >= 0 else "—"
-		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 460, _t("server_best") % remote_text, 20, C_CREAM, true, 4)
-		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 492, _t("local_best") % best, 20, C_CREAM, true, 4)
+		var remote_level_text := str(auth_remote_level) if auth_remote_level >= 0 else "—"
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 460, _t("server_best") % [remote_text, remote_level_text], 20, C_CREAM, true, 4)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 492, _t("local_best") % [best, level_progress], 20, C_CREAM, true, 4)
 		if auth_syncing:
 			_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 520, _t("syncing"), 18, _a(C_CREAM, 0.55), false, 0)
 		_draw_block_button(R_ACCOUNT_SYNC, "account_sync", "green", _t("sync"), 28, C_DARK, 1.0, 0)
@@ -5310,6 +5681,7 @@ func _level_rules_selftest() -> int:
 	# Running out of moves fires the cannon and loses the level.
 	_start_run(cannon_index)
 	screen = Screen.GAME
+	lives = 0
 	_level_cannon_fail()
 	if not level_ending or board == 0:
 		fails += 1
@@ -5452,6 +5824,7 @@ func _level_rules_selftest() -> int:
 		else:
 			_start_run(dead_level)
 			screen = Screen.GAME
+			lives = 0
 			var dead_board := board
 			var dead_deck_size := level_picture_deck.size()
 			_place_piece(dead_idx, dead_anchor)
@@ -5464,6 +5837,73 @@ func _level_rules_selftest() -> int:
 				print("LEVELRULES FAIL: picture dead move overlay")
 			game_over = false
 			_clear_overlay()
+		# A task life restarts the current level after a failure.
+		_start_run(picture_index)
+		screen = Screen.GAME
+		lives = 2
+		_level_fail("picture_mistake")
+		if not game_over or overlay_mode != "level_life":
+			fails += 1
+			print("LEVELRULES FAIL: level life prompt")
+		_use_level_life()
+		if game_over or overlay_mode != "" or lives != 1 or not level_mode or current_level != picture_index:
+			fails += 1
+			print("LEVELRULES FAIL: level life restart")
+		# Undo works in a task and restores its level-specific state.
+		_start_run(picture_index)
+		screen = Screen.GAME
+		var undo_board := board
+		var undo_deck := level_picture_deck.size()
+		var undo_steps := undo_left
+		var undo_first: Dictionary = level_picture_deck[0]
+		var undo_idx := -1
+		for i in hand.size():
+			if int(hand[i].get("deck_shape", -1)) == int(undo_first.shape):
+				undo_idx = i
+				break
+		if undo_idx < 0:
+			fails += 1
+			print("LEVELRULES FAIL: task undo hand")
+		else:
+			_place_piece(undo_idx, undo_first.anchor)
+			_try_undo()
+			if board != undo_board or level_picture_deck.size() != undo_deck or undo_left != undo_steps - 1 or level_ending or game_over:
+				fails += 1
+				print("LEVELRULES FAIL: task undo")
+		# Reroll works in a normal task without changing its objective state.
+		_start_run(gem_index)
+		screen = Screen.GAME
+		var reroll_board := board
+		var reroll_moves := level_moves
+		var reroll_collected := level_collected.duplicate()
+		var reroll_steps := reroll_left
+		_try_reroll()
+		if reroll_left != reroll_steps - 1 or hand.size() != 3 or board != reroll_board or level_moves != reroll_moves or level_collected != reroll_collected or reroll_phase == "":
+			fails += 1
+			print("LEVELRULES FAIL: task reroll")
+		# The fixed picture deck is not reshuffled by the reroll button.
+		_start_run(picture_index)
+		screen = Screen.GAME
+		var fixed_deck := level_picture_deck.size()
+		var fixed_board := board
+		var fixed_rerolls := reroll_left
+		_try_reroll()
+		if reroll_left != fixed_rerolls or level_picture_deck.size() != fixed_deck or board != fixed_board or reroll_phase != "":
+			fails += 1
+			print("LEVELRULES FAIL: picture reroll")
+		# Task undo restores boss state as well.
+		_start_run(boss_index)
+		screen = Screen.GAME
+		level_boss_active = true
+		level_boss_hp = 7
+		level_boss_stun = 3
+		_push_undo_snapshot()
+		level_boss_hp = 2
+		level_boss_stun = 0
+		_try_undo()
+		if level_boss_hp != 7 or level_boss_stun != 3 or not level_boss_active:
+			fails += 1
+			print("LEVELRULES FAIL: boss task undo")
 	print("LEVELRULES fails=%d" % fails)
 	return fails
 
@@ -5569,6 +6009,48 @@ func _run_mobiletest() -> void:
 		ok = hand_used[i]
 		break
 	print("MOBILETEST scale=%.2f touch=%s" % [_layout_scale, "ok" if ok else "fail"])
+	get_tree().quit(0 if ok else 1)
+
+func _run_run_save_test() -> void:
+	var old_path := run_path
+	var old_no_persist := _no_persist
+	var old_has_saved := _has_saved_run
+	var old_free_active := _free_run_active
+	run_path = "user://run_selftest.cfg"
+	_no_persist = false
+	var dir := DirAccess.open("user://")
+	if dir != null:
+		dir.remove(run_path.get_file())
+	_start_run()
+	var move := _bot_choose_move()
+	var placed := not move.is_empty()
+	if placed:
+		_place_piece(int(move.idx), Vector2i(move.anchor))
+	_flush_score_flyers()
+	var expected_board := board
+	var expected_score := score
+	var expected_combo := combo
+	var expected_lives := lives
+	var expected_hand_size := hand.size()
+	var expected_hand_used := hand_used.duplicate()
+	var expected_undo_left := undo_left
+	var expected_undo_count := undo_history.size()
+	var expected_rng := int(dealer.rng.state)
+	var expected_level := level_mode
+	_persist_free_run()
+	_has_saved_run = false
+	_load_saved_run_info()
+	var info_ok := _has_saved_run
+	_no_persist = true
+	_restore_saved_run()
+	var ok := placed and info_ok and not level_mode and not expected_level and board == expected_board and score == expected_score and combo == expected_combo and lives == expected_lives and hand.size() == expected_hand_size and hand_used == expected_hand_used and undo_left == expected_undo_left and undo_history.size() == expected_undo_count and int(dealer.rng.state) == expected_rng
+	print("RUNSAVETEST %s board=%d score=%d hand=%d undo=%d lives=%d" % ["ok" if ok else "fail", board, score, hand.size(), undo_history.size(), lives])
+	_no_persist = false
+	_clear_saved_run()
+	run_path = old_path
+	_no_persist = old_no_persist
+	_has_saved_run = old_has_saved
+	_free_run_active = old_free_active
 	get_tree().quit(0 if ok else 1)
 
 func _run_machinetest() -> void:
@@ -5927,6 +6409,8 @@ func _setup_shot_state(args: PackedStringArray) -> void:
 			auth_login = auth_name
 		elif a.begins_with("--authremote="):
 			auth_remote_best = int(a.substr(13))
+		elif a.begins_with("--authremotelevel="):
+			auth_remote_level = int(a.substr(18))
 		elif a.begins_with("--fakelogin="):
 			auth_login_active = true
 			auth_login_provider = a.substr(12)
@@ -5936,6 +6420,8 @@ func _setup_shot_state(args: PackedStringArray) -> void:
 			auth_login_expires_at = Time.get_unix_time_from_system() + 900.0
 		elif a.begins_with("--level="):
 			shot_level = clampi(int(a.substr(8)) - 1, 0, LEVEL_COUNT - 1)
+		elif a == "--menusave":
+			_has_saved_run = true
 		elif a.begins_with("--progress="):
 			level_progress = clampi(int(a.substr(11)), 0, LEVEL_COUNT)
 		elif a == "--unlockall":

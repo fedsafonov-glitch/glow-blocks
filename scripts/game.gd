@@ -220,7 +220,7 @@ const LOCALE_TEXT := {
 		"level_win_cannon": "All emeralds collected",
 		"level_win_picture": "Picture complete",
 		"level_fail_cannon": "The cannon destroyed the board",
-		"level_fail_picture": "Wrong piece or wrong spot",
+		"level_fail_picture": "The picture can no longer be completed",
 		"level_picture_hint": "FINISH THE PICTURE",
 		"picture_cells_left": "CELLS LEFT: %d · DECK: %d",
 		"next_level": "NEXT LEVEL",
@@ -347,7 +347,7 @@ const LOCALE_TEXT := {
 		"level_win_cannon": "Все изумруды собраны",
 		"level_win_picture": "Рисунок завершён",
 		"level_fail_cannon": "Пушка разнесла доску",
-		"level_fail_picture": "Не та фигура или не её место",
+		"level_fail_picture": "Рисунок уже не собрать",
 		"level_picture_hint": "ДОРИСУЙТЕ КАРТИНКУ",
 		"picture_cells_left": "ОСТАЛОСЬ КЛЕТОК: %d · КОЛОДА: %d",
 		"next_level": "СЛЕДУЮЩИЙ УРОВЕНЬ",
@@ -1471,20 +1471,21 @@ func _place_piece(idx: int, anchor: Vector2i) -> void:
 	var piece: Dictionary = hand[idx]
 	if not _can_place(piece, anchor):
 		return
-	var match_index := -1
+	var mask := _placement_mask(piece, anchor)
+	var deck_index := -1
 	if level_mode and level_type == "picture" and level_picture_strict:
 		var piece_shape := int(piece.get("deck_shape", -1))
-		var next_shape := int(level_picture_deck[0].shape) if not level_picture_deck.is_empty() else -1
-		if piece_shape == next_shape:
-			for deck_i in level_picture_deck.size():
-				var entry: Dictionary = level_picture_deck[deck_i]
-				if int(entry.shape) == piece_shape and Vector2i(entry.anchor) == anchor:
-					match_index = deck_i
-					break
-		if match_index < 0:
+		for deck_i in level_picture_deck.size():
+			if int(level_picture_deck[deck_i].shape) == piece_shape:
+				deck_index = deck_i
+				break
+		if deck_index < 0:
 			_picture_mistake(piece, anchor)
 			return
-	var mask := _placement_mask(piece, anchor)
+		var remaining_shapes := _picture_shapes_without(piece_shape)
+		if not _picture_remaining_solvable(board | mask, remaining_shapes):
+			_picture_mistake(piece, anchor)
+			return
 	for c in piece.cells:
 		var ci: int = (anchor.y + c.y) * 8 + anchor.x + c.x
 		colors[ci] = int(piece.ci)
@@ -1492,7 +1493,7 @@ func _place_piece(idx: int, anchor: Vector2i) -> void:
 	board |= mask
 	hand_used[idx] = true
 	if level_mode and level_type == "picture" and level_picture_strict:
-		level_picture_deck.remove_at(match_index)
+		level_picture_deck.remove_at(deck_index)
 	_add_score(int(piece.count))
 	_sfx("place")
 	_vibrate(6)
@@ -1778,6 +1779,67 @@ func _picture_mistake(piece: Dictionary, anchor: Vector2i) -> void:
 	_sfx("boss_hit")
 	_vibrate(45)
 	_start_screen_shake(3.2, 0.22)
+
+func _mask_bit_count(mask: int) -> int:
+	var count := 0
+	for i in 64:
+		if mask & (1 << i):
+			count += 1
+	return count
+
+func _picture_shapes_without(shape_id: int) -> Array:
+	var out: Array = []
+	var skipped := false
+	for entry in level_picture_deck:
+		if not skipped and int(entry.shape) == shape_id:
+			skipped = true
+			continue
+		out.append(int(entry.shape))
+	return out
+
+func _picture_remaining_solvable(after_board: int, shape_ids: Array) -> bool:
+	var empty := 0
+	for i in 64:
+		if not (after_board & (1 << i)):
+			empty |= 1 << i
+	var total := 0
+	for shape_id in shape_ids:
+		total += int(dealer.shapes[int(shape_id)].count)
+	if total != _mask_bit_count(empty):
+		return false
+	return _picture_tile_search(empty, shape_ids, 0, {})
+
+func _picture_tile_search(empty: int, shape_ids: Array, used: int, memo: Dictionary) -> bool:
+	var full_used := (1 << shape_ids.size()) - 1
+	if used == full_used:
+		return empty == 0
+	var key := "%d:%d" % [empty, used]
+	if memo.has(key):
+		return bool(memo[key])
+	var best_idx := -1
+	var best_masks: Array = []
+	for idx in shape_ids.size():
+		if used & (1 << idx):
+			continue
+		var piece: Dictionary = dealer.shapes[int(shape_ids[idx])]
+		var masks: Array = []
+		for y in range(0, 9 - int(piece.h)):
+			for x in range(0, 9 - int(piece.w)):
+				var mask: int = int(piece.rel) << (y * 8 + x)
+				if (mask & empty) == mask:
+					masks.append(mask)
+		if masks.is_empty():
+			memo[key] = false
+			return false
+		if best_idx < 0 or masks.size() < best_masks.size():
+			best_idx = idx
+			best_masks = masks
+	for mask in best_masks:
+		if _picture_tile_search(empty & ~int(mask), shape_ids, used | (1 << best_idx), memo):
+			memo[key] = true
+			return true
+	memo[key] = false
+	return false
 
 func _cannon_impact() -> void:
 	var cells: Array = []
@@ -5294,7 +5356,7 @@ func _level_rules_selftest() -> int:
 			if not _mask_is_full(board | covered):
 				fails += 1
 				print("LEVELRULES FAIL: picture deck coverage")
-		# Any remaining piece can be placed, but only at its own target.
+		# The first deck piece placed at its target is accepted.
 		_start_run(picture_index)
 		screen = Screen.GAME
 		var first_entry: Dictionary = level_picture_deck[0]
@@ -5315,72 +5377,91 @@ func _level_rules_selftest() -> int:
 			if board == first_board or level_ending or level_picture_deck.size() != first_deck_size - 1:
 				fails += 1
 				print("LEVELRULES FAIL: picture correct move")
-		# Choosing a piece other than the next deck entry loses, even in its own spot.
-		_start_run(picture_index)
-		screen = Screen.GAME
-		var next_shape := int(level_picture_deck[0].shape)
-		var wrong_piece_idx := -1
-		var wrong_piece_anchor := Vector2i(-1, -1)
-		for i in hand.size():
-			var hand_shape := int(hand[i].get("deck_shape", -1))
-			if hand_shape == next_shape:
+		# An alternative placement that still allows completion must be accepted.
+		var alt_level := -1
+		var alt_idx := -1
+		var alt_anchor := Vector2i(-1, -1)
+		for level_i in LEVEL_COUNT:
+			if str(_level_def(level_i).get("type", "")) != "picture":
 				continue
-			for entry in level_picture_deck:
-				if int(entry.shape) == hand_shape:
-					wrong_piece_idx = i
-					wrong_piece_anchor = entry.anchor
-					break
-			if wrong_piece_idx >= 0:
-				break
-		if wrong_piece_idx >= 0:
-			var order_board := board
-			var order_deck_size := level_picture_deck.size()
-			_place_piece(wrong_piece_idx, wrong_piece_anchor)
-			if not level_ending or level_end_win or level_end_reason != "picture_mistake" or board != order_board or level_picture_deck.size() != order_deck_size:
-				fails += 1
-				print("LEVELRULES FAIL: picture order choice")
-		else:
-			fails += 1
-			print("LEVELRULES FAIL: picture order case missing")
-		# A valid placement at a spot that is not a target loses immediately.
-		_start_run(picture_index)
-		screen = Screen.GAME
-		var wrong_idx := -1
-		var wrong_anchor := Vector2i(-1, -1)
-		var wrong_next_shape := int(level_picture_deck[0].shape)
-		for i in hand.size():
-			var hand_shape := int(hand[i].get("deck_shape", -1))
-			if hand_shape != wrong_next_shape:
-				continue
-			for mask in dealer.placements(hand[i], board):
-				var candidate_anchor := _anchor_from_mask(hand[i], mask)
-				if candidate_anchor.x < 0:
-					continue
-				var is_target := false
-				for entry in level_picture_deck:
-					if int(entry.shape) == hand_shape and Vector2i(entry.anchor) == candidate_anchor:
-						is_target = true
+			_start_run(level_i)
+			screen = Screen.GAME
+			for i in hand.size():
+				var hand_shape := int(hand[i].get("deck_shape", -1))
+				var remaining_shapes := _picture_shapes_without(hand_shape)
+				for mask in dealer.placements(hand[i], board):
+					var candidate_anchor := _anchor_from_mask(hand[i], mask)
+					if candidate_anchor.x < 0:
+						continue
+					var predefined := false
+					for entry in level_picture_deck:
+						if int(entry.shape) == hand_shape and Vector2i(entry.anchor) == candidate_anchor:
+							predefined = true
+							break
+					if predefined:
+						continue
+					if _picture_remaining_solvable(board | int(mask), remaining_shapes):
+						alt_level = level_i
+						alt_idx = i
+						alt_anchor = candidate_anchor
 						break
-				if not is_target:
-					wrong_idx = i
-					wrong_anchor = candidate_anchor
+				if alt_level >= 0:
 					break
-			if wrong_idx >= 0:
+			if alt_level >= 0:
 				break
-		if wrong_idx < 0:
+		if alt_level < 0:
 			fails += 1
-			print("LEVELRULES FAIL: picture wrong move missing")
+			print("LEVELRULES FAIL: picture alternative missing")
 		else:
-			var wrong_board := board
-			var wrong_deck_size := level_picture_deck.size()
-			_place_piece(wrong_idx, wrong_anchor)
-			if not level_ending or level_end_win or level_end_reason != "picture_mistake" or board != wrong_board or level_picture_deck.size() != wrong_deck_size:
+			_start_run(alt_level)
+			screen = Screen.GAME
+			var alt_board := board
+			var alt_deck_size := level_picture_deck.size()
+			_place_piece(alt_idx, alt_anchor)
+			if board == alt_board or level_ending or level_picture_deck.size() != alt_deck_size - 1:
 				fails += 1
-				print("LEVELRULES FAIL: picture wrong move state")
+				print("LEVELRULES FAIL: picture alternative rejected")
+		# A placement that makes the picture impossible to complete loses immediately.
+		var dead_level := -1
+		var dead_idx := -1
+		var dead_anchor := Vector2i(-1, -1)
+		for level_i in LEVEL_COUNT:
+			if str(_level_def(level_i).get("type", "")) != "picture":
+				continue
+			_start_run(level_i)
+			screen = Screen.GAME
+			for i in hand.size():
+				var hand_shape := int(hand[i].get("deck_shape", -1))
+				var remaining_shapes := _picture_shapes_without(hand_shape)
+				for mask in dealer.placements(hand[i], board):
+					var candidate_anchor := _anchor_from_mask(hand[i], mask)
+					if candidate_anchor.x < 0:
+						continue
+					if not _picture_remaining_solvable(board | int(mask), remaining_shapes):
+						dead_level = level_i
+						dead_idx = i
+						dead_anchor = candidate_anchor
+						break
+				if dead_level >= 0:
+					break
+			if dead_level >= 0:
+				break
+		if dead_level < 0:
+			fails += 1
+			print("LEVELRULES FAIL: picture dead move missing")
+		else:
+			_start_run(dead_level)
+			screen = Screen.GAME
+			var dead_board := board
+			var dead_deck_size := level_picture_deck.size()
+			_place_piece(dead_idx, dead_anchor)
+			if not level_ending or level_end_win or level_end_reason != "picture_mistake" or board != dead_board or level_picture_deck.size() != dead_deck_size:
+				fails += 1
+				print("LEVELRULES FAIL: picture dead move state")
 			_level_tick(1.0)
 			if not game_over or overlay_mode != "level_lose" or level_fail_reason != "picture_mistake":
 				fails += 1
-				print("LEVELRULES FAIL: picture wrong move overlay")
+				print("LEVELRULES FAIL: picture dead move overlay")
 			game_over = false
 			_clear_overlay()
 	print("LEVELRULES fails=%d" % fails)

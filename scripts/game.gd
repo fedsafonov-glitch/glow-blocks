@@ -1492,6 +1492,8 @@ func _start_boss_intro() -> void:
 	drag_index = -1
 	callout = {}
 	level_boss_flyers.clear()
+	clear_anims.clear()
+	cell_pop.clear()
 	var shapes: Array = []
 	for i in hand.size():
 		shapes.append(hand[i])
@@ -1518,13 +1520,28 @@ func _start_boss_intro() -> void:
 			"spin": randf_range(-3.2, 3.2),
 			"cell": cell,
 		})
+	for idx in 64:
+		if not (board & (1 << idx)):
+			continue
+		var cell_center := BOARD_ORIGIN + Vector2(float(idx % 8) + 0.5, float(idx / 8) + 0.5) * BOARD_CELL
+		var out := cell_center - Vector2(360.0, 515.0)
+		var ang := randf_range(0.0, TAU) if out.length() < 4.0 else out.angle() + randf_range(-0.45, 0.45)
+		var speed := randf_range(220.0, 520.0)
+		level_boss_flyers.append({
+			"piece": {"cells": [Vector2i.ZERO], "w": 1, "h": 1, "ci": int(colors[idx]), "count": 1},
+			"pos": cell_center,
+			"vel": Vector2(cos(ang), sin(ang)) * speed,
+			"rot": randf_range(-PI, PI),
+			"spin": randf_range(-3.2, 3.2),
+			"cell": randf_range(54.0, 62.0),
+		})
 	hand_used = [true, true, true]
 	_sfx("boss_enter")
 	_vibrate(120)
 	shake = maxf(shake, 2.5)
 
 func _update_boss_flyers(delta: float) -> void:
-	var bounds := Rect2(70.0, 90.0, 580.0, 1000.0)
+	var bounds := Rect2(16.0, 60.0, W - 32.0, 1140.0)
 	for f in level_boss_flyers:
 		var pos: Vector2 = f.pos
 		var vel: Vector2 = f.vel
@@ -1651,6 +1668,9 @@ func _level_tick(delta: float) -> void:
 			level_boss_intro_t = 0.0
 			level_boss_intro_moves = 0
 			level_boss_flyers.clear()
+			for idx in 64:
+				if board & (1 << idx):
+					cell_pop[idx] = 0.0
 			level_boss_active = true
 			_new_hand()
 			if not _any_piece_fits():
@@ -3670,15 +3690,36 @@ func _draw_cannon_hud() -> void:
 	_text(HORIZONTAL_ALIGNMENT_CENTER, 220, 380, 150, _t("level_moves") % maxi(level_moves, 0), 26, moves_col, true, 4)
 	_draw_gem_objectives(196.0, 30.0, 20, 10.0)
 
+func _boss_intro_center() -> Vector2:
+	var p := clampf((level_boss_intro_t - 0.15) / 0.90, 0.0, 1.0)
+	var e := p * p * (3.0 - 2.0 * p)
+	return _level_boss_center() + Vector2(0.0, (1.0 - e) * 310.0)
+
+func _draw_boss_intro_behind() -> void:
+	if level_boss_intro_t < 1.05:
+		if level_boss_intro_t > 0.15:
+			_draw_boss_monster(_boss_intro_center(), 23.0, level_boss_color, level_boss_stun, 1.0, true)
+		return
+	_draw_boss_panel()
+	_draw_boss_hud()
+
+func _draw_boss_panel() -> void:
+	var boss_sb := StyleBoxFlat.new()
+	boss_sb.bg_color = Color(0.075, 0.03, 0.025, 0.96)
+	boss_sb.set_corner_radius_all(26)
+	var boss_info := _boss_color_info(level_boss_color)
+	var bcol: Color = boss_info.color
+	boss_sb.border_color = Color(bcol.r, bcol.g, bcol.b, 0.55)
+	boss_sb.set_border_width_all(2)
+	boss_sb.shadow_color = Color(0, 0, 0, 0.34)
+	boss_sb.shadow_size = 14
+	boss_sb.shadow_offset = Vector2(0, 8)
+	draw_style_box(boss_sb, Rect2(56, 88, 608, 144))
+
 func _draw_boss_hud() -> void:
 	if not level_boss_active and not level_boss_intro_active:
 		return
 	var intro := level_boss_intro_active and not level_boss_active
-	var enter_k := 1.0
-	if intro:
-		enter_k = clampf((level_boss_intro_t - 0.55) / 0.65, 0.0, 1.0)
-		if enter_k <= 0.0:
-			return
 	var center := _level_boss_center()
 	var off := Vector2.ZERO
 	if level_boss_hit_t > 0.0:
@@ -3686,10 +3727,7 @@ func _draw_boss_hud() -> void:
 	if level_boss_cast_t > 0.0:
 		off.y = -sin(clampf(level_boss_cast_t / 0.45, 0.0, 1.0) * PI) * 6.0
 	if intro:
-		var e := _ease_out_cubic(enter_k)
-		var dy := -170.0 * (1.0 - e)
-		var sc := 0.45 + 0.55 * e
-		draw_set_transform(center + off + Vector2(0, dy), 0.0, Vector2(sc, sc))
+		draw_set_transform(_boss_intro_center() + off, 0.0, Vector2.ONE)
 		_draw_boss_monster(Vector2.ZERO, 23.0, level_boss_color, level_boss_stun, 1.0, true)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	else:
@@ -3722,47 +3760,14 @@ func _draw_boss_hud() -> void:
 		draw_style_box(fill, Rect2(bar.position, Vector2(bar.size.x * ratio, bar.size.y)))
 	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 227, _t("boss_lines") % maxi(level_boss_hp, 0), 18, _a(C_CREAM, stats_a), true, 0)
 
-func _draw_boss_prelude() -> void:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.045, 0.018, 0.035, 0.93)
-	sb.set_corner_radius_all(26)
-	sb.border_color = Color(0.48, 0.20, 0.72, 0.38)
-	sb.set_border_width_all(2)
-	sb.shadow_color = Color(0, 0, 0, 0.34)
-	sb.shadow_size = 14
-	sb.shadow_offset = Vector2(0, 8)
-	draw_style_box(sb, Rect2(56, 88, 608, 144))
-	for k in 5:
-		var cx := 160.0 + float(k) * 100.0 + sin(bg_time * 0.55 + float(k) * 1.3) * 32.0
-		var cy := 158.0 + sin(bg_time * 0.8 + float(k) * 1.1) * 12.0
-		draw_circle(Vector2(cx, cy), 56.0, Color(0.10, 0.038, 0.11, 0.62))
-	var center := Vector2(360.0, 160.0)
-	draw_circle(center, 58.0, Color(0.055, 0.018, 0.065, 0.82))
-	for k in 3:
-		var ang := bg_time * 0.70 + float(k) * TAU / 3.0
-		draw_arc(center, 30.0 + float(k) * 13.0, ang, ang + PI * 1.15, 24, Color(0.58, 0.25, 0.82, 0.26), 5.0, true)
-	draw_circle(center, 9.0 + 2.0 * sin(bg_time * 3.0), Color(0.70, 0.35, 0.95, 0.26))
-
 func _draw_level_hud() -> void:
 	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 58, _t("level") % (current_level + 1), 30, C_CREAM, true, 6)
 	if level_type == "boss":
 		if not level_boss_active and not level_boss_intro_active:
-			_draw_boss_prelude()
 			return
-		if level_boss_intro_active and level_boss_intro_t < 0.55:
-			_draw_boss_prelude()
+		if level_boss_intro_active:
 			return
-		var boss_sb := StyleBoxFlat.new()
-		boss_sb.bg_color = Color(0.075, 0.03, 0.025, 0.96)
-		boss_sb.set_corner_radius_all(26)
-		var boss_info := _boss_color_info(level_boss_color)
-		var bcol: Color = boss_info.color
-		boss_sb.border_color = Color(bcol.r, bcol.g, bcol.b, 0.55)
-		boss_sb.set_border_width_all(2)
-		boss_sb.shadow_color = Color(0, 0, 0, 0.34)
-		boss_sb.shadow_size = 14
-		boss_sb.shadow_offset = Vector2(0, 8)
-		draw_style_box(boss_sb, Rect2(56, 88, 608, 144))
+		_draw_boss_panel()
 		_draw_boss_hud()
 		return
 	draw_style_box(_hud_sb, Rect2(60, 106, 600, 122))
@@ -3922,6 +3927,12 @@ func _draw_game() -> void:
 	var sk: Dictionary = SKINS[skin_index]
 	var sid: String = sk.id
 	var boff := Vector2(sin(game_time * 90.0), cos(game_time * 77.0)) * shake
+	if level_mode and level_type == "boss" and level_boss_intro_active:
+		_draw_boss_intro_behind()
+		var opaque_board := StyleBoxFlat.new()
+		opaque_board.bg_color = Color(sk.panel.r, sk.panel.g, sk.panel.b, 1.0)
+		opaque_board.set_corner_radius_all(28)
+		draw_style_box(opaque_board, Rect2(BOARD_ORIGIN + boff - Vector2(16, 16), Vector2(560, 560)))
 	draw_style_box(_panel_sb, Rect2(BOARD_ORIGIN + boff - Vector2(16, 16), Vector2(560, 560)))
 	for y in 8:
 		for x in 8:
@@ -3934,6 +3945,8 @@ func _draw_game() -> void:
 		for x in 8:
 			var idx: int = y * 8 + x
 			if not (board & (1 << idx)):
+				continue
+			if level_mode and level_boss_intro_active:
 				continue
 			var r := Rect2(BOARD_ORIGIN + Vector2(x, y) * BOARD_CELL + boff, Vector2(BOARD_CELL, BOARD_CELL)).grow(-1)
 			var use_boss_block := level_mode and (boss_cells & (1 << idx)) != 0

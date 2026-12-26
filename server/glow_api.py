@@ -7,6 +7,8 @@ Google or GitHub password and does not need a redirect URI.
 from __future__ import annotations
 
 import hashlib
+import json
+import math
 import os
 import secrets
 import sqlite3
@@ -20,6 +22,7 @@ SESSION_DAYS = int(os.environ.get("GLOW_SESSION_DAYS", "180"))
 MAX_BEST = 1_000_000_000
 CURRENT_LEVEL_STRUCTURE = 3
 MAX_LEVEL_PROGRESS = 33
+MAX_RUN_BYTES = 64 * 1024
 
 GITHUB_CLIENT_ID = os.environ.get("GLOW_GITHUB_CLIENT_ID", "").strip()
 GOOGLE_CLIENT_ID = os.environ.get("GLOW_GOOGLE_CLIENT_ID", "").strip()
@@ -27,7 +30,7 @@ GOOGLE_CLIENT_SECRET = os.environ.get("GLOW_GOOGLE_CLIENT_SECRET", "").strip()
 MOCK_OAUTH = os.environ.get("GLOW_MOCK_OAUTH", "0") == "1"
 
 app = Flask(__name__)
-app.config["MAX_CONTENT_LENGTH"] = 64 * 1024
+app.config["MAX_CONTENT_LENGTH"] = 128 * 1024
 
 
 def _now() -> int:
@@ -81,6 +84,8 @@ def _init_db() -> None:
             best INTEGER NOT NULL DEFAULT 0,
             level_progress INTEGER NOT NULL DEFAULT 0,
             level_structure INTEGER NOT NULL DEFAULT 3,
+            run_state TEXT NOT NULL DEFAULT '',
+            run_saved_at REAL NOT NULL DEFAULT 0,
             updated_at INTEGER NOT NULL
         );
         CREATE TABLE IF NOT EXISTS device_logins (
@@ -100,6 +105,10 @@ def _init_db() -> None:
         con.execute("ALTER TABLE progress ADD COLUMN level_progress INTEGER NOT NULL DEFAULT 0")
     if "level_structure" not in columns:
         con.execute("ALTER TABLE progress ADD COLUMN level_structure INTEGER NOT NULL DEFAULT 3")
+    if "run_state" not in columns:
+        con.execute("ALTER TABLE progress ADD COLUMN run_state TEXT NOT NULL DEFAULT ''")
+    if "run_saved_at" not in columns:
+        con.execute("ALTER TABLE progress ADD COLUMN run_saved_at REAL NOT NULL DEFAULT 0")
     con.commit()
     con.close()
 
@@ -132,6 +141,27 @@ def _json(data, status: int = 200):
     response.status_code = status
     response.headers["Cache-Control"] = "no-store"
     return response
+
+
+def _decode_run_state(text: str | None) -> dict | None:
+    if not text:
+        return None
+    try:
+        value = json.loads(text)
+    except (TypeError, ValueError):
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def _run_fields(row) -> dict:
+    if row is None:
+        return {"run": None, "run_saved_at": 0.0}
+    run_state = row["run_state"] if "run_state" in row.keys() else ""
+    run_saved_at = row["run_saved_at"] if "run_saved_at" in row.keys() else 0.0
+    return {
+        "run": _decode_run_state(str(run_state or "")),
+        "run_saved_at": float(run_saved_at or 0.0),
+    }
 
 
 def _token_hash(token: str) -> str:
@@ -465,17 +495,18 @@ def auth_me():
         return _json({"error": "unauthorized"}, 401)
     con = _db()
     row = con.execute(
-        "SELECT best, level_progress, level_structure FROM progress WHERE account_id = ?",
+        "SELECT best, level_progress, level_structure, run_state, run_saved_at "
+        "FROM progress WHERE account_id = ?",
         (account["id"],),
     ).fetchone()
-    return _json(
-        {
-            "account": account,
-            "best": int(row["best"]) if row is not None else 0,
-            "level_progress": int(row["level_progress"]) if row is not None else 0,
-            "level_structure": int(row["level_structure"]) if row is not None else CURRENT_LEVEL_STRUCTURE,
-        }
-    )
+    response = {
+        "account": account,
+        "best": int(row["best"]) if row is not None else 0,
+        "level_progress": int(row["level_progress"]) if row is not None else 0,
+        "level_structure": int(row["level_structure"]) if row is not None else CURRENT_LEVEL_STRUCTURE,
+    }
+    response.update(_run_fields(row))
+    return _json(response)
 
 
 @app.post("/auth/logout")
@@ -513,18 +544,60 @@ def sync():
         except (TypeError, ValueError):
             return _json({"error": "bad_request"}, 400)
         incoming_level = max(0, min(MAX_LEVEL_PROGRESS, incoming_level))
+    has_run = "run" in payload
+    incoming_run: dict | None = None
+    incoming_run_text = ""
+    incoming_run_saved_at = 0.0
+    if has_run:
+        raw_run = payload.get("run")
+        if raw_run is not None and not isinstance(raw_run, dict):
+            return _json({"error": "bad_request"}, 400)
+        try:
+            incoming_run_saved_at = float(payload.get("run_saved_at", 0))
+        except (TypeError, ValueError):
+            return _json({"error": "bad_request"}, 400)
+        if not math.isfinite(incoming_run_saved_at):
+            return _json({"error": "bad_request"}, 400)
+        incoming_run_saved_at = max(0.0, min(incoming_run_saved_at, 10_000_000_000.0))
+        if raw_run is not None and not raw_run:
+            raw_run = None
+        if raw_run is not None:
+            incoming_run = raw_run
+            incoming_run_text = json.dumps(
+                incoming_run, ensure_ascii=False, separators=(",", ":")
+            )
+            if len(incoming_run_text.encode("utf-8")) > MAX_RUN_BYTES:
+                return _json({"error": "run_too_large"}, 413)
     now = _now()
     con = _db()
     row = con.execute(
-        "SELECT best, level_progress, level_structure FROM progress WHERE account_id = ?",
+        "SELECT best, level_progress, level_structure, run_state, run_saved_at "
+        "FROM progress WHERE account_id = ?",
         (account["id"],),
     ).fetchone()
+    run_applied = False
     if row is None:
         best = incoming
         level_progress = _normalize_level_progress(incoming_level, incoming_structure) if has_level_progress else 0
+        if has_run:
+            run_state = incoming_run_text
+            run_saved_at = incoming_run_saved_at
+            run_applied = True
+        else:
+            run_state = ""
+            run_saved_at = 0.0
         con.execute(
-            "INSERT INTO progress(account_id, best, level_progress, level_structure, updated_at) VALUES(?,?,?,?,?)",
-            (account["id"], best, level_progress, CURRENT_LEVEL_STRUCTURE, now),
+            "INSERT INTO progress(account_id, best, level_progress, level_structure, "
+            "run_state, run_saved_at, updated_at) VALUES(?,?,?,?,?,?,?)",
+            (
+                account["id"],
+                best,
+                level_progress,
+                CURRENT_LEVEL_STRUCTURE,
+                run_state,
+                run_saved_at,
+                now,
+            ),
         )
     else:
         best = max(int(row["best"]), incoming)
@@ -538,19 +611,32 @@ def sync():
                 _normalize_level_progress(incoming_level, incoming_structure),
             )
             level_structure = CURRENT_LEVEL_STRUCTURE
+        run_state = str(row["run_state"] or "")
+        run_saved_at = float(row["run_saved_at"] or 0.0)
+        if has_run:
+            if incoming_run_saved_at > run_saved_at:
+                run_state = incoming_run_text
+                run_saved_at = incoming_run_saved_at
+                run_applied = True
+            elif incoming_run_saved_at == run_saved_at and incoming_run_text == run_state:
+                run_applied = True
         con.execute(
-            "UPDATE progress SET best = ?, level_progress = ?, level_structure = ?, updated_at = ? WHERE account_id = ?",
-            (best, level_progress, level_structure, now, account["id"]),
+            "UPDATE progress SET best = ?, level_progress = ?, level_structure = ?, "
+            "run_state = ?, run_saved_at = ?, updated_at = ? WHERE account_id = ?",
+            (best, level_progress, level_structure, run_state, run_saved_at, now, account["id"]),
         )
     con.commit()
-    return _json(
-        {
-            "best": best,
-            "level_progress": level_progress,
-            "level_structure": CURRENT_LEVEL_STRUCTURE,
-            "updated_at": now,
-        }
-    )
+    response = {
+        "best": best,
+        "level_progress": level_progress,
+        "level_structure": CURRENT_LEVEL_STRUCTURE,
+        "updated_at": now,
+        "run": _decode_run_state(run_state),
+        "run_saved_at": run_saved_at,
+    }
+    if has_run:
+        response["run_applied"] = run_applied
+    return _json(response)
 
 
 _bootstrap()

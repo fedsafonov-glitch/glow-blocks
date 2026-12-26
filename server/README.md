@@ -1,7 +1,8 @@
 # Glow Blocks sync API
 
 Small Flask service for optional Google/GitHub device-flow sign-in and
-syncing the player's best score and task progress between devices.
+syncing the player's best score, task progress and unfinished free run between
+devices.
 
 The game connects to:
 
@@ -35,3 +36,15 @@ client secret is required for the device-token exchange.
 
 The mock provider is for tests only. Never run a production service with
 `GLOW_MOCK_OAUTH=1`.
+
+## Sync payload
+
+`GET /auth/me` and `POST /sync` return `best`, `level_progress`,
+`level_structure`, the current free-run state in `run` (or `null` when there is
+no saved run) and its client-side change timestamp in `run_saved_at`.
+
+`POST /sync` accepts an optional `run` object or `null` together with
+`run_saved_at`. The server applies the incoming run only when its timestamp is
+newer than the stored one, so an outdated device cannot overwrite progress made
+on another device. Omitting `run` preserves the current cloud run, which keeps
+older clients compatible.

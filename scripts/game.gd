@@ -21,11 +21,18 @@ const MAX_REROLLS := 2
 const COLOR_COUNT := 6
 const CFG_PATH := "user://glowblocks.cfg"
 var run_path := "user://glowblocks_run.cfg"
+const CLOUD_META_PATH := "user://glowblocks_cloud.cfg"
 const API_BASE_DEFAULT := "https://109-248-161-218.sslip.io:8443/glow-api"
 const UPDATE_URL_DEFAULT := "https://109-248-161-218.sslip.io:8443/glow-blocks/latest.json"
 const UPDATE_APK_PATH := "user://update.apk"
+const UPDATE_WIN_PATH := "user://update_win.exe"
+const UPDATE_WIN_SCRIPT_PATH := "user://update_win_apply.ps1"
 const REPO_URL := "https://github.com/fedsafonov-glitch/glow-blocks"
 const LEVEL_COUNT := 33
+const AUTO_SYNC_DEBOUNCE := 1.2
+const AUTO_SYNC_RETRY := 5.0
+const AUTO_SYNC_MAX_DELAY := 6.0
+const AUTO_SYNC_POLL := 20.0
 const GEM_COUNT := 4
 const GEM_EMERALD := 0
 const GEM_RUBY := 1
@@ -110,8 +117,7 @@ const R_AUTH_GOOGLE := Rect2(140, 432, 440, 96)
 const R_AUTH_GITHUB := Rect2(140, 544, 440, 96)
 const R_AUTH_OPEN := Rect2(140, 566, 440, 96)
 const R_AUTH_CANCEL := Rect2(220, 678, 280, 64)
-const R_ACCOUNT_SYNC := Rect2(140, 538, 440, 96)
-const R_ACCOUNT_LOGOUT := Rect2(200, 652, 320, 68)
+const R_ACCOUNT_LOGOUT := Rect2(200, 556, 320, 68)
 const R_ACCOUNT_REPO := Rect2(150, 788, 420, 56)
 const R_OVER_PRIMARY_LIFE := Rect2(160, 670, 400, 104)
 const R_OVER_SECONDARY_LIFE := Rect2(245, 796, 230, 72)
@@ -174,9 +180,9 @@ const LOCALE_TEXT := {
 		"custom_music": "My music",
 		"formats_audio": "OGG · MP3 · WAV",
 		"formats_image": "PNG · JPG · WEBP · BMP",
-		"account_intro": "Sign in to sync your best score and task progress between devices.",
-		"account_intro_1": "Sign in to sync your best score",
-		"account_intro_2": "and task progress between devices.",
+		"account_intro": "Sign in to sync your best score, task progress and current game between devices.",
+		"account_intro_1": "Sign in to sync your best score, tasks",
+		"account_intro_2": "and current game between devices.",
 		"login_google": "Sign in with Google",
 		"login_github": "Sign in with GitHub",
 		"login_title": "SIGN IN WITH %s",
@@ -197,8 +203,9 @@ const LOCALE_TEXT := {
 		"signed_in_via": "Signed in via %s",
 		"server_best": "ACCOUNT: BEST %s · LEVELS %s",
 		"local_best": "THIS DEVICE: BEST %d · LEVELS %d",
-		"sync": "SYNC",
 		"syncing": "Syncing...",
+		"auto_sync": "AUTO-SYNC IS ON",
+		"auto_sync_offline": "No connection — will retry automatically",
 		"sync_ok": "Progress synced",
 		"sync_error": "Could not sync",
 		"logout": "SIGN OUT",
@@ -249,14 +256,16 @@ const LOCALE_TEXT := {
 		"update_new": "Version %s is available",
 		"update_prompt_hint": "Download and install the new version?",
 		"update_install_hint": "Android may ask for permission to install.",
+		"update_install_hint_windows": "The game will close and restart automatically.",
 		"update_install": "UPDATE",
 		"update_stay": "KEEP OLD VERSION",
 		"update_downloading": "Downloading update…",
 		"update_failed_title": "UPDATE FAILED",
 		"update_failed_text": "Could not download the update.",
 		"update_failed_hint": "Check your connection and try again.",
-		"update_installer_failed": "Could not open the installer.",
+		"update_installer_failed": "Could not start the update.",
 		"update_installer_hint": "Allow installing from this app.",
+		"update_installer_hint_windows": "Try downloading the update again.",
 		"update_retry": "RETRY",
 		"update_cancel": "CANCEL",
 		"update_reminder": "UPDATE",
@@ -305,9 +314,9 @@ const LOCALE_TEXT := {
 		"custom_music": "Своя музыка",
 		"formats_audio": "OGG · MP3 · WAV",
 		"formats_image": "PNG · JPG · WEBP · BMP",
-		"account_intro": "Войдите, чтобы синхронизировать рекорд и прогресс заданий между устройствами.",
-		"account_intro_1": "Войдите, чтобы синхронизировать",
-		"account_intro_2": "рекорд и прогресс заданий между устройствами.",
+		"account_intro": "Войдите, чтобы синхронизировать рекорд, задания и текущую игру между устройствами.",
+		"account_intro_1": "Войдите, чтобы синхронизировать рекорд,",
+		"account_intro_2": "задания и текущую игру между устройствами.",
 		"login_google": "Войти через Google",
 		"login_github": "Войти через GitHub",
 		"login_title": "ВХОД ЧЕРЕЗ %s",
@@ -328,8 +337,9 @@ const LOCALE_TEXT := {
 		"signed_in_via": "Вход через %s",
 		"server_best": "В АККАУНТЕ: РЕКОРД %s · ЗАДАНИЯ %s",
 		"local_best": "НА УСТРОЙСТВЕ: РЕКОРД %d · ЗАДАНИЯ %d",
-		"sync": "СИНХРОНИЗИРОВАТЬ",
 		"syncing": "Синхронизация…",
+		"auto_sync": "АВТОСИНХРОНИЗАЦИЯ ВКЛЮЧЕНА",
+		"auto_sync_offline": "Нет связи — повторим автоматически",
 		"sync_ok": "Прогресс синхронизирован",
 		"sync_error": "Не удалось синхронизировать",
 		"logout": "ВЫЙТИ",
@@ -380,14 +390,16 @@ const LOCALE_TEXT := {
 		"update_new": "Доступна версия %s",
 		"update_prompt_hint": "Скачать и установить новую версию?",
 		"update_install_hint": "Android может запросить разрешение на установку.",
+		"update_install_hint_windows": "Игра закроется и запустится заново.",
 		"update_install": "ОБНОВИТЬ",
 		"update_stay": "ОСТАТЬСЯ КАК ЕСТЬ",
 		"update_downloading": "Загрузка обновления…",
 		"update_failed_title": "НЕ УДАЛОСЬ ОБНОВИТЬ",
 		"update_failed_text": "Не удалось скачать обновление.",
 		"update_failed_hint": "Проверьте подключение и попробуйте ещё раз.",
-		"update_installer_failed": "Не удалось открыть установщик.",
+		"update_installer_failed": "Не удалось запустить обновление.",
 		"update_installer_hint": "Разрешите установку из этого приложения.",
+		"update_installer_hint_windows": "Попробуйте скачать обновление ещё раз.",
 		"update_retry": "ПОВТОРИТЬ",
 		"update_cancel": "ОТМЕНА",
 		"update_reminder": "ОБНОВИТЬ",
@@ -452,9 +464,9 @@ var update_checked: bool = false
 var update_available: bool = false
 var update_current: String = ""
 var update_version: String = ""
-var update_apk_url: String = ""
-var update_apk_size: int = 0
-var update_apk_sha256: String = ""
+var update_package_url: String = ""
+var update_package_size: int = 0
+var update_package_sha256: String = ""
 var update_dialog: String = ""
 var update_reminder_visible: bool = false
 var update_progress: float = 0.0
@@ -525,6 +537,15 @@ var auth_login_generation: int = 0
 var _levels_structure_dirty: bool = false
 var auth_loading: bool = false
 var auth_syncing: bool = false
+var auth_me_running: bool = false
+var auth_sync_failed: bool = false
+var auth_progress_dirty: bool = false
+var cloud_meta_path: String = CLOUD_META_PATH
+var cloud_run_saved_at: float = 0.0
+var cloud_run_dirty: bool = false
+var _auto_sync_debounce: float = 0.0
+var _auto_sync_dirty_age: float = 0.0
+var _auto_sync_poll_timer: float = 0.0
 var _file_dialog: FileDialog
 var _notice_text: String = ""
 var _notice_t: float = 0.0
@@ -608,7 +629,7 @@ func _ready() -> void:
 	for a in args:
 		if a.begins_with("--seedsearch="):
 			has_seedsearch = true
-	_no_persist = _shot_mode or args.has("--selftest") or args.has("--machinetest") or args.has("--mobiletest") or args.has("--leveltest") or args.has("--runtest") or has_seedsearch
+	_no_persist = _shot_mode or args.has("--selftest") or args.has("--machinetest") or args.has("--mobiletest") or args.has("--leveltest") or args.has("--runtest") or args.has("--updatetest") or args.has("--updatetestapply") or has_seedsearch
 	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND if _is_mobile_layout() else Window.CONTENT_SCALE_ASPECT_KEEP
 	for a in args:
 		if a.begins_with("--lang="):
@@ -626,10 +647,14 @@ func _ready() -> void:
 		elif a == "--updatetestdownload":
 			update_debug_download = true
 			update_debug_download_only = true
+		elif a == "--updatetestapply":
+			update_debug_download = true
 	_lang = _lang_fixed if _lang_fixed != "" else _detect_language()
 	if not _no_persist:
 		_load_progress()
 		_load_saved_run_info()
+		_load_cloud_meta()
+	_auto_sync_poll_timer = AUTO_SYNC_POLL
 	if _levels_structure_dirty:
 		call_deferred("_save_progress")
 	_load_textures()
@@ -646,7 +671,7 @@ func _ready() -> void:
 	_track_sb = StyleBoxFlat.new()
 	_track_sb.bg_color = Color(0.14, 0.05, 0.03, 0.65)
 	_track_sb.set_corner_radius_all(10)
-	for k in ["play", "new_game", "tasks", "settings", "back", "settings_menu", "levels_back", "level_back", "gear", "undo", "reroll", "skin_l", "skin_r", "vibrate", "ove_primary", "ove_secondary", "tab_audio", "tab_skins", "tab_account", "music_prev", "music_next", "music_custom", "narrator", "skin_upload", "auth_google", "auth_github", "auth_open", "auth_cancel", "account_sync", "account_logout", "account_repo", "update_primary", "update_secondary", "update_cancel", "update_reminder"]:
+	for k in ["play", "new_game", "tasks", "settings", "back", "settings_menu", "levels_back", "level_back", "gear", "undo", "reroll", "skin_l", "skin_r", "vibrate", "ove_primary", "ove_secondary", "tab_audio", "tab_skins", "tab_account", "music_prev", "music_next", "music_custom", "narrator", "skin_upload", "auth_google", "auth_github", "auth_open", "auth_cancel", "account_logout", "account_repo", "update_primary", "update_secondary", "update_cancel", "update_reminder"]:
 		hover_anim[k] = 0.0
 	for i in LEVEL_COUNT:
 		hover_anim["level_%d" % i] = 0.0
@@ -661,6 +686,9 @@ func _ready() -> void:
 		return
 	if args.has("--leveltest"):
 		_run_leveltest()
+		return
+	if args.has("--updatetest"):
+		_run_update_selftest()
 		return
 	for a in args:
 		if a.begins_with("--seedsearch="):
@@ -687,7 +715,7 @@ func _ready() -> void:
 		tw.parallel().tween_property(self, "enter_t", 1.0, 0.55).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		tw.tween_callback(_on_transition_done)
 		call_deferred("_account_bootstrap")
-		if OS.get_name() == "Android" or update_force_check:
+		if (not _no_persist and _update_platform_supported()) or update_force_check:
 			call_deferred("_update_check_start")
 	if args.has("--runtest"):
 		call_deferred("_run_run_save_test")
@@ -980,10 +1008,19 @@ func _apply_skin() -> void:
 	_bg_tex.fill_to = Vector2(0, 1)
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_RESUMED:
+		if not _no_persist and auth_token != "":
+			_auto_sync_poll_timer = 0.0
+			_auto_sync_debounce = 0.0
+		return
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
-		if not _no_persist and _free_run_active and not level_mode:
-			_persist_free_run()
+		if not _no_persist:
+			if _free_run_active and not level_mode:
+				_persist_free_run(false)
 			_save_progress()
+			if auth_token != "":
+				_auto_sync_debounce = 0.0
+				_auto_sync_poll_timer = 0.0
 
 
 func _load_progress() -> void:
@@ -1051,6 +1088,206 @@ func _read_run_cfg():
 		return null
 	return cfg
 
+func _int_array(value, expected_size := -1) -> Array:
+	if not (value is Array):
+		return []
+	if expected_size >= 0 and value.size() != expected_size:
+		return []
+	var out: Array = []
+	for v in value:
+		if v is int or v is float or v is bool:
+			out.append(int(v))
+		else:
+			return []
+	return out
+
+func _run_state_from_cfg(cfg: ConfigFile) -> Dictionary:
+	var colors_value = cfg.get_value("run", "colors", [])
+	if not (colors_value is Array):
+		colors_value = []
+	var hand_value = cfg.get_value("run", "hand_ids", [])
+	if not (hand_value is Array):
+		hand_value = []
+	var used_value = cfg.get_value("run", "hand_used", [])
+	if not (used_value is Array):
+		used_value = []
+	var history_value = cfg.get_value("run", "undo_history", [])
+	if not (history_value is Array):
+		history_value = []
+	return {
+		"version": 1,
+		"board": int(cfg.get_value("run", "board", 0)),
+		"colors": colors_value.duplicate(),
+		"score": int(cfg.get_value("run", "score", 0)),
+		"pending_score": int(cfg.get_value("run", "pending_score", 0)),
+		"combo": int(cfg.get_value("run", "combo", 0)),
+		"lives": int(cfg.get_value("run", "lives", MAX_LIVES)),
+		"undo_left": int(cfg.get_value("run", "undo_left", MAX_UNDOS)),
+		"reroll_left": int(cfg.get_value("run", "reroll_left", MAX_REROLLS)),
+		"hand_ids": hand_value.duplicate(),
+		"hand_used": used_value.duplicate(),
+		"rng_state": int(cfg.get_value("run", "rng_state", 0)),
+		"undo_history": history_value.duplicate(true),
+	}
+
+func _normalize_remote_run_state(raw) -> Dictionary:
+	if not (raw is Dictionary):
+		return {}
+	if int(raw.get("version", 1)) != 1:
+		return {}
+	var colors_value := _int_array(raw.get("colors", []), 64)
+	if colors_value.is_empty():
+		return {}
+	var hand_ids := _int_array(raw.get("hand_ids", []))
+	if hand_ids.is_empty() or hand_ids.size() > 4:
+		return {}
+	var shape_count := DealerClass.new(0).shapes.size()
+	for shape_id in hand_ids:
+		if int(shape_id) < 0 or int(shape_id) >= shape_count:
+			return {}
+	var used_raw = raw.get("hand_used", [])
+	if not (used_raw is Array):
+		return {}
+	var hand_used: Array = []
+	for v in used_raw:
+		hand_used.append(bool(v))
+	var history_out: Array = []
+	var history_raw = raw.get("undo_history", [])
+	if history_raw is Array:
+		for item in history_raw:
+			if not (item is Dictionary):
+				continue
+			var item_ids := _int_array(item.get("hand_ids", []))
+			if item_ids.size() > 4:
+				continue
+			var item_valid := true
+			for shape_id in item_ids:
+				if int(shape_id) < 0 or int(shape_id) >= shape_count:
+					item_valid = false
+					break
+			if not item_valid:
+				continue
+			var item_colors := _int_array(item.get("colors", []), 64)
+			if item_colors.is_empty():
+				continue
+			var item_used_raw = item.get("hand_used", [])
+			if not (item_used_raw is Array):
+				continue
+			var item_used: Array = []
+			for v in item_used_raw:
+				item_used.append(bool(v))
+			history_out.append({
+				"board": int(item.get("board", 0)),
+				"colors": item_colors,
+				"score": int(item.get("score", 0)),
+				"combo": int(item.get("combo", 0)),
+				"hand_ids": item_ids,
+				"hand_used": item_used,
+				"wave_t": float(item.get("wave_t", 1.0)),
+				"rng_state": int(item.get("rng_state", 0)),
+			})
+	return {
+		"version": 1,
+		"board": int(raw.get("board", 0)),
+		"colors": colors_value,
+		"score": maxi(0, int(raw.get("score", 0))),
+		"pending_score": maxi(0, int(raw.get("pending_score", 0))),
+		"combo": maxi(0, int(raw.get("combo", 0))),
+		"lives": clampi(int(raw.get("lives", MAX_LIVES)), 0, MAX_LIVES),
+		"undo_left": clampi(int(raw.get("undo_left", MAX_UNDOS)), 0, MAX_UNDOS),
+		"reroll_left": clampi(int(raw.get("reroll_left", MAX_REROLLS)), 0, MAX_REROLLS),
+		"hand_ids": hand_ids,
+		"hand_used": hand_used,
+		"rng_state": int(raw.get("rng_state", 0)),
+		"undo_history": history_out,
+	}
+
+func _write_run_state_cfg(state: Dictionary) -> bool:
+	var cfg := ConfigFile.new()
+	for key in state.keys():
+		cfg.set_value("run", key, state[key])
+	return cfg.save(run_path) == OK
+
+func _delete_run_file() -> void:
+	if _no_persist:
+		return
+	if FileAccess.file_exists(run_path):
+		var dir := DirAccess.open("user://")
+		if dir != null:
+			dir.remove(run_path.get_file())
+
+func _local_cloud_run_state():
+	var cfg = _read_run_cfg()
+	if cfg == null:
+		return null
+	var state := _normalize_remote_run_state(_run_state_from_cfg(cfg))
+	if state.is_empty():
+		return null
+	return state
+
+func _encode_cloud_run_state(state: Dictionary) -> Dictionary:
+	var out: Dictionary = state.duplicate(true)
+	out["board"] = str(int(out.get("board", 0)))
+	out["rng_state"] = str(int(out.get("rng_state", 0)))
+	var history_value = out.get("undo_history", [])
+	if history_value is Array:
+		for item in history_value:
+			if item is Dictionary:
+				item["board"] = str(int(item.get("board", 0)))
+				item["rng_state"] = str(int(item.get("rng_state", 0)))
+	return out
+
+func _local_cloud_run_matches(remote_run) -> bool:
+	var local_run = _local_cloud_run_state()
+	var normalized_remote = null
+	if remote_run != null:
+		normalized_remote = _normalize_remote_run_state(remote_run)
+		if normalized_remote.is_empty():
+			return false
+	return local_run == normalized_remote
+
+func _load_cloud_meta() -> void:
+	var cfg := ConfigFile.new()
+	var loaded := cfg.load(cloud_meta_path) == OK
+	if loaded:
+		cloud_run_saved_at = maxf(0.0, float(cfg.get_value("cloud", "saved_at", 0.0)))
+		cloud_run_dirty = bool(cfg.get_value("cloud", "dirty", false))
+	if _has_saved_run and cloud_run_saved_at <= 0.0:
+		cloud_run_saved_at = maxf(0.0, float(FileAccess.get_modified_time(run_path)))
+		cloud_run_dirty = true
+	if _has_saved_run:
+		var run_cfg = _read_run_cfg()
+		if run_cfg != null:
+			var file_saved_at := float(run_cfg.get_value("run", "saved_at", 0.0))
+			if file_saved_at > cloud_run_saved_at + 0.0005:
+				cloud_run_saved_at = file_saved_at
+				cloud_run_dirty = true
+	if not loaded and _has_saved_run:
+		_save_cloud_meta()
+
+func _save_cloud_meta() -> void:
+	if _no_persist:
+		return
+	var cfg := ConfigFile.new()
+	cfg.set_value("cloud", "saved_at", cloud_run_saved_at)
+	cfg.set_value("cloud", "dirty", cloud_run_dirty)
+	cfg.save(cloud_meta_path)
+
+func _next_run_saved_at() -> float:
+	return maxf(Time.get_unix_time_from_system(), cloud_run_saved_at + 0.001)
+
+func _mark_run_dirty(saved_at := -1.0) -> void:
+	if _no_persist:
+		return
+	if saved_at < 0.0:
+		saved_at = _next_run_saved_at()
+	cloud_run_saved_at = maxf(saved_at, cloud_run_saved_at)
+	cloud_run_dirty = true
+	_auto_sync_debounce = AUTO_SYNC_DEBOUNCE
+	_auto_sync_dirty_age = 0.0
+	auth_sync_failed = false
+	_save_cloud_meta()
+
 func _load_saved_run_info() -> void:
 	if _no_persist:
 		_has_saved_run = false
@@ -1091,7 +1328,7 @@ func _serialize_undo_history() -> Array:
 		})
 	return out
 
-func _save_saved_run() -> void:
+func _save_saved_run(mark_dirty := true) -> void:
 	if _no_persist or not _free_run_active or level_mode or game_over:
 		return
 	if board == 0 and score == 0:
@@ -1102,33 +1339,38 @@ func _save_saved_run() -> void:
 	var pending_score := 0
 	for flyer in score_flyers:
 		pending_score += int(flyer.value)
-	var cfg := ConfigFile.new()
-	cfg.set_value("run", "version", 1)
-	cfg.set_value("run", "board", board)
-	cfg.set_value("run", "colors", colors.duplicate())
-	cfg.set_value("run", "score", score)
-	cfg.set_value("run", "pending_score", pending_score)
-	cfg.set_value("run", "combo", combo)
-	cfg.set_value("run", "lives", lives)
-	cfg.set_value("run", "undo_left", undo_left)
-	cfg.set_value("run", "reroll_left", reroll_left)
-	cfg.set_value("run", "hand_ids", hand_ids)
-	cfg.set_value("run", "hand_used", hand_used.duplicate())
-	cfg.set_value("run", "rng_state", int(dealer.rng.state))
-	cfg.set_value("run", "undo_history", _serialize_undo_history())
-	if cfg.save(run_path) == OK:
+	var saved_at := _next_run_saved_at() if mark_dirty else cloud_run_saved_at
+	var state := {
+		"version": 1,
+		"saved_at": saved_at,
+		"board": board,
+		"colors": colors.duplicate(),
+		"score": score,
+		"pending_score": pending_score,
+		"combo": combo,
+		"lives": lives,
+		"undo_left": undo_left,
+		"reroll_left": reroll_left,
+		"hand_ids": hand_ids,
+		"hand_used": hand_used.duplicate(),
+		"rng_state": int(dealer.rng.state),
+		"undo_history": _serialize_undo_history(),
+	}
+	if _write_run_state_cfg(state):
 		_has_saved_run = true
+		if mark_dirty:
+			_mark_run_dirty(saved_at)
 
-func _clear_saved_run() -> void:
+func _clear_saved_run(mark_dirty := true, force_dirty := false) -> void:
+	var existed := _has_saved_run or FileAccess.file_exists(run_path)
 	_has_saved_run = false
 	if _no_persist:
 		return
-	if FileAccess.file_exists(run_path):
-		var dir := DirAccess.open("user://")
-		if dir != null:
-			dir.remove(run_path.get_file())
+	_delete_run_file()
+	if mark_dirty and (existed or force_dirty):
+		_mark_run_dirty()
 
-func _persist_free_run() -> void:
+func _persist_free_run(mark_cloud := true) -> void:
 	if _no_persist:
 		return
 	if not _free_run_active or level_mode:
@@ -1139,7 +1381,7 @@ func _persist_free_run() -> void:
 	if board == 0 and score == 0:
 		_clear_saved_run()
 		return
-	_save_saved_run()
+	_save_saved_run(mark_cloud)
 	_levels_structure_dirty = false
 
 func _init_music_tracks() -> void:
@@ -1362,7 +1604,7 @@ func _tick_menu_snow(delta: float) -> void:
 		f["rot"] = float(f["rot"]) + float(f["spin"]) * delta
 
 
-func _start_run(level_index: int = -1) -> void:
+func _start_run(level_index: int = -1, cloud_reset := true) -> void:
 	board = 0
 	colors = []
 	colors.resize(64)
@@ -1411,7 +1653,8 @@ func _start_run(level_index: int = -1) -> void:
 		_free_run_active = false
 	else:
 		_free_run_active = true
-		_clear_saved_run()
+		if cloud_reset:
+			_clear_saved_run(true, true)
 	_reset_level_state()
 	if level_mode:
 		current_level = clampi(level_index, 0, LEVEL_COUNT - 1)
@@ -2538,7 +2781,7 @@ func _game_over() -> void:
 		return
 	_flush_score_flyers()
 	game_over = true
-	_clear_saved_run()
+	_clear_saved_run(true, true)
 	undo_history.clear()
 	drag_index = -1
 	combo = 0
@@ -2664,7 +2907,7 @@ func _next_level_pressed() -> void:
 func _leave_game() -> void:
 	_sfx("pick")
 	if _free_run_active and not level_mode:
-		_persist_free_run()
+		_persist_free_run(false)
 	game_over = false
 	_clear_overlay()
 	drag_index = -1
@@ -2676,6 +2919,10 @@ func _leave_game() -> void:
 	level_mode = false
 	current_level = -1
 	level_ending = false
+	if auth_token != "":
+		_auto_sync_poll_timer = 0.0
+		if cloud_run_dirty or auth_progress_dirty:
+			_auto_sync_debounce = minf(_auto_sync_debounce, 0.2)
 
 
 func _transition_to(target: int, action: Callable = Callable()) -> void:
@@ -2816,7 +3063,7 @@ func _menu_settings_rect() -> Rect2:
 func _restore_saved_run() -> void:
 	var cfg = _read_run_cfg()
 	if cfg == null:
-		_start_run()
+		_restore_failed()
 		return
 	var hand_ids: Array = cfg.get_value("run", "hand_ids", [])
 	var colors_value: Array = cfg.get_value("run", "colors", [])
@@ -2824,10 +3071,10 @@ func _restore_saved_run() -> void:
 	var restored_dealer = DealerClass.new(0)
 	for shape_id in hand_ids:
 		if int(shape_id) < 0 or int(shape_id) >= restored_dealer.shapes.size():
-			_start_run()
+			_restore_failed()
 			return
 	if colors_value.size() != 64:
-		_start_run()
+		_restore_failed()
 		return
 	restored_dealer.rng.state = int(cfg.get_value("run", "rng_state", 0))
 	var saved_board := int(cfg.get_value("run", "board", 0))
@@ -2838,7 +3085,7 @@ func _restore_saved_run() -> void:
 	var saved_undos := clampi(int(cfg.get_value("run", "undo_left", MAX_UNDOS)), 0, MAX_UNDOS)
 	var saved_rerolls := clampi(int(cfg.get_value("run", "reroll_left", MAX_REROLLS)), 0, MAX_REROLLS)
 	var saved_hand_used = cfg.get_value("run", "hand_used", [])
-	_start_run()
+	_start_run(-1, false)
 	dealer = restored_dealer
 	board = saved_board
 	colors = colors_value.duplicate()
@@ -2896,7 +3143,11 @@ func _restore_saved_run() -> void:
 	if score > best:
 		best = score
 	_save_progress()
-	_save_saved_run()
+	_save_saved_run(false)
+
+func _restore_failed() -> void:
+	_clear_saved_run(false)
+	_start_run(-1, false)
 
 func _open_levels() -> void:
 	_sfx("pick")
@@ -3065,10 +3316,7 @@ func _on_press(pos: Vector2) -> void:
 					_sfx("pick")
 					_auth_cancel_login()
 			elif auth_token != "":
-				if R_ACCOUNT_SYNC.has_point(pos):
-					_sfx("pick")
-					_sync_progress(true)
-				elif R_ACCOUNT_LOGOUT.has_point(pos):
+				if R_ACCOUNT_LOGOUT.has_point(pos):
 					_sfx("pick")
 					_auth_logout()
 			else:
@@ -3369,10 +3617,46 @@ func _version_is_newer(latest: String, current: String) -> bool:
 			return av > bv
 	return false
 
+func _update_platform() -> String:
+	match OS.get_name():
+		"Android":
+			return "android"
+		"Windows":
+			return "windows"
+	return ""
+
+func _update_platform_supported() -> bool:
+	return _update_platform() != ""
+
+func _update_package_path() -> String:
+	if _update_platform() == "android":
+		return UPDATE_APK_PATH
+	return UPDATE_WIN_PATH
+
+func _update_package_for_platform(parsed: Dictionary, platform: String) -> Dictionary:
+	if platform == "windows":
+		return {
+			"version": str(parsed.get("version", "")).strip_edges(),
+			"url": str(parsed.get("windows_url", "")).strip_edges(),
+			"size": int(parsed.get("windows_size", 0)),
+			"sha256": str(parsed.get("windows_sha256", "")).strip_edges().to_lower(),
+		}
+	if platform == "android":
+		return {
+			"version": str(parsed.get("version", "")).strip_edges(),
+			"url": str(parsed.get("apk_url", "")).strip_edges(),
+			"size": int(parsed.get("size", parsed.get("apk_size", 0))),
+			"sha256": str(parsed.get("sha256", parsed.get("apk_sha256", ""))).strip_edges().to_lower(),
+		}
+	return {}
+
 func _update_check_start() -> void:
 	if update_checked or update_checking:
 		return
-	if OS.get_name() != "Android" and not update_force_check:
+	var platform := _update_platform()
+	if platform == "" and not update_force_check:
+		return
+	if platform == "windows" and OS.has_feature("editor") and not update_force_check:
 		return
 	update_checked = true
 	update_checking = true
@@ -3400,20 +3684,21 @@ func _update_check_start() -> void:
 	var parsed = JSON.parse_string(response_body.get_string_from_utf8())
 	if not (parsed is Dictionary):
 		return
-	var latest := str(parsed.get("version", "")).strip_edges()
-	var apk_url := str(parsed.get("apk_url", "")).strip_edges()
-	var sha := str(parsed.get("sha256", parsed.get("apk_sha256", ""))).strip_edges().to_lower()
-	if latest == "" or apk_url == "" or sha == "":
+	var selected := _update_package_for_platform(parsed, platform if platform != "" else "android")
+	var latest := str(selected.get("version", ""))
+	var package_url := str(selected.get("url", ""))
+	var sha := str(selected.get("sha256", ""))
+	if latest == "" or package_url == "" or sha == "":
 		return
 	if not _version_is_newer(latest, update_current):
 		return
-	if not apk_url.begins_with("https://") and not update_force_check:
+	if not package_url.begins_with("https://") and not update_force_check:
 		return
 	update_available = true
 	update_version = latest
-	update_apk_url = apk_url
-	update_apk_size = int(parsed.get("size", parsed.get("apk_size", 0)))
-	update_apk_sha256 = sha
+	update_package_url = package_url
+	update_package_size = int(selected.get("size", 0))
+	update_package_sha256 = sha
 	_update_show_prompt_or_queue()
 
 func _update_prompt_safe() -> bool:
@@ -3466,12 +3751,12 @@ func _update_reminder_can_show() -> bool:
 			return false
 	return true
 
-func _update_apk_abs_path() -> String:
-	return ProjectSettings.globalize_path(UPDATE_APK_PATH)
+func _update_package_abs_path() -> String:
+	return ProjectSettings.globalize_path(_update_package_path())
 
-func _update_remove_apk() -> void:
-	var path := _update_apk_abs_path()
-	if FileAccess.file_exists(UPDATE_APK_PATH):
+func _update_remove_package() -> void:
+	var path := _update_package_abs_path()
+	if FileAccess.file_exists(_update_package_path()):
 		DirAccess.remove_absolute(path)
 
 func _update_drop_request(cancel: bool = false) -> void:
@@ -3484,21 +3769,21 @@ func _update_drop_request(cancel: bool = false) -> void:
 	update_downloading = false
 
 func _update_start_download() -> void:
-	if not update_available or update_apk_url == "" or update_downloading:
+	if not update_available or update_package_url == "" or update_downloading:
 		return
-	_update_remove_apk()
+	_update_remove_package()
 	update_dialog = "downloading"
 	update_progress = 0.0
 	update_error = ""
 	var req := HTTPRequest.new()
 	req.timeout = 0.0
 	req.download_chunk_size = 65536
-	req.download_file = _update_apk_abs_path()
+	req.download_file = _update_package_abs_path()
 	add_child(req)
 	update_download_request = req
 	update_downloading = true
 	req.request_completed.connect(_on_update_download_completed)
-	var err := req.request(update_apk_url)
+	var err := req.request(update_package_url)
 	if err != OK:
 		_update_drop_request()
 		_update_fail("request")
@@ -3536,16 +3821,16 @@ func _on_update_download_completed(result: int, response_code: int, _headers: Pa
 	if result != HTTPRequest.RESULT_SUCCESS or response_code < 200 or response_code >= 300:
 		_update_fail("network")
 		return
-	var path := _update_apk_abs_path()
+	var path := _update_package_abs_path()
 	var size := _update_file_size(path)
 	if size <= 0:
 		_update_fail("file")
 		return
-	if update_apk_size > 0 and size != update_apk_size:
+	if update_package_size > 0 and size != update_package_size:
 		_update_fail("size")
 		return
 	var sha := _update_sha256_file(path)
-	if sha == "" or sha != update_apk_sha256:
+	if sha == "" or sha != update_package_sha256:
 		_update_fail("hash")
 		return
 	update_progress = 1.0
@@ -3556,12 +3841,12 @@ func _update_fail(reason: String = "") -> void:
 	update_dialog = "failed"
 	update_downloading = false
 	update_progress = 0.0
-	_update_remove_apk()
+	_update_remove_package()
 	queue_redraw()
 
 func _update_cancel_download() -> void:
 	_update_drop_request(true)
-	_update_remove_apk()
+	_update_remove_package()
 	update_dialog = ""
 	update_progress = 0.0
 	update_error = ""
@@ -3569,8 +3854,8 @@ func _update_cancel_download() -> void:
 	queue_redraw()
 
 func _update_launch_installer() -> void:
-	var path := _update_apk_abs_path()
-	if not FileAccess.file_exists(UPDATE_APK_PATH):
+	var path := _update_package_abs_path()
+	if not FileAccess.file_exists(_update_package_path()):
 		_update_fail("file")
 		return
 	if update_debug_download_only:
@@ -3581,6 +3866,24 @@ func _update_launch_installer() -> void:
 		update_reminder_visible = update_available
 		queue_redraw()
 		return
+	if OS.get_name() == "Windows":
+		if _update_start_windows_apply(path):
+			update_dialog = ""
+			update_progress = 0.0
+			queue_redraw()
+			if not _no_persist:
+				_notification(NOTIFICATION_WM_CLOSE_REQUEST)
+			get_tree().quit()
+			return
+		var win_fallback := OS.shell_open(update_package_url)
+		if win_fallback == OK:
+			update_dialog = ""
+			update_progress = 0.0
+			update_reminder_visible = update_available
+			queue_redraw()
+			return
+		_update_fail("installer")
+		return
 	var err := OS.shell_open(path)
 	if err == OK:
 		update_dialog = ""
@@ -3588,7 +3891,7 @@ func _update_launch_installer() -> void:
 		update_reminder_visible = update_available
 		queue_redraw()
 		return
-	var fallback := OS.shell_open(update_apk_url)
+	var fallback := OS.shell_open(update_package_url)
 	if fallback == OK:
 		update_dialog = ""
 		update_progress = 0.0
@@ -3596,6 +3899,58 @@ func _update_launch_installer() -> void:
 		queue_redraw()
 		return
 	_update_fail("installer")
+
+func _update_start_windows_apply(download_path: String) -> bool:
+	if OS.has_feature("editor"):
+		return false
+	var target := OS.get_executable_path()
+	if target == "" or download_path == "":
+		return false
+	var lines := PackedStringArray([
+		"param(",
+		"    [int]$GamePid,",
+		"    [string]$Source,",
+		"    [string]$Target",
+		")",
+		"$tries = 0",
+		"while ((Get-Process -Id $GamePid -ErrorAction SilentlyContinue) -and ($tries -lt 300)) {",
+		"    Start-Sleep -Milliseconds 200",
+		"    $tries++",
+		"}",
+		"$copied = $false",
+		"for ($i = 0; $i -lt 40; $i++) {",
+		"    try {",
+		"        Copy-Item -LiteralPath $Source -Destination $Target -Force -ErrorAction Stop",
+		"        $copied = $true",
+		"        break",
+		"    } catch {",
+		"        Start-Sleep -Milliseconds 500",
+		"    }",
+		"}",
+		"if ($copied) {",
+		"    Start-Process -FilePath $Target",
+		"    Remove-Item -LiteralPath $Source -Force -ErrorAction SilentlyContinue",
+		"} else {",
+		"    Start-Process -FilePath $Source",
+		"}",
+		"Remove-Item -LiteralPath $MyInvocation.MyCommand.Path -Force -ErrorAction SilentlyContinue",
+	])
+	var f := FileAccess.open(UPDATE_WIN_SCRIPT_PATH, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string("\n".join(lines))
+	f.close()
+	var args := PackedStringArray([
+		"-NoProfile",
+		"-ExecutionPolicy", "Bypass",
+		"-WindowStyle", "Hidden",
+		"-File", ProjectSettings.globalize_path(UPDATE_WIN_SCRIPT_PATH),
+		"-GamePid", str(OS.get_process_id()),
+		"-Source", download_path,
+		"-Target", target,
+	])
+	var pid := OS.create_process("powershell.exe", args)
+	return pid > 0
 
 func _update_dialog_press(pos: Vector2) -> void:
 	if update_dialog == "downloading":
@@ -3634,8 +3989,8 @@ func _account_open_tab() -> void:
 	if _no_persist:
 		return
 	_auth_refresh_providers()
-	if auth_token != "" and auth_name == "":
-		_auth_me()
+	if auth_token != "":
+		_auth_me(false)
 
 func _apply_account(account: Dictionary) -> void:
 	auth_provider = str(account.get("provider", ""))
@@ -3643,20 +3998,26 @@ func _apply_account(account: Dictionary) -> void:
 	auth_name = str(account.get("display_name", auth_login))
 	auth_account_id = int(account.get("id", 0))
 
-func _auth_me() -> void:
-	if auth_token == "":
+func _auth_me(sync_after := true) -> void:
+	if auth_token == "" or auth_me_running:
 		return
+	auth_me_running = true
 	var res = await _api_request(HTTPClient.METHOD_GET, "/auth/me")
+	auth_me_running = false
 	if res.ok:
 		_apply_account(res.get("account", {}))
-		auth_remote_best = int(res.get("best", -1))
-		auth_remote_level = int(res.get("level_progress", -1))
+		_apply_remote_progress(res)
+		_reconcile_cloud_run(res)
+		auth_sync_failed = false
 		_save_progress()
 		queue_redraw()
-		_sync_progress(false)
+		if sync_after or cloud_run_dirty or auth_progress_dirty:
+			_sync_progress(false)
 	elif int(res.get("http_status", 0)) == 401:
 		_clear_auth()
 		_show_notice(_t("session_expired"))
+	else:
+		auth_sync_failed = true
 	queue_redraw()
 
 func _clear_auth() -> void:
@@ -3668,6 +4029,7 @@ func _clear_auth() -> void:
 	auth_remote_best = -1
 	auth_remote_level = -1
 	auth_loading = false
+	auth_sync_failed = false
 	_save_progress()
 	queue_redraw()
 
@@ -3797,44 +4159,160 @@ func _auth_logout() -> void:
 	_show_notice(_t("logout_done"))
 	queue_redraw()
 
-func _sync_progress(show_notice := true) -> bool:
-	if auth_token == "" or auth_syncing:
-		return false
-	auth_syncing = true
-	queue_redraw()
-	var res = await _api_request(HTTPClient.METHOD_POST, "/sync", {
-		"best": best,
-		"level_progress": level_progress,
-		"level_structure": 3,
-	})
-	auth_syncing = false
-	if res.ok:
-		auth_remote_best = int(res.get("best", best))
-		auth_remote_level = clampi(int(res.get("level_progress", level_progress)), 0, LEVEL_COUNT)
-		var remote_level := _migrate_level_progress(auth_remote_level, int(res.get("level_structure", 3)))
-		remote_level = clampi(remote_level, 0, LEVEL_COUNT)
-		auth_remote_level = remote_level
-		var progress_changed := false
+func _apply_remote_progress(res: Dictionary) -> bool:
+	var changed := false
+	if res.has("best"):
+		auth_remote_best = int(res.get("best", auth_remote_best))
 		if auth_remote_best > best:
 			best = auth_remote_best
-			progress_changed = true
+			changed = true
+	if res.has("level_progress"):
+		var remote_level := clampi(int(res.get("level_progress", level_progress)), 0, LEVEL_COUNT)
+		remote_level = _migrate_level_progress(remote_level, int(res.get("level_structure", 3)))
+		remote_level = clampi(remote_level, 0, LEVEL_COUNT)
+		auth_remote_level = remote_level
 		if remote_level > level_progress:
 			level_progress = remote_level
-			progress_changed = true
-		if progress_changed:
+			changed = true
+	return changed
+
+func _can_apply_cloud_run() -> bool:
+	return not (_free_run_active and not level_mode and not game_over)
+
+func _apply_cloud_run_state(raw_run, saved_at: float) -> bool:
+	if _no_persist:
+		return false
+	var no_run: bool = raw_run == null or (raw_run is Dictionary and raw_run.is_empty())
+	if no_run:
+		_delete_run_file()
+		_has_saved_run = false
+	else:
+		var state := _normalize_remote_run_state(raw_run)
+		if state.is_empty():
+			return false
+		state["saved_at"] = saved_at
+		if not _write_run_state_cfg(state):
+			return false
+		_has_saved_run = true
+	cloud_run_saved_at = maxf(saved_at, cloud_run_saved_at)
+	cloud_run_dirty = false
+	_auto_sync_debounce = 0.0
+	_auto_sync_dirty_age = 0.0
+	_save_cloud_meta()
+	queue_redraw()
+	return true
+
+func _queue_run_upload(delay := 0.2) -> void:
+	cloud_run_dirty = true
+	_auto_sync_debounce = minf(_auto_sync_debounce, delay)
+	_auto_sync_dirty_age = 0.0
+	_save_cloud_meta()
+
+func _reconcile_cloud_run(res: Dictionary, sent_run := false, sent_saved_at := 0.0) -> void:
+	var remote_at := maxf(0.0, float(res.get("run_saved_at", 0.0)))
+	var remote_run = res.get("run", null)
+	var applied := sent_run and bool(res.get("run_applied", false))
+	var local_changed_during := sent_run and cloud_run_saved_at > sent_saved_at + 0.0005
+	if applied and not local_changed_during:
+		cloud_run_saved_at = maxf(cloud_run_saved_at, remote_at)
+		cloud_run_dirty = false
+		_auto_sync_debounce = 0.0
+		_auto_sync_dirty_age = 0.0
+		_save_cloud_meta()
+		return
+	if local_changed_during:
+		return
+	var eps := 0.0005
+	if remote_at > cloud_run_saved_at + eps:
+		if _can_apply_cloud_run():
+			_apply_cloud_run_state(remote_run, remote_at)
+		return
+	if remote_at < cloud_run_saved_at - eps:
+		if _has_saved_run or cloud_run_dirty:
+			_queue_run_upload(0.2)
+		return
+	if _local_cloud_run_matches(remote_run):
+		cloud_run_saved_at = maxf(cloud_run_saved_at, remote_at)
+		cloud_run_dirty = false
+		_auto_sync_debounce = 0.0
+		_auto_sync_dirty_age = 0.0
+		_save_cloud_meta()
+		return
+	if _can_apply_cloud_run():
+		_apply_cloud_run_state(remote_run, remote_at)
+
+func _auto_sync_tick(delta: float) -> void:
+	if _no_persist or auth_token == "" or auth_login_active or auth_loading:
+		return
+	if auth_syncing or auth_me_running:
+		return
+	if cloud_run_dirty or auth_progress_dirty:
+		_auto_sync_debounce = maxf(0.0, _auto_sync_debounce - delta)
+		_auto_sync_dirty_age += delta
+		_auto_sync_poll_timer = AUTO_SYNC_POLL
+		if _auto_sync_debounce <= 0.0 or _auto_sync_dirty_age >= AUTO_SYNC_MAX_DELAY:
+			_auto_sync_dirty_age = 0.0
+			_sync_progress(false)
+		return
+	_auto_sync_poll_timer = maxf(0.0, _auto_sync_poll_timer - delta)
+	if _auto_sync_poll_timer <= 0.0:
+		_auto_sync_poll_timer = AUTO_SYNC_POLL
+		_auth_me(false)
+
+func _sync_progress(show_notice := true) -> bool:
+	if auth_token == "":
+		return false
+	auth_progress_dirty = true
+	if auth_syncing:
+		_auto_sync_debounce = minf(_auto_sync_debounce, 0.4)
+		return false
+	auth_syncing = true
+	auth_progress_dirty = false
+	_auto_sync_dirty_age = 0.0
+	var sent_best := best
+	var sent_level := level_progress
+	var sent_run := cloud_run_dirty
+	var sent_run_at := cloud_run_saved_at
+	var payload := {
+		"best": sent_best,
+		"level_progress": sent_level,
+		"level_structure": 3,
+	}
+	if sent_run:
+		var run_value = _local_cloud_run_state()
+		if run_value != null:
+			run_value = _encode_cloud_run_state(run_value)
+		payload["run"] = run_value
+		payload["run_saved_at"] = sent_run_at
+	queue_redraw()
+	var res = await _api_request(HTTPClient.METHOD_POST, "/sync", payload)
+	auth_syncing = false
+	if res.ok:
+		var local_progress_changed := best != sent_best or level_progress != sent_level
+		var progress_changed := _apply_remote_progress(res)
+		_reconcile_cloud_run(res, sent_run, sent_run_at)
+		auth_progress_dirty = local_progress_changed
+		auth_sync_failed = false
+		if progress_changed or local_progress_changed:
 			_save_progress()
 		if show_notice:
 			_show_notice(_t("sync_ok"))
-		queue_redraw()
-		return true
-	if int(res.get("http_status", 0)) == 401:
-		_clear_auth()
-		if show_notice:
+	else:
+		auth_progress_dirty = true
+		auth_sync_failed = true
+		if int(res.get("http_status", 0)) == 401:
+			_clear_auth()
 			_show_notice(_t("session_expired"))
-	elif show_notice:
-		_show_notice(_t("sync_error"))
+		elif show_notice:
+			_show_notice(_t("sync_error"))
+	_auto_sync_poll_timer = AUTO_SYNC_POLL
+	if auth_progress_dirty or cloud_run_dirty:
+		if not res.ok:
+			_auto_sync_debounce = AUTO_SYNC_RETRY
+		else:
+			_auto_sync_debounce = minf(_auto_sync_debounce, 0.4)
 	queue_redraw()
-	return false
+	return bool(res.ok)
 
 func _open_repo() -> void:
 	OS.shell_open(REPO_URL)
@@ -3925,11 +4403,12 @@ func _process(delta: float) -> void:
 	if update_downloading and update_download_request != null:
 		var total := update_download_request.get_body_size()
 		if total <= 0:
-			total = update_apk_size
+			total = update_package_size
 		var got := update_download_request.get_downloaded_bytes()
 		if total > 0:
 			update_progress = clampf(float(got) / float(total), 0.0, 1.0)
 		queue_redraw()
+	_auto_sync_tick(delta)
 	_level_tick(delta)
 	var intro_amp := 0.0
 	if level_mode and level_boss_intro_active and screen == Screen.GAME:
@@ -4071,7 +4550,7 @@ func _process(delta: float) -> void:
 			["skin_r", R_SKIN_RIGHT], ["skin_upload", R_SKIN_UPLOAD],
 			["auth_google", R_AUTH_GOOGLE], ["auth_github", R_AUTH_GITHUB],
 			["auth_open", R_AUTH_OPEN], ["auth_cancel", R_AUTH_CANCEL],
-			["account_sync", R_ACCOUNT_SYNC], ["account_logout", R_ACCOUNT_LOGOUT],
+			["account_logout", R_ACCOUNT_LOGOUT],
 			["account_repo", R_ACCOUNT_REPO],
 		]
 	elif screen == Screen.GAME and not transitioning:
@@ -4401,6 +4880,7 @@ func _draw_update_dialog() -> void:
 		_draw_block_button(R_UPDATE_CANCEL, "update_cancel", "red", _t("update_cancel"), 24, C_CREAM, 1.0, 0)
 		return
 	var failed := update_dialog == "failed"
+	var windows_platform := OS.get_name() == "Windows"
 	_draw_emoji("⚠️" if failed else "⬇️", Vector2(360, 388), 44, 1.0, 1.0, 0.0)
 	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 446, _t("update_failed_title") if failed else _t("update_available_title"), 32, C_CREAM, true, 8)
 	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 500, _t("update_current") % update_current, 21, _a(C_CREAM, 0.8), false, 0)
@@ -4408,11 +4888,13 @@ func _draw_update_dialog() -> void:
 	if failed:
 		var installer_error := update_error == "installer"
 		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 594, _t("update_installer_failed") if installer_error else _t("update_failed_text"), 20, _a(C_CREAM, 0.9), false, 0)
-		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 624, _t("update_installer_hint") if installer_error else _t("update_failed_hint"), 17, _a(C_CREAM, 0.6), false, 0)
+		var installer_hint := _t("update_installer_hint_windows") if windows_platform else _t("update_installer_hint")
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 624, installer_hint if installer_error else _t("update_failed_hint"), 17, _a(C_CREAM, 0.6), false, 0)
 		_draw_block_button(R_UPDATE_PRIMARY, "update_primary", "green", _t("update_retry"), 30, C_DARK, 1.0, 0)
 	else:
 		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 594, _t("update_prompt_hint"), 20, _a(C_CREAM, 0.9), false, 0)
-		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 624, _t("update_install_hint"), 17, _a(C_CREAM, 0.6), false, 0)
+		var install_hint := _t("update_install_hint_windows") if windows_platform else _t("update_install_hint")
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 624, install_hint, 17, _a(C_CREAM, 0.6), false, 0)
 		_draw_block_button(R_UPDATE_PRIMARY, "update_primary", "green", _t("update_install"), 30, C_DARK, 1.0, 0)
 	_draw_block_button(R_UPDATE_SECONDARY, "update_secondary", "dark", _t("update_stay"), 20, C_CREAM, 1.0, 0)
 
@@ -5534,9 +6016,12 @@ func _draw_settings_account() -> void:
 		var remote_level_text := str(auth_remote_level) if auth_remote_level >= 0 else "—"
 		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 460, _t("server_best") % [remote_text, remote_level_text], 20, C_CREAM, true, 4)
 		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 492, _t("local_best") % [best, level_progress], 20, C_CREAM, true, 4)
+		var status_text := _t("auto_sync")
 		if auth_syncing:
-			_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 520, _t("syncing"), 18, _a(C_CREAM, 0.55), false, 0)
-		_draw_block_button(R_ACCOUNT_SYNC, "account_sync", "green", _t("sync"), 28, C_DARK, 1.0, 0)
+			status_text = _t("syncing")
+		elif auth_sync_failed:
+			status_text = _t("auto_sync_offline")
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 524, status_text, 18, _a(C_CREAM, 0.55), false, 0)
 		_draw_block_button(R_ACCOUNT_LOGOUT, "account_logout", "red", _t("logout"), 26, C_CREAM, 1.0, 4)
 	else:
 		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 328, _t("tab_account"), 22, _a(C_CREAM, 0.65), false, 0)
@@ -6213,6 +6698,44 @@ func _run_selftest() -> void:
 	print("SELFTEST waves=%d fails=%d shapes=%d" % [waves, fails, d.shapes.size()])
 	get_tree().quit(1 if fails > 0 else 0)
 
+func _run_update_selftest() -> void:
+	var fails := 0
+	var payload := {
+		"version": "9.9.9",
+		"version_code": 99,
+		"apk_url": "https://example.test/GlowBlocks.apk",
+		"size": 111,
+		"sha256": "aa",
+		"windows_url": "https://example.test/GlowBlocks.exe",
+		"windows_size": 222,
+		"windows_sha256": "bb",
+	}
+	var windows_pkg := _update_package_for_platform(payload, "windows")
+	if str(windows_pkg.get("version", "")) != "9.9.9":
+		fails += 1
+	if str(windows_pkg.get("url", "")) != "https://example.test/GlowBlocks.exe":
+		fails += 1
+	if int(windows_pkg.get("size", 0)) != 222:
+		fails += 1
+	if str(windows_pkg.get("sha256", "")) != "bb":
+		fails += 1
+	var android_pkg := _update_package_for_platform(payload, "android")
+	if str(android_pkg.get("url", "")) != "https://example.test/GlowBlocks.apk":
+		fails += 1
+	if int(android_pkg.get("size", 0)) != 111:
+		fails += 1
+	if str(android_pkg.get("sha256", "")) != "aa":
+		fails += 1
+	var missing_windows := _update_package_for_platform({"version": "9.9.9", "apk_url": "https://example.test/a.apk", "sha256": "aa"}, "windows")
+	if str(missing_windows.get("url", "")) != "" or str(missing_windows.get("sha256", "")) != "":
+		fails += 1
+	if not _version_is_newer("9.9.9", "3.11.0"):
+		fails += 1
+	if _version_is_newer("3.11.0", "3.11.0"):
+		fails += 1
+	print("UPDATETEST fails=%d" % fails)
+	get_tree().quit(1 if fails > 0 else 0)
+
 func _anchor_from_mask(piece: Dictionary, mask: int) -> Vector2i:
 	for y in range(0, 9 - piece.h):
 		for x in range(0, 9 - piece.w):
@@ -6267,14 +6790,19 @@ func _run_mobiletest() -> void:
 
 func _run_run_save_test() -> void:
 	var old_path := run_path
+	var old_cloud_path := cloud_meta_path
 	var old_no_persist := _no_persist
 	var old_has_saved := _has_saved_run
 	var old_free_active := _free_run_active
+	var old_cloud_saved_at := cloud_run_saved_at
+	var old_cloud_dirty := cloud_run_dirty
 	run_path = "user://run_selftest.cfg"
+	cloud_meta_path = "user://cloud_selftest.cfg"
 	_no_persist = false
 	var dir := DirAccess.open("user://")
 	if dir != null:
 		dir.remove(run_path.get_file())
+		dir.remove(cloud_meta_path.get_file())
 	_start_run()
 	var move := _bot_choose_move()
 	var placed := not move.is_empty()
@@ -6298,13 +6826,41 @@ func _run_run_save_test() -> void:
 	_no_persist = true
 	_restore_saved_run()
 	var ok := placed and info_ok and not level_mode and not expected_level and board == expected_board and score == expected_score and combo == expected_combo and lives == expected_lives and hand.size() == expected_hand_size and hand_used == expected_hand_used and undo_left == expected_undo_left and undo_history.size() == expected_undo_count and int(dealer.rng.state) == expected_rng
+	var cloud_state = _local_cloud_run_state()
+	var cloud_ok := cloud_state != null and _local_cloud_run_matches(cloud_state)
+	if cloud_state != null:
+		var big_state: Dictionary = cloud_state.duplicate(true)
+		big_state["board"] = 9223372036854775000
+		big_state["rng_state"] = 9007199254740993
+		var encoded_big := _encode_cloud_run_state(big_state)
+		var decoded_big = _normalize_remote_run_state(JSON.parse_string(JSON.stringify(encoded_big)))
+		cloud_ok = cloud_ok and int(decoded_big.get("board", 0)) == 9223372036854775000
+		cloud_ok = cloud_ok and int(decoded_big.get("rng_state", 0)) == 9007199254740993
+	_no_persist = false
+	var apply_at := cloud_run_saved_at + 1.0
+	cloud_ok = cloud_ok and _apply_cloud_run_state(cloud_state, apply_at)
+	cloud_ok = cloud_ok and _has_saved_run and not cloud_run_dirty and _local_cloud_run_matches(cloud_state)
+	_free_run_active = true
+	_reconcile_cloud_run({"run": null, "run_saved_at": apply_at + 5.0})
+	cloud_ok = cloud_ok and _has_saved_run and not cloud_run_dirty
+	_free_run_active = false
+	_reconcile_cloud_run({"run": null, "run_saved_at": apply_at + 5.0})
+	cloud_ok = cloud_ok and not _has_saved_run and not cloud_run_dirty and not FileAccess.file_exists(run_path)
+	cloud_ok = cloud_ok and _normalize_remote_run_state({"version": 1, "colors": [0], "hand_ids": [0]}).is_empty()
 	print("RUNSAVETEST %s board=%d score=%d hand=%d undo=%d lives=%d" % ["ok" if ok else "fail", board, score, hand.size(), undo_history.size(), lives])
+	print("CLOUDSYNCTEST %s" % ("ok" if cloud_ok else "fail"))
+	ok = ok and cloud_ok
 	_no_persist = false
 	_clear_saved_run()
+	if dir != null:
+		dir.remove(cloud_meta_path.get_file())
 	run_path = old_path
+	cloud_meta_path = old_cloud_path
 	_no_persist = old_no_persist
 	_has_saved_run = old_has_saved
 	_free_run_active = old_free_active
+	cloud_run_saved_at = old_cloud_saved_at
+	cloud_run_dirty = old_cloud_dirty
 	get_tree().quit(0 if ok else 1)
 
 func _run_machinetest() -> void:

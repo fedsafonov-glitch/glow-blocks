@@ -2,6 +2,8 @@
 build/
 .buildtools/
 .appdata/
+web/downloads/
+web/latest_test.json
 shot.png
 /*.png
 /*.png.import

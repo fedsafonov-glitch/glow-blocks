@@ -4,7 +4,7 @@ Unicode true
 
 !define APP_NAME "Glow Blocks"
 !define APP_EXE "Glow Blocks.exe"
-!define APP_VERSION "3.10.2"
+!define APP_VERSION "3.11.0"
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Glow Blocks"
 
 Name "${APP_NAME}"
@@ -17,12 +17,12 @@ SetCompressorDictSize 64
 SetOverwrite on
 CRCCheck on
 
-VIProductVersion "3.10.2.0"
+VIProductVersion "${APP_VERSION}.0"
 VIAddVersionKey "ProductName" "${APP_NAME}"
 VIAddVersionKey "CompanyName" "${APP_NAME}"
 VIAddVersionKey "FileDescription" "Glow Blocks installer"
-VIAddVersionKey "FileVersion" "3.10.2.0"
-VIAddVersionKey "ProductVersion" "3.10.2.0"
+VIAddVersionKey "FileVersion" "${APP_VERSION}.0"
+VIAddVersionKey "ProductVersion" "${APP_VERSION}.0"
 VIAddVersionKey "LegalCopyright" "© 2026 Glow Blocks"
 
 BrandingText "${APP_NAME} ${APP_VERSION}"
@@ -52,6 +52,7 @@ Section "Glow Blocks" SecMain
   SetShellVarContext current
   SetOutPath "$INSTDIR"
   File "..\build\GlowBlocks.exe"
+  Delete "$INSTDIR\${APP_EXE}"
   Rename "$INSTDIR\GlowBlocks.exe" "$INSTDIR\${APP_EXE}"
   File "..\LICENSE"
   WriteUninstaller "$INSTDIR\uninstall.exe"

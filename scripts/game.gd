@@ -4432,7 +4432,7 @@ func _draw_background() -> void:
 
 func _draw_menu() -> void:
 	var e := _ease_out_cubic(enter_t)
-	_draw_menu_weather()
+	_draw_winter_weather()
 	_draw_best_badge()
 	_draw_gear()
 	var logo_size := Vector2(600, 396)
@@ -4450,11 +4450,11 @@ func _draw_menu() -> void:
 	_draw_block_button(_menu_settings_rect(), "settings", "dark", _t("settings"), 30, C_CREAM, e, 4)
 
 
-func _draw_menu_weather() -> void:
+func _draw_winter_weather(height_scale: float = 1.0) -> void:
 	var vr := _visible_stage_rect
 	var bottom := maxf(vr.end.y, H)
 	_draw_menu_snowflakes(vr)
-	_draw_menu_snowdrifts(vr, bottom)
+	_draw_menu_snowdrifts(vr, bottom, height_scale)
 
 
 func _draw_menu_snowflakes(vr: Rect2) -> void:
@@ -4507,12 +4507,13 @@ func _draw_snowflake(center: Vector2, size: float, alpha: float, rot: float, det
 	draw_circle(center, maxf(1.0, size * 0.10), white)
 
 
-func _draw_menu_snowdrifts(vr: Rect2, bottom: float) -> void:
+func _draw_menu_snowdrifts(vr: Rect2, bottom: float, height_scale: float = 1.0) -> void:
 	var left := vr.position.x
 	var width := maxf(vr.size.x, W)
 	var drift_scale := clampf(width / W, 1.0, 1.22)
-	_draw_ellipse(Vector2(left + width * 0.50, bottom + 32.0), width * 0.62, 112.0 * drift_scale, C_SNOW_SHADE_DEEP)
-	draw_rect(Rect2(left - 60.0, bottom - 14.0 * drift_scale, width + 120.0, 30.0 * drift_scale), C_SNOW)
+	var h := height_scale
+	_draw_ellipse(Vector2(left + width * 0.50, bottom + 32.0 * h), width * 0.62, 112.0 * drift_scale * h, C_SNOW_SHADE_DEEP)
+	draw_rect(Rect2(left - 60.0, bottom - 14.0 * drift_scale * h, width + 120.0, 30.0 * drift_scale * h), C_SNOW)
 	var rims := [
 		[0.07, 34.0, 0.23, 128.0],
 		[0.34, 44.0, 0.20, 96.0],
@@ -4521,9 +4522,9 @@ func _draw_menu_snowdrifts(vr: Rect2, bottom: float) -> void:
 	]
 	for d in rims:
 		_draw_ellipse(
-			Vector2(left + width * float(d[0]), bottom + float(d[1])),
+			Vector2(left + width * float(d[0]), bottom + float(d[1]) * h),
 			width * float(d[2]),
-			float(d[3]) * drift_scale,
+			float(d[3]) * drift_scale * h,
 			C_SNOW_SHADE
 		)
 	var fronts := [
@@ -4535,10 +4536,10 @@ func _draw_menu_snowdrifts(vr: Rect2, bottom: float) -> void:
 	for d in fronts:
 		var cx := left + width * float(d[0])
 		var rx := width * float(d[2])
-		var ry := float(d[3]) * drift_scale
-		_draw_ellipse(Vector2(cx, bottom + float(d[1])), rx, ry, C_SNOW)
+		var ry := float(d[3]) * drift_scale * h
+		_draw_ellipse(Vector2(cx, bottom + float(d[1]) * h), rx, ry, C_SNOW)
 		_draw_ellipse(
-			Vector2(cx - rx * 0.18, bottom + float(d[1]) - ry * 0.30),
+			Vector2(cx - rx * 0.18, bottom + float(d[1]) * h - ry * 0.30),
 			rx * 0.58,
 			ry * 0.42,
 			C_SNOW_HIGHLIGHT
@@ -4553,7 +4554,7 @@ func _draw_menu_snowdrifts(vr: Rect2, bottom: float) -> void:
 	for g in glints:
 		var twinkle := 0.55 + 0.45 * sin(bg_time * 1.8 + float(g[0]) * 37.0)
 		_draw_snow_glint(
-			Vector2(left + width * float(g[0]), bottom - float(g[1]) * drift_scale),
+			Vector2(left + width * float(g[0]), bottom - float(g[1]) * drift_scale * h),
 			4.5 * drift_scale,
 			float(g[2]) * clampf(twinkle, 0.0, 1.0)
 		)
@@ -5142,6 +5143,7 @@ func _draw_level_tile(index: int) -> void:
 	_text(HORIZONTAL_ALIGNMENT_CENTER, rect.position.x, rect.size.x, label_y, _level_type_label(index), 13, label_col, false, 0)
 
 func _draw_levels() -> void:
+	_draw_winter_weather(0.5)
 	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 148, _t("tasks"), 52, C_CREAM, true, 10)
 	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 196, _t("levels_progress") % [mini(level_progress, LEVEL_COUNT), LEVEL_COUNT], 22, _a(C_CREAM, 0.65), false, 0)
 	for i in LEVEL_COUNT:
@@ -5455,6 +5457,7 @@ func _draw_overlay() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func _draw_settings() -> void:
+	_draw_winter_weather(0.5)
 	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 148, _t("settings"), 54, C_CREAM, true, 10)
 	_draw_pill(R_TAB_AUDIO, _t("tab_audio"), settings_tab == 0, "tab_audio", 24)
 	_draw_pill(R_TAB_SKINS, _t("tab_skins"), settings_tab == 1, "tab_skins", 24)

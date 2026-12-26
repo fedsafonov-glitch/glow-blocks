@@ -1,4 +1,4 @@
-# Glow Blocks 3.10.0
+# Glow Blocks 3.10.1
 
 Честный клон жанра Block Blast на Godot 4: поле 8×8, по три фигуры за ход,
 очистка строк и столбцов, комбо. **Без рекламы, без аналитики, полностью
@@ -91,8 +91,8 @@
 ## Что есть
 
 - **Главное меню** с анимированным фоном, падающими снежинками и небольшими
-  сугробами, логотипом и кнопками `ИГРАТЬ` / `ЗАДАНИЯ` / `НАСТРОЙКИ`, рекорд
-  с короной сверху слева.
+  сугробами, логотипом в колпаке Деда Мороза и кнопками `ИГРАТЬ` /
+  `ЗАДАНИЯ` / `НАСТРОЙКИ`, рекорд с короной сверху слева.
 - **Продолжение забега**: если игра закрыта посреди свободной игры, при
   следующем запуске в меню появляются `ПРОДОЛЖИТЬ ИГРУ` и
   `НАЧАТЬ НОВУЮ ИГРУ`. Состояние сохраняется автоматически после каждого
@@ -340,8 +340,8 @@
 & $godot --path . -- --level=14 --shot=level_controls.png
 & $godot --path . -- --monsterevent --shot=level_monster.png --shot-delay=1.4
 & $godot --path . -- --scorefx --shot=level_score.png --shot-delay=0.18
-& $godot --path . -- --updatecheck --updatelocal=3.9.1 --shot=update_prompt.png
-& $godot --path . -- --updatecheck --updatelocal=3.9.1 --updatestay --shot=update_reminder.png
+& $godot --path . -- --updatecheck --updatelocal=3.10.0 --shot=update_prompt.png
+& $godot --path . -- --updatecheck --updatelocal=3.10.0 --updatestay --shot=update_reminder.png
 ```
 
 `--updatecheck` и `--updatelocal=…` нужны только для локальной проверки окна

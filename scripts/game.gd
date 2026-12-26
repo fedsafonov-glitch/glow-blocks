@@ -4435,8 +4435,8 @@ func _draw_menu() -> void:
 	_draw_menu_weather()
 	_draw_best_badge()
 	_draw_gear()
-	var logo_size := Vector2(600, 276)
-	var logo_center := Vector2(360, 268 - 28.0 * (1.0 - e))
+	var logo_size := Vector2(600, 396)
+	var logo_center := Vector2(360, 208 - 28.0 * (1.0 - e))
 	var ls := 0.92 + 0.08 * e
 	draw_set_transform(logo_center, 0.0, Vector2(ls, ls))
 	draw_texture_rect(tex_logo, Rect2(-logo_size * 0.5, logo_size), false, Color(1, 1, 1, e))

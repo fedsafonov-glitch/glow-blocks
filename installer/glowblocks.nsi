@@ -4,7 +4,7 @@ Unicode true
 
 !define APP_NAME "Glow Blocks"
 !define APP_EXE "Glow Blocks.exe"
-!define APP_VERSION "2.0"
+!define APP_VERSION "3.10.0"
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Glow Blocks"
 
 Name "${APP_NAME}"
@@ -17,12 +17,12 @@ SetCompressorDictSize 64
 SetOverwrite on
 CRCCheck on
 
-VIProductVersion "2.0.0.0"
+VIProductVersion "3.10.0.0"
 VIAddVersionKey "ProductName" "${APP_NAME}"
 VIAddVersionKey "CompanyName" "${APP_NAME}"
 VIAddVersionKey "FileDescription" "Glow Blocks installer"
-VIAddVersionKey "FileVersion" "2.0.0.0"
-VIAddVersionKey "ProductVersion" "2.0.0.0"
+VIAddVersionKey "FileVersion" "3.10.0.0"
+VIAddVersionKey "ProductVersion" "3.10.0.0"
 VIAddVersionKey "LegalCopyright" "© 2026 Glow Blocks"
 
 BrandingText "${APP_NAME} ${APP_VERSION}"

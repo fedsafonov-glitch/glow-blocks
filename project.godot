@@ -12,8 +12,8 @@ config_version=5
 
 config/name="Glow Blocks"
 run/main_scene="res://main.tscn"
-config/version="3.9.1"
-config/description="Fair, ad-free block puzzle with smooth animations, six block skins and two free lives."
+config/version="3.10.0"
+config/description="Fair, ad-free block puzzle with smooth animations, seven block skins and two free lives."
 config/icon="res://assets/icon.png"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 boot_splash/bg_color=Color(0.769, 0.278, 0.149, 1)

@@ -123,9 +123,14 @@ const R_OVER_PRIMARY_LIFE := Rect2(160, 670, 400, 104)
 const R_OVER_SECONDARY_LIFE := Rect2(245, 796, 230, 72)
 const R_OVER_PRIMARY_FINAL := Rect2(160, 694, 400, 104)
 const R_OVER_SECONDARY_FINAL := Rect2(245, 816, 230, 72)
+const R_OVER_PRIMARY_LOSS := Rect2(160, 632, 400, 100)
+const R_OVER_SECONDARY_LOSS := Rect2(245, 742, 230, 70)
+const R_OVER_REPORT := Rect2(190, 824, 340, 64)
+const R_OVER_REPORT_BACK := Rect2(190, 1022, 340, 76)
 const R_UPDATE_PRIMARY := Rect2(160, 660, 400, 100)
 const R_UPDATE_SECONDARY := Rect2(180, 790, 360, 72)
 const R_UPDATE_CANCEL := Rect2(220, 760, 280, 72)
+const MOVE_LOG_LIMIT := 64
 
 const C_CREAM := Color(1.0, 0.96, 0.86)
 const C_DARK := Color(0.20, 0.06, 0.03)
@@ -165,6 +170,29 @@ const LOCALE_TEXT := {
 		"your_score": "YOUR SCORE",
 		"play_again": "PLAY AGAIN",
 		"main_menu": "MAIN MENU",
+		"report_btn": "VIEW REPORT",
+		"report_title": "MISTAKE REPORT",
+		"report_subtitle": "AI move review · offline",
+		"report_back": "BACK",
+		"report_legend_error": "MISTAKE",
+		"report_legend_safe": "SAFER",
+		"report_actual": "Your move: %s at row %d, column %d.",
+		"report_mistake_last": "After it, the remaining pieces no longer all fit.",
+		"report_mistake_earlier": "This move later left no safe continuation.",
+		"report_safe": "Safer: %s at row %d, column %d.",
+		"report_safe_room": "That leaves %d free cells and room for all remaining pieces.",
+		"report_picture_actual": "The piece went to row %d, column %d.",
+		"report_picture_mistake": "The picture can no longer be completed from there.",
+		"report_picture_safe": "It had to go to row %d, column %d.",
+		"report_cannon_actual": "Your last move: %s at row %d, column %d, with no moves left.",
+		"report_cannon_mistake": "The cannon destroyed the board.",
+		"report_cannon_safe": "Safer: %s at row %d, column %d. It clears lines: %d and leaves moves: %d.",
+		"report_no_history": "Could not restore the last move. Leave more open space for the next pieces.",
+		"report_unavailable": "No move history for this game yet. Play a few moves and try again.",
+		"piece_single": "single block",
+		"piece_line": "line of %d",
+		"piece_square": "%d×%d square",
+		"piece_shape": "%d×%d shape",
 		"good": "Good",
 		"great": "Great",
 		"excellent": "Excellent",
@@ -299,6 +327,29 @@ const LOCALE_TEXT := {
 		"your_score": "ВАШ СЧЁТ",
 		"play_again": "ИГРАТЬ СНОВА",
 		"main_menu": "В МЕНЮ",
+		"report_btn": "ПОСМОТРЕТЬ ОТЧЁТ",
+		"report_title": "РАЗБОР ОШИБКИ",
+		"report_subtitle": "ИИ-разбор ходов · без интернета",
+		"report_back": "НАЗАД",
+		"report_legend_error": "ОШИБКА",
+		"report_legend_safe": "БЕЗОПАСНО",
+		"report_actual": "Ваш ход: %s в строку %d, столбец %d.",
+		"report_mistake_last": "После него все оставшиеся фигуры уже не помещаются.",
+		"report_mistake_earlier": "Из-за этого хода позже не осталось безопасного продолжения.",
+		"report_safe": "Безопаснее: %s в строку %d, столбец %d.",
+		"report_safe_room": "После него свободно клеток: %d, и все оставшиеся фигуры помещаются.",
+		"report_picture_actual": "Деталь встала в строку %d, столбец %d.",
+		"report_picture_mistake": "С этого места рисунок уже не собрать.",
+		"report_picture_safe": "Её нужно было поставить в строку %d, столбец %d.",
+		"report_cannon_actual": "Последний ход: %s в строку %d, столбец %d, когда ходы уже заканчивались.",
+		"report_cannon_mistake": "Пушка разнесла доску.",
+		"report_cannon_safe": "Безопаснее: %s в строку %d, столбец %d. Этот ход сжигает линий: %d и оставляет ходов: %d.",
+		"report_no_history": "Не удалось восстановить прошлый ход. Старайтесь оставлять больше свободного места для следующих фигур.",
+		"report_unavailable": "Истории ходов для этого забега пока нет. Сделайте несколько ходов и попробуйте снова.",
+		"piece_single": "кубик",
+		"piece_line": "линия из %d",
+		"piece_square": "квадрат %d×%d",
+		"piece_shape": "фигура %d×%d",
 		"good": "Хорошо",
 		"great": "Отлично",
 		"excellent": "Превосходно",
@@ -500,6 +551,10 @@ var combo: int = 0
 var game_over: bool = false
 var overlay_mode: String = ""
 var overlay_t: float = 0.0
+var report_return_mode: String = "final"
+var move_log: Array = []
+var picture_mistake_info: Dictionary = {}
+var loss_report: Dictionary = {}
 var drag_index: int = -1
 var drag_pick: Vector2 = Vector2.ZERO
 var mouse_pos: Vector2 = Vector2.ZERO
@@ -629,7 +684,7 @@ func _ready() -> void:
 	for a in args:
 		if a.begins_with("--seedsearch="):
 			has_seedsearch = true
-	_no_persist = _shot_mode or args.has("--selftest") or args.has("--machinetest") or args.has("--mobiletest") or args.has("--leveltest") or args.has("--runtest") or args.has("--updatetest") or args.has("--updatetestapply") or has_seedsearch
+	_no_persist = _shot_mode or args.has("--selftest") or args.has("--machinetest") or args.has("--mobiletest") or args.has("--leveltest") or args.has("--runtest") or args.has("--reporttest") or args.has("--updatetest") or args.has("--updatetestapply") or has_seedsearch
 	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND if _is_mobile_layout() else Window.CONTENT_SCALE_ASPECT_KEEP
 	for a in args:
 		if a.begins_with("--lang="):
@@ -671,7 +726,7 @@ func _ready() -> void:
 	_track_sb = StyleBoxFlat.new()
 	_track_sb.bg_color = Color(0.14, 0.05, 0.03, 0.65)
 	_track_sb.set_corner_radius_all(10)
-	for k in ["play", "new_game", "tasks", "settings", "back", "settings_menu", "levels_back", "level_back", "gear", "undo", "reroll", "skin_l", "skin_r", "vibrate", "ove_primary", "ove_secondary", "tab_audio", "tab_skins", "tab_account", "music_prev", "music_next", "music_custom", "narrator", "skin_upload", "auth_google", "auth_github", "auth_open", "auth_cancel", "account_logout", "account_repo", "update_primary", "update_secondary", "update_cancel", "update_reminder"]:
+	for k in ["play", "new_game", "tasks", "settings", "back", "settings_menu", "levels_back", "level_back", "gear", "undo", "reroll", "skin_l", "skin_r", "vibrate", "ove_primary", "ove_secondary", "ove_report", "ove_report_back", "tab_audio", "tab_skins", "tab_account", "music_prev", "music_next", "music_custom", "narrator", "skin_upload", "auth_google", "auth_github", "auth_open", "auth_cancel", "account_logout", "account_repo", "update_primary", "update_secondary", "update_cancel", "update_reminder"]:
 		hover_anim[k] = 0.0
 	for i in LEVEL_COUNT:
 		hover_anim["level_%d" % i] = 0.0
@@ -689,6 +744,11 @@ func _ready() -> void:
 		return
 	if args.has("--updatetest"):
 		_run_update_selftest()
+		return
+	if args.has("--reporttest"):
+		var report_ok := _test_loss_report()
+		print("REPORTTEST %s" % ("ok" if report_ok else "fail"))
+		get_tree().quit(0 if report_ok else 1)
 		return
 	for a in args:
 		if a.begins_with("--seedsearch="):
@@ -1623,6 +1683,10 @@ func _start_run(level_index: int = -1, cloud_reset := true) -> void:
 	game_over = false
 	overlay_mode = ""
 	overlay_t = 0.0
+	report_return_mode = "final"
+	move_log.clear()
+	picture_mistake_info = {}
+	loss_report = {}
 	drag_index = -1
 	dragging_slider = -1
 	chips.clear()
@@ -1884,6 +1948,33 @@ func _add_score(n: int) -> void:
 	if not level_mode and score > best:
 		best = score
 
+func _log_move(idx: int, anchor: Vector2i, piece: Dictionary, mask: int) -> void:
+	move_log.append({
+		"board": board,
+		"colors": colors.duplicate(),
+		"hand": hand.duplicate(true),
+		"hand_used": hand_used.duplicate(),
+		"idx": idx,
+		"anchor": anchor,
+		"mask": mask,
+		"piece": piece.duplicate(true),
+		"rng_state": dealer.rng.state,
+		"level_mode": level_mode,
+		"level_type": level_type,
+		"current_level": current_level,
+		"level_moves": level_moves,
+		"level_moves_max": level_moves_max,
+		"level_gems": level_gems.duplicate(),
+		"level_targets": level_targets.duplicate(),
+		"level_collected": level_collected.duplicate(),
+		"level_boss_active": level_boss_active,
+		"level_boss_hp": level_boss_hp,
+		"level_boss_stun": level_boss_stun,
+		"level_boss_throw": level_boss_throw,
+	})
+	while move_log.size() > MOVE_LOG_LIMIT:
+		move_log.pop_front()
+
 func _place_piece(idx: int, anchor: Vector2i) -> void:
 	_push_undo_snapshot()
 	var piece: Dictionary = hand[idx]
@@ -1898,12 +1989,13 @@ func _place_piece(idx: int, anchor: Vector2i) -> void:
 				deck_index = deck_i
 				break
 		if deck_index < 0:
-			_picture_mistake(piece, anchor)
+			_picture_mistake(piece, anchor, idx)
 			return
 		var remaining_shapes := _picture_shapes_without(piece_shape)
 		if not _picture_remaining_solvable(board | mask, remaining_shapes):
-			_picture_mistake(piece, anchor)
+			_picture_mistake(piece, anchor, idx)
 			return
+	_log_move(idx, anchor, piece, mask)
 	for c in piece.cells:
 		var ci: int = (anchor.y + c.y) * 8 + anchor.x + c.x
 		colors[ci] = int(piece.ci)
@@ -2200,10 +2292,20 @@ func _level_cannon_fail() -> void:
 	_level_begin_end(false, "cannon", 1.75)
 	_vibrate(20)
 
-func _picture_mistake(piece: Dictionary, anchor: Vector2i) -> void:
+func _picture_mistake(piece: Dictionary, anchor: Vector2i, idx: int = -1) -> void:
 	if game_over or level_ending:
 		return
 	level_picture_wrong_mask = _placement_mask(piece, anchor)
+	picture_mistake_info = {
+		"board": board,
+		"colors": colors.duplicate(),
+		"piece": piece.duplicate(true),
+		"anchor": anchor,
+		"idx": idx,
+		"mask": level_picture_wrong_mask,
+		"deck_shape": int(piece.get("deck_shape", -1)),
+		"level_picture_deck": level_picture_deck.duplicate(true),
+	}
 	drag_index = -1
 	_level_begin_end(false, "picture_mistake", 0.62)
 	_sfx("boss_hit")
@@ -2302,6 +2404,8 @@ func _level_win() -> void:
 		_sync_progress(false)
 	_sfx("combo")
 	_vibrate(40)
+	loss_report = {}
+	picture_mistake_info = {}
 	overlay_mode = "level_win"
 	overlay_t = 0.0
 	var tw := create_tween()
@@ -2317,6 +2421,7 @@ func _level_fail(reason: String) -> void:
 	drag_index = -1
 	_sfx("gameover")
 	_vibrate(45)
+	loss_report = _build_loss_report(reason)
 	overlay_mode = "level_life" if lives > 0 else "level_lose"
 	overlay_t = 0.0
 	var tw := create_tween()
@@ -2749,6 +2854,10 @@ func _try_undo() -> void:
 	cell_pop.clear()
 	shake = 0.0
 	drag_index = -1
+	picture_mistake_info = {}
+	loss_report = {}
+	if not move_log.is_empty():
+		move_log.pop_back()
 	_sfx("pick")
 	_persist_free_run()
 
@@ -2767,6 +2876,8 @@ func _try_reroll() -> void:
 	hand_used = [false, false, false]
 	reroll_left -= 1
 	undo_history.clear()
+	move_log.clear()
+	loss_report = {}
 	reroll_phase = "out"
 	reroll_t = 0.0
 	drag_index = -1
@@ -2792,6 +2903,7 @@ func _game_over() -> void:
 		_sync_progress(false)
 	_sfx("gameover")
 	_vibrate(40)
+	loss_report = _build_loss_report("")
 	overlay_mode = "life" if lives > 0 else "final"
 	overlay_t = 0.0
 	var tw := create_tween()
@@ -2804,6 +2916,8 @@ func _use_life() -> void:
 	lives -= 1
 	heart_break[used_idx] = 0.0
 	game_over = false
+	move_log.clear()
+	loss_report = {}
 	var cleared: Array = []
 	var cis: Array = []
 	for y in range(6, 8):
@@ -2854,6 +2968,9 @@ func _use_level_life() -> void:
 	level_cannon_impact_done = false
 	level_picture_wrong_mask = 0
 	level_gem_pops.clear()
+	move_log.clear()
+	picture_mistake_info = {}
+	loss_report = {}
 	_sfx("revive")
 	_vibrate(30)
 	if fail_reason == "cannon" and not cannon_life_snapshot.is_empty():
@@ -2880,6 +2997,28 @@ func _open_level_lose_from_life() -> void:
 		return
 	overlay_mode = "level_lose"
 	overlay_t = 0.0
+	var tw := create_tween()
+	tw.tween_property(self, "overlay_t", 1.0, 0.25).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+func _open_report() -> void:
+	if not game_over or (overlay_mode != "final" and overlay_mode != "level_lose"):
+		return
+	if loss_report.is_empty():
+		loss_report = _build_loss_report(level_fail_reason if level_mode else "")
+	report_return_mode = overlay_mode
+	overlay_mode = "report"
+	overlay_t = 0.0
+	drag_index = -1
+	_sfx("pick")
+	var tw := create_tween()
+	tw.tween_property(self, "overlay_t", 1.0, 0.25).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+func _close_report() -> void:
+	if overlay_mode != "report":
+		return
+	overlay_mode = report_return_mode if report_return_mode in ["final", "level_lose"] else "final"
+	overlay_t = 0.0
+	_sfx("pick")
 	var tw := create_tween()
 	tw.tween_property(self, "overlay_t", 1.0, 0.25).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
@@ -3361,15 +3500,24 @@ func _on_press(pos: Vector2) -> void:
 				elif R_OVER_SECONDARY_FINAL.has_point(pos):
 					_to_levels()
 		elif overlay_mode == "level_lose":
-			if R_OVER_PRIMARY_FINAL.has_point(pos):
+			if R_OVER_PRIMARY_LOSS.has_point(pos):
 				_restart_run()
-			elif R_OVER_SECONDARY_FINAL.has_point(pos):
+			elif R_OVER_SECONDARY_LOSS.has_point(pos):
 				_to_levels()
+			elif R_OVER_REPORT.has_point(pos):
+				_sfx("pick")
+				_open_report()
+		elif overlay_mode == "report":
+			if R_OVER_REPORT_BACK.has_point(pos):
+				_close_report()
 		else:
-			if R_OVER_PRIMARY_FINAL.has_point(pos):
+			if R_OVER_PRIMARY_LOSS.has_point(pos):
 				_restart_run()
-			elif R_OVER_SECONDARY_FINAL.has_point(pos):
+			elif R_OVER_SECONDARY_LOSS.has_point(pos):
 				_to_menu()
+			elif R_OVER_REPORT.has_point(pos):
+				_sfx("pick")
+				_open_report()
 		return
 	if fever_t > 0.0 or monster_event_active:
 		return
@@ -4557,8 +4705,12 @@ func _process(delta: float) -> void:
 		if overlay_mode != "" and game_over:
 			if overlay_mode == "life" or overlay_mode == "level_life":
 				active = [["ove_primary", R_OVER_PRIMARY_LIFE], ["ove_secondary", R_OVER_SECONDARY_LIFE]]
-			else:
+			elif overlay_mode == "level_win":
 				active = [["ove_primary", R_OVER_PRIMARY_FINAL], ["ove_secondary", R_OVER_SECONDARY_FINAL]]
+			elif overlay_mode == "report":
+				active = [["ove_report_back", R_OVER_REPORT_BACK]]
+			else:
+				active = [["ove_primary", R_OVER_PRIMARY_LOSS], ["ove_secondary", R_OVER_SECONDARY_LOSS], ["ove_report", R_OVER_REPORT]]
 		elif overlay_mode == "":
 			active = [["gear", R_GEAR]]
 			if level_mode and not level_ending:
@@ -5878,7 +6030,10 @@ func _draw_overlay() -> void:
 	sb.shadow_color = Color(0, 0, 0, 0.40 * a)
 	sb.shadow_size = 22
 	sb.shadow_offset = Vector2(0, 10)
-	draw_style_box(sb, Rect2(-290, -300, 580, 600))
+	var panel_rect := Rect2(-290, -300, 580, 600)
+	if overlay_mode == "report":
+		panel_rect = Rect2(-330, -500, 660, 1000)
+	draw_style_box(sb, panel_rect)
 	if overlay_mode == "life":
 		_text_local(-190, _t("no_moves"), 44, C_CREAM, true, 8, a)
 		_text_local(-138, _t("use_life_q"), 24, _a(C_CREAM, 0.80), false, 0, a)
@@ -5893,6 +6048,8 @@ func _draw_overlay() -> void:
 		_text_local(-72, _lives_text(lives), 20, _a(C_CREAM, 0.65), false, 0, a)
 		_draw_overlay_block_button(Rect2(-200, 40, 400, 104), "ove_primary", "green", _t("use_life"), 30, C_DARK, a, 0)
 		_draw_overlay_block_button(Rect2(-115, 166, 230, 72), "ove_secondary", "dark", _t("give_up"), 24, C_CREAM, a, 4)
+	elif overlay_mode == "report":
+		_draw_report(loss_report, a)
 	elif overlay_mode == "level_win" or overlay_mode == "level_lose":
 		var is_win := overlay_mode == "level_win"
 		var final_level := current_level >= LEVEL_COUNT - 1
@@ -5902,7 +6059,7 @@ func _draw_overlay() -> void:
 		elif is_win:
 			_text_local(-170, _t("level_win"), 44, C_CREAM, true, 8, a)
 		else:
-			_text_local(-170, _t("level_lose"), 44, C_CREAM, true, 8, a)
+			_text_local(-184, _t("level_lose"), 44, C_CREAM, true, 8, a)
 		if is_win:
 			var sub_key := "level_win"
 			if level_type == "boss":
@@ -5926,16 +6083,18 @@ func _draw_overlay() -> void:
 				fail_text = _t("level_fail_cannon")
 			elif level_fail_reason == "picture_mistake":
 				fail_text = _t("level_fail_picture")
-			_text_local(-112, fail_text, 22, _a(C_CREAM, 0.80), false, 0, a)
-			_draw_overlay_block_button(Rect2(-200, 64, 400, 104), "ove_primary", "green", _t("play_again"), 30, C_DARK, a, 0)
-			_draw_overlay_block_button(Rect2(-115, 186, 230, 72), "ove_secondary", "dark", _t("to_tasks"), 22, C_CREAM, a, 4)
+			_text_local(-124, fail_text, 22, _a(C_CREAM, 0.80), false, 0, a)
+			_draw_overlay_block_button(Rect2(-200, 2, 400, 100), "ove_primary", "green", _t("play_again"), 30, C_DARK, a, 0)
+			_draw_overlay_block_button(Rect2(-115, 112, 230, 70), "ove_secondary", "dark", _t("to_tasks"), 22, C_CREAM, a, 4)
+			_draw_overlay_block_button(Rect2(-170, 194, 340, 64), "ove_report", "blue", _t("report_btn"), 21, C_CREAM, a, 4)
 	else:
-		_text_local(-190, _t("game_over"), 50, C_CREAM, true, 10, a)
-		_text_local(-130, _t("your_score"), 20, _a(C_CREAM, 0.60), false, 0, a)
-		_text_local(-40, str(roundi(display_score)), 76, sk.accent, true, 10, a)
-		_text_local(22, _t("best") % best, 24, _a(C_CREAM, 0.78), false, 0, a)
-		_draw_overlay_block_button(Rect2(-200, 64, 400, 104), "ove_primary", "green", _t("play_again"), 32, C_DARK, a, 0)
-		_draw_overlay_block_button(Rect2(-115, 186, 230, 72), "ove_secondary", "dark", _t("main_menu"), 24, C_CREAM, a, 4)
+		_text_local(-238, _t("game_over"), 50, C_CREAM, true, 10, a)
+		_text_local(-180, _t("your_score"), 20, _a(C_CREAM, 0.60), false, 0, a)
+		_text_local(-106, str(roundi(display_score)), 76, sk.accent, true, 10, a)
+		_text_local(-38, _t("best") % best, 24, _a(C_CREAM, 0.78), false, 0, a)
+		_draw_overlay_block_button(Rect2(-200, 2, 400, 100), "ove_primary", "green", _t("play_again"), 32, C_DARK, a, 0)
+		_draw_overlay_block_button(Rect2(-115, 112, 230, 70), "ove_secondary", "dark", _t("main_menu"), 24, C_CREAM, a, 4)
+		_draw_overlay_block_button(Rect2(-170, 194, 340, 64), "ove_report", "blue", _t("report_btn"), 21, C_CREAM, a, 4)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func _draw_settings() -> void:
@@ -6142,6 +6301,526 @@ func _draw_arrow(rect: Rect2, left: bool, key: String) -> void:
 	draw_polyline(pts, C_CREAM, 7.0, true)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
+
+func _build_loss_report(fail_reason: String = "") -> Dictionary:
+	if level_mode and fail_reason == "picture_mistake" and not picture_mistake_info.is_empty():
+		var picture_report := _build_picture_loss_report()
+		if not picture_report.is_empty():
+			return picture_report
+	var attempts := mini(move_log.size(), 6)
+	for offset in attempts:
+		var entry: Dictionary = move_log[move_log.size() - 1 - offset]
+		var found := _report_for_entry(entry, offset == 0, fail_reason)
+		if not found.is_empty():
+			return found
+	return _empty_loss_report(fail_reason)
+
+func _empty_loss_report(fail_reason: String) -> Dictionary:
+	return {
+		"found": false,
+		"kind": "none",
+		"board": board,
+		"colors": colors.duplicate(),
+		"actual_mask": 0,
+		"safe_mask": 0,
+		"actual_idx": -1,
+		"safe_idx": -1,
+		"actual_anchor": Vector2i.ZERO,
+		"safe_anchor": Vector2i.ZERO,
+		"actual_piece": {},
+		"safe_piece": {},
+		"actual_color": 0,
+		"safe_color": 0,
+		"empty_after": 0,
+		"lines": 0,
+		"moves_after": 0,
+		"is_last": false,
+		"has_history": not move_log.is_empty(),
+		"reason": fail_reason,
+		"level_type": level_type,
+	}
+
+func _build_picture_loss_report() -> Dictionary:
+	var info := picture_mistake_info
+	var piece_value = info.get("piece", {})
+	if not (piece_value is Dictionary) or piece_value.is_empty():
+		return {}
+	var piece: Dictionary = piece_value
+	var pre_board := int(info.get("board", 0))
+	var shape_id := int(info.get("deck_shape", -1))
+	var deck_value = info.get("level_picture_deck", [])
+	var safe_anchor := Vector2i(-1, -1)
+	var safe_mask := 0
+	if deck_value is Array:
+		for item in deck_value:
+			if not (item is Dictionary):
+				continue
+			if int(item.get("shape", -1)) != shape_id:
+				continue
+			var item_anchor: Vector2i = item.get("anchor", Vector2i.ZERO)
+			var candidate := Vector2i(item_anchor.x, item_anchor.y)
+			var candidate_mask := _placement_mask(piece, candidate)
+			if (pre_board & candidate_mask) == 0:
+				safe_anchor = candidate
+				safe_mask = candidate_mask
+				break
+	if safe_mask == 0:
+		return {}
+	var colors_value = info.get("colors", [])
+	if not (colors_value is Array):
+		return {}
+	var color_value := int(piece.get("ci", 0))
+	var actual_anchor_value = info.get("anchor", Vector2i.ZERO)
+	var actual_anchor := Vector2i(int(actual_anchor_value.x), int(actual_anchor_value.y))
+	return {
+		"found": true,
+		"kind": "picture",
+		"board": pre_board,
+		"colors": colors_value.duplicate(),
+		"actual_mask": int(info.get("mask", 0)),
+		"safe_mask": safe_mask,
+		"actual_idx": int(info.get("idx", -1)),
+		"safe_idx": -1,
+		"actual_anchor": actual_anchor,
+		"safe_anchor": safe_anchor,
+		"actual_piece": piece.duplicate(true),
+		"safe_piece": piece.duplicate(true),
+		"actual_color": color_value,
+		"safe_color": color_value,
+		"empty_after": _report_empty_cells(pre_board | safe_mask),
+		"lines": 0,
+		"moves_after": int(info.get("level_moves", 0)),
+		"is_last": true,
+		"has_history": true,
+		"reason": "picture_mistake",
+		"level_type": "picture",
+	}
+
+func _report_for_entry(entry: Dictionary, is_last: bool, fail_reason: String) -> Dictionary:
+	var hand_value = entry.get("hand", [])
+	var used_value = entry.get("hand_used", [])
+	var colors_value = entry.get("colors", [])
+	if not (hand_value is Array) or not (used_value is Array) or not (colors_value is Array):
+		return {}
+	if hand_value.is_empty():
+		return {}
+	var safe := _find_safe_report_move(entry, fail_reason)
+	if safe.is_empty():
+		return {}
+	var safe_idx := int(safe.get("idx", -1))
+	var safe_piece: Dictionary = hand_value[safe_idx]
+	var actual_piece_value = entry.get("piece", {})
+	if not (actual_piece_value is Dictionary):
+		return {}
+	var actual_piece: Dictionary = actual_piece_value
+	var actual_anchor_value = entry.get("anchor", Vector2i.ZERO)
+	var safe_anchor_value: Vector2i = safe.get("anchor", Vector2i.ZERO)
+	return {
+		"found": true,
+		"kind": "move",
+		"board": int(entry.get("board", 0)),
+		"colors": colors_value.duplicate(),
+		"actual_mask": int(entry.get("mask", 0)),
+		"safe_mask": int(safe.get("mask", 0)),
+		"actual_idx": int(entry.get("idx", -1)),
+		"safe_idx": safe_idx,
+		"actual_anchor": Vector2i(int(actual_anchor_value.x), int(actual_anchor_value.y)),
+		"safe_anchor": Vector2i(int(safe_anchor_value.x), int(safe_anchor_value.y)),
+		"actual_piece": actual_piece.duplicate(true),
+		"safe_piece": safe_piece.duplicate(true),
+		"actual_color": int(actual_piece.get("ci", 0)),
+		"safe_color": int(safe_piece.get("ci", 0)),
+		"empty_after": int(safe.get("empty_after", 0)),
+		"lines": int(safe.get("lines", 0)),
+		"moves_after": int(safe.get("moves_after", 0)),
+		"is_last": is_last,
+		"has_history": true,
+		"reason": fail_reason,
+		"level_type": str(entry.get("level_type", "")),
+	}
+
+func _find_safe_report_move(entry: Dictionary, fail_reason: String) -> Dictionary:
+	var hand_value = entry.get("hand", [])
+	var used_value = entry.get("hand_used", [])
+	if not (hand_value is Array) or not (used_value is Array):
+		return {}
+	var pre_board := int(entry.get("board", 0))
+	var actual_idx := int(entry.get("idx", -1))
+	var actual_mask := int(entry.get("mask", 0))
+	var best := {}
+	var best_score := -1.0e30
+	for i in hand_value.size():
+		if i >= used_value.size() or bool(used_value[i]):
+			continue
+		var piece: Dictionary = hand_value[i]
+		for mask_value in dealer.placements(piece, pre_board):
+			var mask := int(mask_value)
+			if i == actual_idx and mask == actual_mask:
+				continue
+			var merged := pre_board | mask
+			var full := _full_lines(merged)
+			var lines := _count_lines(full)
+			var after := merged & ~full
+			var used_after: Array = used_value.duplicate()
+			used_after[i] = true
+			if not _report_candidate_is_safe(entry, after, hand_value, used_after, lines, full):
+				continue
+			var empty_after := _report_empty_cells(after)
+			var gems_value = entry.get("level_gems", [])
+			var gain := _report_candidate_reward(entry, full)
+			var level_kind := str(entry.get("level_type", ""))
+			var moves_after := int(entry.get("level_moves", 0))
+			var score := float(empty_after) * 6.0 + _report_board_potential(after, gems_value) * 0.5 + float(lines) * 140.0 + float(gain) * 3000.0
+			if level_kind == "cannon":
+				moves_after = moves_after - 1 + lines * 2
+				score += float(maxi(0, moves_after)) * 300.0
+			if level_kind == "boss" and lines > 0:
+				score += 4000.0
+			if score > best_score:
+				best_score = score
+				best = {
+					"idx": i,
+					"mask": mask,
+					"anchor": _anchor_from_mask(piece, mask),
+					"piece": piece,
+					"empty_after": empty_after,
+					"lines": lines,
+					"moves_after": moves_after,
+				}
+	return best
+
+func _report_candidate_is_safe(entry: Dictionary, after_board: int, hand: Array, used_after: Array, lines: int, full_mask: int) -> bool:
+	var level_kind := str(entry.get("level_type", ""))
+	if level_kind == "cannon":
+		var moves_after := int(entry.get("level_moves", 0)) - 1 + lines * 2
+		if moves_after <= 0 and not _report_level_complete(entry, full_mask, lines):
+			return false
+	if level_kind == "boss" and _report_boss_active(entry) and not _report_level_complete(entry, full_mask, lines):
+		after_board = _report_boss_after_throw(entry, after_board, hand, used_after, lines)
+		if after_board < 0:
+			return false
+	return _report_hand_remaining_safe(after_board, hand, used_after)
+
+func _report_boss_active(entry: Dictionary) -> bool:
+	return bool(entry.get("level_boss_active", false)) and int(entry.get("level_boss_hp", 0)) > 0
+
+func _report_boss_after_throw(entry: Dictionary, board_after: int, hand: Array, used_after: Array, lines: int) -> int:
+	if lines > 0:
+		return board_after
+	var stun := int(entry.get("level_boss_stun", 0))
+	if stun > 0:
+		return board_after
+	var throws := maxi(1, int(entry.get("level_boss_throw", 1)))
+	var next_board := board_after
+	for _i in throws:
+		var cell := _report_boss_pick_cell(next_board, hand, used_after)
+		if cell < 0:
+			break
+		next_board |= 1 << cell
+	return next_board
+
+func _report_boss_pick_cell(board_now: int, hand: Array, used_after: Array) -> int:
+	var best := -1
+	var best_score := 1000000
+	for ci in 64:
+		if board_now & (1 << ci):
+			continue
+		var cand := board_now | (1 << ci)
+		if _full_lines(cand) != 0:
+			continue
+		var score := 0
+		for i in hand.size():
+			if i < used_after.size() and bool(used_after[i]):
+				continue
+			score += dealer.placements(hand[i], cand).size()
+		if score < best_score:
+			best_score = score
+			best = ci
+	return best
+
+func _report_hand_remaining_safe(board_now: int, hand: Array, used: Array) -> bool:
+	var remaining: Array = []
+	for i in hand.size():
+		if i >= used.size() or not bool(used[i]):
+			remaining.append(i)
+	if remaining.is_empty():
+		return _report_empty_cells(board_now) > 0
+	var memo := {}
+	return _report_place_remaining(board_now, hand, remaining, 0, memo)
+
+func _report_place_remaining(board_now: int, hand: Array, remaining: Array, used_bits: int, memo: Dictionary) -> bool:
+	var full_bits := (1 << remaining.size()) - 1
+	if used_bits == full_bits:
+		return _report_empty_cells(board_now) > 0
+	var key := "%d:%d" % [board_now, used_bits]
+	if memo.has(key):
+		return bool(memo[key])
+	for j in remaining.size():
+		if used_bits & (1 << j):
+			continue
+		var piece: Dictionary = hand[int(remaining[j])]
+		for mask_value in dealer.placements(piece, board_now):
+			var next_board: int = DealerClass.clear_lines(board_now | int(mask_value))
+			if _report_place_remaining(next_board, hand, remaining, used_bits | (1 << j), memo):
+				memo[key] = true
+				return true
+	memo[key] = false
+	return false
+
+func _report_empty_cells(mask: int) -> int:
+	var count := 0
+	for i in 64:
+		if not (mask & (1 << i)):
+			count += 1
+	return count
+
+func _report_board_potential(mask: int, gems_value) -> float:
+	var score := 0.0
+	var has_gems: bool = gems_value is Array and gems_value.size() >= 64
+	for y in 8:
+		var count := 0
+		var gems := 0
+		for x in 8:
+			var ci: int = y * 8 + x
+			if mask & (1 << ci):
+				count += 1
+				if has_gems and int(gems_value[ci]) >= 0:
+					gems += 1
+		if count > 0:
+			score += float(count * count) + float(gems) * float(count) * 4.0
+	for x in 8:
+		var count := 0
+		var gems := 0
+		for y in 8:
+			var ci: int = y * 8 + x
+			if mask & (1 << ci):
+				count += 1
+				if has_gems and int(gems_value[ci]) >= 0:
+					gems += 1
+		if count > 0:
+			score += float(count * count) + float(gems) * float(count) * 4.0
+	return score
+
+func _report_candidate_reward(entry: Dictionary, full_mask: int) -> int:
+	if full_mask == 0:
+		return 0
+	var gems_value = entry.get("level_gems", [])
+	if not (gems_value is Array) or gems_value.size() < 64:
+		return 0
+	var targets_value = entry.get("level_targets", [0, 0, 0, 0])
+	var collected_value = entry.get("level_collected", [0, 0, 0, 0])
+	var reward := 0
+	for ci in 64:
+		if not (full_mask & (1 << ci)):
+			continue
+		var gem := int(gems_value[ci])
+		if gem < 0 or gem >= GEM_COUNT:
+			continue
+		reward += 1
+		if targets_value is Array and collected_value is Array and gem < targets_value.size() and gem < collected_value.size() and int(collected_value[gem]) < int(targets_value[gem]):
+			reward += 5
+	return reward
+
+func _report_level_complete(entry: Dictionary, full_mask: int, lines: int) -> bool:
+	var level_kind := str(entry.get("level_type", ""))
+	if level_kind == "boss":
+		return bool(entry.get("level_boss_active", false)) and int(entry.get("level_boss_hp", 0)) - lines <= 0
+	if level_kind == "picture":
+		return false
+	var targets_value = entry.get("level_targets", [0, 0, 0, 0])
+	var collected_value = entry.get("level_collected", [0, 0, 0, 0])
+	if not (targets_value is Array) or not (collected_value is Array):
+		return false
+	var gems_value = entry.get("level_gems", [])
+	if not (gems_value is Array) or gems_value.size() < 64:
+		return false
+	var collected_after: Array = [0, 0, 0, 0]
+	for g in GEM_COUNT:
+		collected_after[g] = int(collected_value[g]) if g < collected_value.size() else 0
+	for ci in 64:
+		if not (full_mask & (1 << ci)):
+			continue
+		var gem := int(gems_value[ci])
+		if gem >= 0 and gem < GEM_COUNT:
+			collected_after[gem] = int(collected_after[gem]) + 1
+	var has_target := false
+	for g in GEM_COUNT:
+		var target := int(targets_value[g]) if g < targets_value.size() else 0
+		if target <= 0:
+			continue
+		has_target = true
+		if int(collected_after[g]) < target:
+			return false
+	return has_target
+
+func _piece_name(piece: Dictionary) -> String:
+	var w := int(piece.get("w", 1))
+	var h := int(piece.get("h", 1))
+	var cell_count := int(piece.get("count", w * h))
+	if cell_count <= 1:
+		return _t("piece_single")
+	if w == 1 or h == 1:
+		return _t("piece_line") % cell_count
+	if (w == 2 and h == 2) or (w == 3 and h == 3):
+		return _t("piece_square") % [w, h]
+	return _t("piece_shape") % [w, h]
+
+func _report_body(report: Dictionary) -> String:
+	if not bool(report.get("found", false)):
+		if bool(report.get("has_history", false)):
+			return _t("report_no_history")
+		return _t("report_unavailable")
+	var kind := str(report.get("kind", "move"))
+	var reason := str(report.get("reason", ""))
+	var actual_piece_value = report.get("actual_piece", {})
+	var safe_piece_value = report.get("safe_piece", {})
+	var actual_piece: Dictionary = actual_piece_value if actual_piece_value is Dictionary else {}
+	var safe_piece: Dictionary = safe_piece_value if safe_piece_value is Dictionary else {}
+	var actual_anchor_value = report.get("actual_anchor", Vector2i.ZERO)
+	var safe_anchor_value = report.get("safe_anchor", Vector2i.ZERO)
+	var actual_anchor := Vector2i(int(actual_anchor_value.x), int(actual_anchor_value.y))
+	var safe_anchor := Vector2i(int(safe_anchor_value.x), int(safe_anchor_value.y))
+	var text := ""
+	if kind == "picture":
+		text = _t("report_picture_actual") % [actual_anchor.y + 1, actual_anchor.x + 1]
+		text += " " + _t("report_picture_mistake")
+		text += " " + _t("report_picture_safe") % [safe_anchor.y + 1, safe_anchor.x + 1]
+		return text
+	var actual_name := _piece_name(actual_piece)
+	var safe_name := _piece_name(safe_piece)
+	if reason == "cannon":
+		text = _t("report_cannon_actual") % [actual_name, actual_anchor.y + 1, actual_anchor.x + 1]
+		text += " " + _t("report_cannon_mistake")
+		text += " " + _t("report_cannon_safe") % [safe_name, safe_anchor.y + 1, safe_anchor.x + 1, int(report.get("lines", 0)), int(report.get("moves_after", 0))]
+		text += " " + _t("report_safe_room") % int(report.get("empty_after", 0))
+		return text
+	text = _t("report_actual") % [actual_name, actual_anchor.y + 1, actual_anchor.x + 1]
+	text += " " + (_t("report_mistake_last") if bool(report.get("is_last", false)) else _t("report_mistake_earlier"))
+	text += " " + _t("report_safe") % [safe_name, safe_anchor.y + 1, safe_anchor.x + 1]
+	text += " " + _t("report_safe_room") % int(report.get("empty_after", 0))
+	return text
+
+func _wrap_report_text(text: String, size: int, max_width: float, bold := false) -> Array:
+	var f: Font = font_bold if bold else font_regular
+	var lines: Array = []
+	for paragraph in text.split("\n"):
+		var words := paragraph.split(" ", false)
+		var line := ""
+		for word in words:
+			var candidate := word if line == "" else line + " " + word
+			if f.get_string_size(candidate, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x <= max_width:
+				line = candidate
+			else:
+				if line != "":
+					lines.append(line)
+				line = word
+		if line != "":
+			lines.append(line)
+	return lines
+
+func _draw_report(report: Dictionary, alpha: float) -> void:
+	var sk: Dictionary = SKINS[skin_index]
+	_text_local(-432, _t("report_title"), 38, C_CREAM, true, 8, alpha)
+	_text_local(-392, _t("report_subtitle"), 18, _a(C_CREAM, 0.58), false, 0, alpha)
+	_draw_report_board(report, alpha)
+	if bool(report.get("found", false)):
+		_draw_report_legend(alpha)
+	_draw_report_body(report, alpha)
+	_draw_overlay_block_button(Rect2(-170, 392, 340, 76), "ove_report_back", "orange", _t("report_back"), 26, C_CREAM, alpha, 4)
+	# Small accent line keeps the report visually tied to the active skin.
+	draw_line(Vector2(-44, 352), Vector2(44, 352), _a(sk.accent, alpha * 0.55), 4.0, true)
+
+func _draw_report_board(report: Dictionary, alpha: float) -> void:
+	var sk: Dictionary = SKINS[skin_index]
+	var sid: String = sk.id
+	var board_value := int(report.get("board", 0))
+	var colors_value = report.get("colors", [])
+	var cell := 49.0
+	var origin := Vector2(-196, -344)
+	for ci in 64:
+		var x: int = ci % 8
+		var y: int = ci / 8
+		var rect := Rect2(origin.x + float(x) * cell, origin.y + float(y) * cell, cell, cell)
+		draw_rect(rect.grow(-1.5), Color(1, 1, 1, 0.045 * alpha))
+		if board_value & (1 << ci):
+			var color_value := 0
+			if colors_value is Array and ci < colors_value.size():
+				color_value = int(colors_value[ci])
+			color_value = posmod(color_value, COLOR_COUNT)
+			draw_texture_rect(skin_tex[sid][color_value], rect.grow(-1.0), false, Color(1, 1, 1, alpha * 0.96))
+		# Tiny row and column guides make the coordinates easy to read.
+		if x == 0:
+			draw_string(font_bold, Vector2(origin.x - 32.0, rect.position.y + 31.0), str(y + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, _a(C_CREAM, alpha * 0.42))
+		if y == 0:
+			draw_string(font_bold, Vector2(rect.position.x + 17.0, origin.y - 9.0), str(x + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, _a(C_CREAM, alpha * 0.42))
+	_draw_report_mask(int(report.get("actual_mask", 0)), int(report.get("actual_color", 0)), Color(1.0, 0.27, 0.30), alpha, origin, cell, false)
+	_draw_report_mask(int(report.get("safe_mask", 0)), int(report.get("safe_color", 0)), Color(0.28, 0.93, 0.48), alpha, origin, cell, true)
+	_draw_report_mask_outline(int(report.get("actual_mask", 0)), Color(1.0, 0.27, 0.30), alpha, origin, cell)
+
+func _draw_report_mask(mask: int, color_value: int, edge: Color, alpha: float, origin: Vector2, cell: float, on_top: bool) -> void:
+	if mask == 0:
+		return
+	var sk: Dictionary = SKINS[skin_index]
+	var sid: String = sk.id
+	for ci in 64:
+		if not (mask & (1 << ci)):
+			continue
+		var x: int = ci % 8
+		var y: int = ci / 8
+		var rect := Rect2(origin.x + float(x) * cell, origin.y + float(y) * cell, cell, cell)
+		var inset := rect.grow(-1.0)
+		var tile_alpha := alpha * (0.88 if on_top else 0.60)
+		draw_texture_rect(skin_tex[sid][posmod(color_value, COLOR_COUNT)], inset, false, Color(1, 1, 1, tile_alpha))
+		var fill := StyleBoxFlat.new()
+		fill.bg_color = Color(edge.r, edge.g, edge.b, 0.18 * alpha)
+		fill.border_color = Color(edge.r, edge.g, edge.b, alpha)
+		fill.set_border_width_all(3)
+		fill.set_corner_radius_all(7)
+		draw_style_box(fill, inset)
+
+func _draw_report_mask_outline(mask: int, edge: Color, alpha: float, origin: Vector2, cell: float) -> void:
+	if mask == 0:
+		return
+	for ci in 64:
+		if not (mask & (1 << ci)):
+			continue
+		var x: int = ci % 8
+		var y: int = ci / 8
+		var inset := Rect2(origin.x + float(x) * cell, origin.y + float(y) * cell, cell, cell).grow(-1.0)
+		var outline := StyleBoxFlat.new()
+		outline.bg_color = Color(0, 0, 0, 0)
+		outline.border_color = Color(edge.r, edge.g, edge.b, alpha)
+		outline.set_border_width_all(3)
+		outline.set_corner_radius_all(7)
+		draw_style_box(outline, inset)
+
+func _draw_report_legend(alpha: float) -> void:
+	var error_color := Color(1.0, 0.27, 0.30)
+	var safe_color := Color(0.28, 0.93, 0.48)
+	var error_text := _t("report_legend_error")
+	var safe_text := _t("report_legend_safe")
+	var size := 18
+	var dot_radius := 8.0
+	var gap := 10.0
+	var error_width := font_bold.get_string_size(error_text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var safe_width := font_bold.get_string_size(safe_text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var total_width := dot_radius * 2.0 + gap + error_width + gap * 2.0 + dot_radius * 2.0 + gap + safe_width
+	var x := -total_width * 0.5
+	draw_circle(Vector2(x + dot_radius, 78), dot_radius, _a(error_color, alpha))
+	x += dot_radius * 2.0 + gap
+	draw_string(font_bold, Vector2(x, 85), error_text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, _a(C_CREAM, alpha * 0.85))
+	x += error_width + gap * 2.0
+	draw_circle(Vector2(x + dot_radius, 78), dot_radius, _a(safe_color, alpha))
+	x += dot_radius * 2.0 + gap
+	draw_string(font_bold, Vector2(x, 85), safe_text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, _a(C_CREAM, alpha * 0.85))
+
+func _draw_report_body(report: Dictionary, alpha: float) -> void:
+	var lines := _wrap_report_text(_report_body(report), 19, 572.0, false)
+	var max_lines := 6
+	var baseline := 128.0
+	for i in mini(lines.size(), max_lines):
+		_text_local(baseline, str(lines[i]), 19, _a(C_CREAM, 0.88), false, 0, alpha)
+		baseline += 27.0
 
 func _bot_potential(mask: int) -> float:
 	var score := 0.0
@@ -6863,6 +7542,96 @@ func _run_run_save_test() -> void:
 	cloud_run_dirty = old_cloud_dirty
 	get_tree().quit(0 if ok else 1)
 
+func _test_loss_report() -> bool:
+	_debug_report_shot()
+	if overlay_mode != "report":
+		print("REPORTTEST FAIL: free report did not open")
+		return false
+	if not bool(loss_report.get("found", false)):
+		print("REPORTTEST FAIL: free report not found")
+		return false
+	if move_log.is_empty():
+		print("REPORTTEST FAIL: free move log empty")
+		return false
+	if int(loss_report.get("safe_mask", 0)) == 0 or int(loss_report.get("safe_mask", 0)) == int(loss_report.get("actual_mask", 0)):
+		print("REPORTTEST FAIL: free safe move missing")
+		return false
+	var entry: Dictionary = move_log[move_log.size() - 1]
+	var hand_value = entry.get("hand", [])
+	var used_value = entry.get("hand_used", [])
+	var actual_idx := int(loss_report.get("actual_idx", -1))
+	var safe_idx := int(loss_report.get("safe_idx", -1))
+	if actual_idx < 0 or safe_idx < 0 or actual_idx >= hand_value.size() or safe_idx >= hand_value.size():
+		print("REPORTTEST FAIL: free report indices")
+		return false
+	var actual_used: Array = used_value.duplicate()
+	actual_used[actual_idx] = true
+	var actual_merged := int(entry.board) | int(loss_report.actual_mask)
+	var actual_after := actual_merged & ~_full_lines(actual_merged)
+	if _report_hand_remaining_safe(actual_after, hand_value, actual_used):
+		print("REPORTTEST FAIL: actual move should be unsafe")
+		return false
+	var safe_used: Array = used_value.duplicate()
+	safe_used[safe_idx] = true
+	var safe_merged := int(entry.board) | int(loss_report.safe_mask)
+	var safe_after := safe_merged & ~_full_lines(safe_merged)
+	if not _report_hand_remaining_safe(safe_after, hand_value, safe_used):
+		print("REPORTTEST FAIL: suggested move is not safe")
+		return false
+	if _report_body(loss_report).strip_edges() == "":
+		print("REPORTTEST FAIL: free report body")
+		return false
+	_close_report()
+	if overlay_mode != "final":
+		print("REPORTTEST FAIL: report back")
+		return false
+
+	var picture_ok := false
+	for level_index in LEVEL_COUNT:
+		var level_def := _level_def(level_index)
+		if str(level_def.get("type", "")) != "picture":
+			continue
+		_start_run(level_index)
+		screen = Screen.GAME
+		transitioning = false
+		game_over = false
+		overlay_mode = ""
+		lives = 0
+		var found_wrong := false
+		for i in hand.size():
+			var piece: Dictionary = hand[i]
+			var shape_id := int(piece.get("deck_shape", -1))
+			for mask_value in dealer.placements(piece, board):
+				var anchor := _anchor_from_mask(piece, int(mask_value))
+				if anchor.x < 0:
+					continue
+				var is_target := false
+				for item in level_picture_deck:
+					var target_anchor: Vector2i = item.get("anchor", Vector2i.ZERO)
+					if int(item.get("shape", -1)) == shape_id and target_anchor == anchor:
+						is_target = true
+						break
+				if is_target:
+					continue
+				_picture_mistake(piece, anchor, i)
+				_level_fail("picture_mistake")
+				found_wrong = true
+				break
+			if found_wrong:
+				break
+		if not found_wrong:
+			continue
+		var safe_anchor: Vector2i = loss_report.get("safe_anchor", Vector2i.ZERO)
+		var actual_anchor: Vector2i = loss_report.get("actual_anchor", Vector2i.ZERO)
+		if bool(loss_report.get("found", false)) and str(loss_report.get("kind", "")) == "picture" and int(loss_report.get("safe_mask", 0)) != 0 and safe_anchor != actual_anchor:
+			picture_ok = true
+			break
+	if not picture_ok:
+		print("REPORTTEST FAIL: picture report")
+		return false
+	print("REPORTTEST free=ok picture=ok")
+	return true
+
 func _run_machinetest() -> void:
 	if not _test_voice_assets():
 		print("MACHINETEST FAIL: voice assets")
@@ -6926,6 +7695,11 @@ func _run_machinetest() -> void:
 		get_tree().quit(1)
 		return
 	print("MACHINETEST music=%d custom_assets=ok trayfit=ok settings=ok" % MUSIC_TRACKS.size())
+	if not _test_loss_report():
+		print("MACHINETEST FAIL: loss report")
+		get_tree().quit(1)
+		return
+	print("MACHINETEST report=ok")
 	_start_run()
 	var placed := 0
 	var revives := 0
@@ -7185,6 +7959,87 @@ func _test_voice_assets() -> bool:
 				return false
 	return true
 
+func _debug_report_shot() -> void:
+	_start_run()
+	screen = Screen.GAME
+	transitioning = false
+	enter_t = 1.0
+	var line_piece: Dictionary = {}
+	var square_piece: Dictionary = {}
+	for shape in dealer.shapes:
+		if line_piece.is_empty() and int(shape.w) == 3 and int(shape.h) == 1 and int(shape.count) == 3:
+			line_piece = shape.duplicate(true)
+		if square_piece.is_empty() and int(shape.w) == 3 and int(shape.h) == 3 and int(shape.count) == 9:
+			square_piece = shape.duplicate(true)
+	if line_piece.is_empty() or square_piece.is_empty():
+		return
+	dealer = DealerClass.new(424242)
+	board = 0
+	colors.fill(-1)
+	for y in 8:
+		for x in 8:
+			var empty_cell := (y >= 1 and y <= 3 and x >= 1 and x <= 3)
+			empty_cell = empty_cell or (y == 5 and x <= 2)
+			empty_cell = empty_cell or (y == 1 and x == 5)
+			empty_cell = empty_cell or (y == 7 and x == 7)
+			empty_cell = empty_cell or (y == 0 and x == 0)
+			empty_cell = empty_cell or (y == 4 and x == 4)
+			empty_cell = empty_cell or (y == 6 and x == 6)
+			if empty_cell:
+				continue
+			var ci: int = y * 8 + x
+			board |= 1 << ci
+			colors[ci] = (x + y) % COLOR_COUNT
+	hand = [line_piece.duplicate(true), square_piece.duplicate(true), line_piece.duplicate(true)]
+	hand_used = [false, false, true]
+	wave_t = 1.0
+	score = 1240
+	display_score = 1240.0
+	best = maxi(best, 1240)
+	lives = 0
+	game_over = false
+	overlay_mode = ""
+	overlay_t = 0.0
+	move_log.clear()
+	picture_mistake_info = {}
+	loss_report = {}
+	_place_piece(0, Vector2i(1, 1))
+	if overlay_mode == "final":
+		_open_report()
+
+func _debug_picture_report_shot() -> void:
+	for level_index in LEVEL_COUNT:
+		var level_def := _level_def(level_index)
+		if str(level_def.get("type", "")) != "picture":
+			continue
+		_start_run(level_index)
+		screen = Screen.GAME
+		transitioning = false
+		enter_t = 1.0
+		game_over = false
+		overlay_mode = ""
+		lives = 0
+		for i in hand.size():
+			var piece: Dictionary = hand[i]
+			var shape_id := int(piece.get("deck_shape", -1))
+			for mask_value in dealer.placements(piece, board):
+				var anchor := _anchor_from_mask(piece, int(mask_value))
+				if anchor.x < 0:
+					continue
+				var is_target := false
+				for item in level_picture_deck:
+					var target_anchor: Vector2i = item.get("anchor", Vector2i.ZERO)
+					if int(item.get("shape", -1)) == shape_id and target_anchor == anchor:
+						is_target = true
+						break
+				if is_target:
+					continue
+				_picture_mistake(piece, anchor, i)
+				_level_fail("picture_mistake")
+				if overlay_mode == "level_lose":
+					_open_report()
+				return
+
 func _setup_shot_state(args: PackedStringArray) -> void:
 	trans_alpha = 0.0
 	transitioning = false
@@ -7380,6 +8235,8 @@ func _setup_shot_state(args: PackedStringArray) -> void:
 		screen = Screen.SETTINGS
 		settings_return = Screen.MENU
 	if shot_level >= 0:
+		if args.has("--zerolives"):
+			lives = 0
 		if args.has("--levelwin"):
 			_level_win()
 		if args.has("--levelbossintro"):
@@ -7395,6 +8252,10 @@ func _setup_shot_state(args: PackedStringArray) -> void:
 			_level_cannon_fail()
 		if args.has("--levellose"):
 			_level_fail("cannon" if level_type == "cannon" else "no_moves")
+	if args.has("--report"):
+		_debug_report_shot()
+	if args.has("--reportpicture"):
+		_debug_picture_report_shot()
 
 func _auto_shot() -> void:
 	await get_tree().process_frame

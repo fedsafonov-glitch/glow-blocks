@@ -119,8 +119,6 @@ const R_AUTH_OPEN := Rect2(140, 566, 440, 96)
 const R_AUTH_CANCEL := Rect2(220, 678, 280, 64)
 const R_ACCOUNT_LOGOUT := Rect2(200, 556, 320, 68)
 const R_ACCOUNT_REPO := Rect2(150, 788, 420, 56)
-const R_OVER_PRIMARY_LIFE := Rect2(160, 670, 400, 104)
-const R_OVER_SECONDARY_LIFE := Rect2(245, 796, 230, 72)
 const R_OVER_PRIMARY_FINAL := Rect2(160, 694, 400, 104)
 const R_OVER_SECONDARY_FINAL := Rect2(245, 816, 230, 72)
 const R_OVER_PRIMARY_LOSS := Rect2(160, 632, 400, 100)
@@ -3001,7 +2999,7 @@ func _open_level_lose_from_life() -> void:
 	tw.tween_property(self, "overlay_t", 1.0, 0.25).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 func _open_report() -> void:
-	if not game_over or (overlay_mode != "final" and overlay_mode != "level_lose"):
+	if not game_over or overlay_mode not in ["final", "level_lose", "life", "level_life"]:
 		return
 	if loss_report.is_empty():
 		loss_report = _build_loss_report(level_fail_reason if level_mode else "")
@@ -3016,7 +3014,7 @@ func _open_report() -> void:
 func _close_report() -> void:
 	if overlay_mode != "report":
 		return
-	overlay_mode = report_return_mode if report_return_mode in ["final", "level_lose"] else "final"
+	overlay_mode = report_return_mode if report_return_mode in ["final", "level_lose", "life", "level_life"] else "final"
 	overlay_t = 0.0
 	_sfx("pick")
 	var tw := create_tween()
@@ -3475,19 +3473,25 @@ func _on_press(pos: Vector2) -> void:
 		if not game_over or overlay_t < 0.8:
 			return
 		if overlay_mode == "life":
-			if R_OVER_PRIMARY_LIFE.has_point(pos):
+			if R_OVER_PRIMARY_LOSS.has_point(pos):
 				_sfx("pick")
 				_use_life()
-			elif R_OVER_SECONDARY_LIFE.has_point(pos):
+			elif R_OVER_SECONDARY_LOSS.has_point(pos):
 				_sfx("pick")
 				_open_final_overlay()
+			elif R_OVER_REPORT.has_point(pos):
+				_sfx("pick")
+				_open_report()
 		elif overlay_mode == "level_life":
-			if R_OVER_PRIMARY_LIFE.has_point(pos):
+			if R_OVER_PRIMARY_LOSS.has_point(pos):
 				_sfx("pick")
 				_use_level_life()
-			elif R_OVER_SECONDARY_LIFE.has_point(pos):
+			elif R_OVER_SECONDARY_LOSS.has_point(pos):
 				_sfx("pick")
 				_open_level_lose_from_life()
+			elif R_OVER_REPORT.has_point(pos):
+				_sfx("pick")
+				_open_report()
 		elif overlay_mode == "level_win":
 			if current_level >= LEVEL_COUNT - 1:
 				if R_OVER_PRIMARY_FINAL.has_point(pos):
@@ -4704,7 +4708,7 @@ func _process(delta: float) -> void:
 	elif screen == Screen.GAME and not transitioning:
 		if overlay_mode != "" and game_over:
 			if overlay_mode == "life" or overlay_mode == "level_life":
-				active = [["ove_primary", R_OVER_PRIMARY_LIFE], ["ove_secondary", R_OVER_SECONDARY_LIFE]]
+				active = [["ove_primary", R_OVER_PRIMARY_LOSS], ["ove_secondary", R_OVER_SECONDARY_LOSS], ["ove_report", R_OVER_REPORT]]
 			elif overlay_mode == "level_win":
 				active = [["ove_primary", R_OVER_PRIMARY_FINAL], ["ove_secondary", R_OVER_SECONDARY_FINAL]]
 			elif overlay_mode == "report":
@@ -6035,19 +6039,21 @@ func _draw_overlay() -> void:
 		panel_rect = Rect2(-330, -500, 660, 1000)
 	draw_style_box(sb, panel_rect)
 	if overlay_mode == "life":
-		_text_local(-190, _t("no_moves"), 44, C_CREAM, true, 8, a)
-		_text_local(-138, _t("use_life_q"), 24, _a(C_CREAM, 0.80), false, 0, a)
-		_text_local(-96, _t("score"), 18, _a(C_CREAM, 0.55), false, 0, a)
-		_text_local(-30, str(roundi(display_score)), 72, sk.accent, true, 10, a)
-		_text_local(14, _lives_text(lives), 18, _a(C_CREAM, 0.65), false, 0, a)
-		_draw_overlay_block_button(Rect2(-200, 40, 400, 104), "ove_primary", "green", _t("use_life"), 30, C_DARK, a, 0)
-		_draw_overlay_block_button(Rect2(-115, 166, 230, 72), "ove_secondary", "dark", _t("give_up"), 24, C_CREAM, a, 4)
+		_text_local(-238, _t("no_moves"), 44, C_CREAM, true, 8, a)
+		_text_local(-188, _t("use_life_q"), 24, _a(C_CREAM, 0.80), false, 0, a)
+		_text_local(-146, _t("score"), 18, _a(C_CREAM, 0.55), false, 0, a)
+		_text_local(-80, str(roundi(display_score)), 72, sk.accent, true, 10, a)
+		_text_local(-28, _lives_text(lives), 18, _a(C_CREAM, 0.65), false, 0, a)
+		_draw_overlay_block_button(Rect2(-200, 2, 400, 100), "ove_primary", "green", _t("use_life"), 30, C_DARK, a, 0)
+		_draw_overlay_block_button(Rect2(-115, 112, 230, 70), "ove_secondary", "dark", _t("give_up"), 24, C_CREAM, a, 4)
+		_draw_overlay_block_button(Rect2(-170, 194, 340, 64), "ove_report", "blue", _t("report_btn"), 21, C_CREAM, a, 4)
 	elif overlay_mode == "level_life":
-		_text_local(-190, _t("level") % (current_level + 1), 40, C_CREAM, true, 8, a)
-		_text_local(-132, _t("level_life_q"), 24, _a(C_CREAM, 0.80), false, 0, a)
-		_text_local(-72, _lives_text(lives), 20, _a(C_CREAM, 0.65), false, 0, a)
-		_draw_overlay_block_button(Rect2(-200, 40, 400, 104), "ove_primary", "green", _t("use_life"), 30, C_DARK, a, 0)
-		_draw_overlay_block_button(Rect2(-115, 166, 230, 72), "ove_secondary", "dark", _t("give_up"), 24, C_CREAM, a, 4)
+		_text_local(-238, _t("level") % (current_level + 1), 40, C_CREAM, true, 8, a)
+		_text_local(-188, _t("level_life_q"), 24, _a(C_CREAM, 0.80), false, 0, a)
+		_text_local(-132, _lives_text(lives), 20, _a(C_CREAM, 0.65), false, 0, a)
+		_draw_overlay_block_button(Rect2(-200, 2, 400, 100), "ove_primary", "green", _t("use_life"), 30, C_DARK, a, 0)
+		_draw_overlay_block_button(Rect2(-115, 112, 230, 70), "ove_secondary", "dark", _t("give_up"), 24, C_CREAM, a, 4)
+		_draw_overlay_block_button(Rect2(-170, 194, 340, 64), "ove_report", "blue", _t("report_btn"), 21, C_CREAM, a, 4)
 	elif overlay_mode == "report":
 		_draw_report(loss_report, a)
 	elif overlay_mode == "level_win" or overlay_mode == "level_lose":
@@ -7584,6 +7590,21 @@ func _test_loss_report() -> bool:
 	_close_report()
 	if overlay_mode != "final":
 		print("REPORTTEST FAIL: report back")
+		return false
+	var saved_report := loss_report.duplicate(true)
+	screen = Screen.GAME
+	transitioning = false
+	game_over = true
+	overlay_mode = "life"
+	overlay_t = 1.0
+	loss_report = saved_report
+	_on_press(R_OVER_REPORT.get_center())
+	if overlay_mode != "report" or report_return_mode != "life":
+		print("REPORTTEST FAIL: life report button")
+		return false
+	_close_report()
+	if overlay_mode != "life":
+		print("REPORTTEST FAIL: life report back")
 		return false
 
 	var picture_ok := false

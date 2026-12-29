@@ -100,9 +100,10 @@ const R_MENU_NEW := Rect2(190, 760, 340, 92)
 const R_LEVELS_BACK := Rect2(170, 1080, 380, 96)
 const R_SETTINGS_BACK := Rect2(170, 930, 380, 96)
 const R_SETTINGS_MENU := Rect2(170, 1050, 380, 96)
-const R_TAB_AUDIO := Rect2(70, 184, 180, 64)
-const R_TAB_SKINS := Rect2(270, 184, 180, 64)
-const R_TAB_ACCOUNT := Rect2(470, 184, 180, 64)
+const R_TAB_AUDIO := Rect2(50, 184, 140, 64)
+const R_TAB_SKINS := Rect2(210, 184, 140, 64)
+const R_TAB_ACCOUNT := Rect2(370, 184, 140, 64)
+const R_TAB_DEALER := Rect2(530, 184, 140, 64)
 const R_SKIN_LEFT := Rect2(96, 486, 76, 110)
 const R_SKIN_RIGHT := Rect2(548, 486, 76, 110)
 const R_VIBRATION := Rect2(540, 738, 100, 56)
@@ -119,6 +120,12 @@ const R_AUTH_OPEN := Rect2(140, 566, 440, 96)
 const R_AUTH_CANCEL := Rect2(220, 678, 280, 64)
 const R_ACCOUNT_LOGOUT := Rect2(200, 556, 320, 68)
 const R_ACCOUNT_REPO := Rect2(150, 788, 420, 56)
+const R_DEALER_CLASSIC := Rect2(95, 390, 530, 150)
+const R_DEALER_OLD := Rect2(95, 560, 530, 150)
+const R_DEALER_INFO_CLASSIC := Rect2(566, 441, 48, 48)
+const R_DEALER_INFO_OLD := Rect2(566, 611, 48, 48)
+const R_DEALER_INFO_PANEL := Rect2(50, 220, 620, 790)
+const R_DEALER_INFO_CLOSE := Rect2(220, 910, 280, 64)
 const R_OVER_PRIMARY_FINAL := Rect2(160, 694, 400, 104)
 const R_OVER_SECONDARY_FINAL := Rect2(245, 816, 230, 72)
 const R_OVER_PRIMARY_LOSS := Rect2(160, 632, 400, 100)
@@ -147,6 +154,20 @@ const LOCALE_TEXT := {
 		"tab_audio": "SOUND",
 		"tab_skins": "BLOCKS",
 		"tab_account": "ACCOUNT",
+		"tab_dealer": "DEALER",
+		"dealer_title": "DEALER MODE",
+		"dealer_hint": "How the dealer chooses pieces",
+		"dealer_classic": "CLASSIC",
+		"dealer_classic_short": "Smart: combos, gaps and a score ramp",
+		"dealer_old": "OLD DEALER",
+		"dealer_old_short": "Original honest dealer, no hints",
+		"dealer_scope_1": "Takes effect from the next hand.",
+		"dealer_scope_2": "Tasks always use the original dealer.",
+		"close": "CLOSE",
+		"dealer_info_classic_title": "CLASSIC DEALER",
+		"dealer_info_classic": "The smart dealer looks at the board and tries\nto give a piece that clears 2–4 lines or fills\na gap. In the easy phase it also looks 1–2\nmoves ahead.\n\nUp to 1000 points help is always on.\n1000–1500 — it fades, 1500–2000 — rarer.\nFrom 2000 to 3000 the old dealer returns,\nafter 3000 — always the old dealer.\n\nEvery hand is honest: it always has at least\none solvable placement order.",
+		"dealer_info_old_title": "OLD DEALER",
+		"dealer_info_old": "Original honest dealer: pieces are chosen\nwith the usual weights, without hints for\ncombos or gaps.\n\nEvery hand is still solvable, but difficulty\ndoes not depend on the score. This is how the\ngame worked before the smart dealer.\n\nTasks always use this mode.",
 		"best": "BEST %d",
 		"music": "MUSIC",
 		"track": "TRACK",
@@ -304,6 +325,20 @@ const LOCALE_TEXT := {
 		"tab_audio": "ЗВУК",
 		"tab_skins": "БЛОКИ",
 		"tab_account": "АККАУНТ",
+		"tab_dealer": "ДИЛЕР",
+		"dealer_title": "РЕЖИМ ДИЛЕРА",
+		"dealer_hint": "Как дилер подбирает фигуры",
+		"dealer_classic": "КЛАССИЧЕСКИЙ",
+		"dealer_classic_short": "Умный: комбо, выемки и рост сложности",
+		"dealer_old": "СТАРЫЙ ДИЛЕР",
+		"dealer_old_short": "Оригинальный честный дилер без подсказок",
+		"dealer_scope_1": "Применится к следующей тройке.",
+		"dealer_scope_2": "В заданиях всегда работает старый дилер.",
+		"close": "ЗАКРЫТЬ",
+		"dealer_info_classic_title": "КЛАССИЧЕСКИЙ ДИЛЕР",
+		"dealer_info_classic": "Умный дилер смотрит на поле и старается\nдать фигуру, которая собирает 2–4 линии\nили закрывает выемку. В лёгкой фазе\nон заглядывает на 1–2 хода вперёд.\n\nДо 1000 очков помощь действует всегда.\n1000–1500 — слабеет, 1500–2000 — реже.\nС 2000 до 3000 возвращается старый дилер,\nпосле 3000 — всегда старый.\n\nКаждая тройка честная: в ней есть хотя бы\nодин решаемый порядок постановки.",
+		"dealer_info_old_title": "СТАРЫЙ ДИЛЕР",
+		"dealer_info_old": "Оригинальный честный дилер: фигуры\nвыбираются по обычным весам, без\nподсказок под комбо и выемки.\n\nКаждая тройка так же решаема, но\nсложность не зависит от счёта. Так игра\nработала до добавления умного дилера.\n\nЗадания всегда используют этот режим.",
 		"best": "РЕКОРД %d",
 		"music": "МУЗЫКА",
 		"track": "ТРЕК",
@@ -568,6 +603,8 @@ var music_track_index: int = 0
 var _saved_music_id: String = ""
 var _saved_skin_id: String = ""
 var settings_tab: int = 0
+var dealer_mode: String = "classic"
+var dealer_info_mode: String = ""
 var api_base: String = API_BASE_DEFAULT
 var auth_token: String = ""
 var auth_provider: String = ""
@@ -724,7 +761,7 @@ func _ready() -> void:
 	_track_sb = StyleBoxFlat.new()
 	_track_sb.bg_color = Color(0.14, 0.05, 0.03, 0.65)
 	_track_sb.set_corner_radius_all(10)
-	for k in ["play", "new_game", "tasks", "settings", "back", "settings_menu", "levels_back", "level_back", "gear", "undo", "reroll", "skin_l", "skin_r", "vibrate", "ove_primary", "ove_secondary", "ove_report", "ove_report_back", "tab_audio", "tab_skins", "tab_account", "music_prev", "music_next", "music_custom", "narrator", "skin_upload", "auth_google", "auth_github", "auth_open", "auth_cancel", "account_logout", "account_repo", "update_primary", "update_secondary", "update_cancel", "update_reminder"]:
+	for k in ["play", "new_game", "tasks", "settings", "back", "settings_menu", "levels_back", "level_back", "gear", "undo", "reroll", "skin_l", "skin_r", "vibrate", "ove_primary", "ove_secondary", "ove_report", "ove_report_back", "tab_audio", "tab_skins", "tab_account", "tab_dealer", "music_prev", "music_next", "music_custom", "narrator", "skin_upload", "auth_google", "auth_github", "auth_open", "auth_cancel", "account_logout", "account_repo", "dealer_classic", "dealer_old", "dealer_info_classic", "dealer_info_old", "dealer_info_close", "update_primary", "update_secondary", "update_cancel", "update_reminder"]:
 		hover_anim[k] = 0.0
 	for i in LEVEL_COUNT:
 		hover_anim["level_%d" % i] = 0.0
@@ -1090,6 +1127,9 @@ func _load_progress() -> void:
 		voice_enabled = bool(cfg.get_value("audio", "voice", true))
 		skin_index = clampi(int(cfg.get_value("game", "skin", 0)), 0, SKINS.size() - 1)
 		vibration = bool(cfg.get_value("game", "vibration", true))
+		dealer_mode = str(cfg.get_value("game", "dealer_mode", "classic"))
+		if dealer_mode != "classic" and dealer_mode != "old":
+			dealer_mode = "classic"
 		_saved_skin_id = str(cfg.get_value("game", "skin_id", ""))
 		_saved_music_id = str(cfg.get_value("audio", "track_id", ""))
 		auth_token = str(cfg.get_value("account", "token", ""))
@@ -1118,6 +1158,7 @@ func _save_progress() -> void:
 	cfg.set_value("game", "skin", skin_index)
 	cfg.set_value("game", "skin_id", str(SKINS[skin_index].id) if skin_index >= 0 and skin_index < SKINS.size() else "amber")
 	cfg.set_value("game", "vibration", vibration)
+	cfg.set_value("game", "dealer_mode", dealer_mode)
 	cfg.set_value("audio", "music", music_volume)
 	cfg.set_value("audio", "sfx", sfx_volume)
 	cfg.set_value("audio", "voice", voice_enabled)
@@ -1836,6 +1877,11 @@ func _setup_level(index: int) -> void:
 			})
 		level_picture_strict = not level_picture_deck.is_empty()
 
+func _deal_free_hand() -> Array:
+	if dealer_mode == "old":
+		return dealer.generate_wave(board)
+	return dealer.generate_wave_adaptive(board, score)
+
 func _new_hand() -> void:
 	if level_mode and level_type == "picture" and level_picture_strict:
 		hand.clear()
@@ -1854,6 +1900,8 @@ func _new_hand() -> void:
 		for i in hand.size():
 			hand[i] = hand[i].duplicate()
 			hand[i].ci = level_picture_fill
+	elif not level_mode:
+		hand = _deal_free_hand()
 	else:
 		hand = dealer.generate_wave(board)
 	hand_used = [false, false, false]
@@ -1880,7 +1928,7 @@ func _demo_board() -> void:
 				var ci: int = y * 8 + x
 				board |= 1 << ci
 				colors[ci] = (x + y * 2) % COLOR_COUNT
-	hand = dealer.generate_wave(board)
+	hand = _deal_free_hand()
 	hand_used = [false, false, false]
 	wave_t = 1.0
 
@@ -2870,7 +2918,10 @@ func _try_reroll() -> void:
 	reroll_old_hand = hand.duplicate()
 	reroll_old_used = hand_used.duplicate()
 	wave_t = 1.0
-	hand = dealer.generate_wave(board)
+	if level_mode:
+		hand = dealer.generate_wave(board)
+	else:
+		hand = _deal_free_hand()
 	hand_used = [false, false, false]
 	reroll_left -= 1
 	undo_history.clear()
@@ -3311,11 +3362,13 @@ func _level_start_pressed(index: int) -> void:
 func _open_settings() -> void:
 	_sfx("pick")
 	settings_return = screen
+	dealer_info_mode = ""
 	_save_progress()
 	_transition_to(Screen.SETTINGS)
 
 func _close_settings() -> void:
 	_sfx("pick")
+	dealer_info_mode = ""
 	if auth_login_active:
 		_auth_cancel_login()
 	_save_progress()
@@ -3402,6 +3455,11 @@ func _on_press(pos: Vector2) -> void:
 				return
 		return
 	if screen == Screen.SETTINGS:
+		if dealer_info_mode != "":
+			if R_DEALER_INFO_CLOSE.has_point(pos) or not R_DEALER_INFO_PANEL.has_point(pos):
+				dealer_info_mode = ""
+				_sfx("pick")
+			return
 		if R_SETTINGS_BACK.has_point(pos):
 			_close_settings()
 		elif R_SETTINGS_MENU.has_point(pos):
@@ -3416,6 +3474,9 @@ func _on_press(pos: Vector2) -> void:
 			settings_tab = 2
 			_sfx("pick")
 			_account_open_tab()
+		elif R_TAB_DEALER.has_point(pos):
+			settings_tab = 3
+			_sfx("pick")
 		elif settings_tab == 0:
 			if R_MUSIC_PREV.has_point(pos):
 				_cycle_music_track(-1)
@@ -3444,7 +3505,7 @@ func _on_press(pos: Vector2) -> void:
 			elif R_SKIN_UPLOAD.has_point(pos):
 				_sfx("pick")
 				_pick_skin_file()
-		else:
+		elif settings_tab == 2:
 			if auth_login_active:
 				if R_AUTH_OPEN.has_point(pos):
 					_sfx("pick")
@@ -3466,6 +3527,17 @@ func _on_press(pos: Vector2) -> void:
 			if R_ACCOUNT_REPO.has_point(pos):
 				_sfx("pick")
 				_open_repo()
+		else:
+			if R_DEALER_INFO_CLASSIC.has_point(pos):
+				dealer_info_mode = "classic"
+				_sfx("pick")
+			elif R_DEALER_INFO_OLD.has_point(pos):
+				dealer_info_mode = "old"
+				_sfx("pick")
+			elif R_DEALER_CLASSIC.has_point(pos):
+				_set_dealer_mode("classic")
+			elif R_DEALER_OLD.has_point(pos):
+				_set_dealer_mode("old")
 		return
 	if level_mode and (level_ending or level_boss_intro_active):
 		return
@@ -3615,6 +3687,15 @@ func _toggle_narrator() -> void:
 	voice_enabled = not voice_enabled
 	if not voice_enabled and voice_player:
 		voice_player.stop()
+	_sfx("pick")
+	_save_progress()
+
+func _set_dealer_mode(mode: String) -> void:
+	if mode != "classic" and mode != "old":
+		return
+	if dealer_mode == mode:
+		return
+	dealer_mode = mode
 	_sfx("pick")
 	_save_progress()
 
@@ -4696,6 +4777,7 @@ func _process(delta: float) -> void:
 		active = [
 			["back", R_SETTINGS_BACK], ["settings_menu", R_SETTINGS_MENU],
 			["tab_audio", R_TAB_AUDIO], ["tab_skins", R_TAB_SKINS], ["tab_account", R_TAB_ACCOUNT],
+			["tab_dealer", R_TAB_DEALER],
 			["music_prev", R_MUSIC_PREV], ["music_next", R_MUSIC_NEXT],
 			["music_custom", R_MUSIC_CUSTOM], ["narrator", R_NARRATOR],
 			["vibrate", R_VIBRATION], ["skin_l", R_SKIN_LEFT],
@@ -4704,6 +4786,9 @@ func _process(delta: float) -> void:
 			["auth_open", R_AUTH_OPEN], ["auth_cancel", R_AUTH_CANCEL],
 			["account_logout", R_ACCOUNT_LOGOUT],
 			["account_repo", R_ACCOUNT_REPO],
+			["dealer_classic", R_DEALER_CLASSIC], ["dealer_old", R_DEALER_OLD],
+			["dealer_info_classic", R_DEALER_INFO_CLASSIC], ["dealer_info_old", R_DEALER_INFO_OLD],
+			["dealer_info_close", R_DEALER_INFO_CLOSE],
 		]
 	elif screen == Screen.GAME and not transitioning:
 		if overlay_mode != "" and game_over:
@@ -6106,22 +6191,27 @@ func _draw_overlay() -> void:
 func _draw_settings() -> void:
 	_draw_winter_weather(0.5)
 	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 148, _t("settings"), 54, C_CREAM, true, 10)
-	_draw_pill(R_TAB_AUDIO, _t("tab_audio"), settings_tab == 0, "tab_audio", 24)
-	_draw_pill(R_TAB_SKINS, _t("tab_skins"), settings_tab == 1, "tab_skins", 24)
-	_draw_pill(R_TAB_ACCOUNT, _t("tab_account"), settings_tab == 2, "tab_account", 24)
+	_draw_pill(R_TAB_AUDIO, _t("tab_audio"), settings_tab == 0, "tab_audio", 20)
+	_draw_pill(R_TAB_SKINS, _t("tab_skins"), settings_tab == 1, "tab_skins", 20)
+	_draw_pill(R_TAB_ACCOUNT, _t("tab_account"), settings_tab == 2, "tab_account", 20)
+	_draw_pill(R_TAB_DEALER, _t("tab_dealer"), settings_tab == 3, "tab_dealer", 20)
 	draw_style_box(_panel_sb, Rect2(60, 270, 600, 610))
 	if settings_tab == 0:
 		_draw_settings_audio()
 	elif settings_tab == 1:
 		_draw_settings_skins()
-	else:
+	elif settings_tab == 2:
 		_draw_settings_account()
+	else:
+		_draw_settings_dealer()
 	_draw_block_button(R_SETTINGS_BACK, "back", "orange", _t("back"), 32, C_CREAM, 1.0, 4)
 	_draw_block_button(R_SETTINGS_MENU, "settings_menu", "red", _t("main_menu"), 28, C_CREAM, 1.0, 4)
 	if _notice_t > 0.0:
 		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 1216, _notice_text, 20, SKINS[skin_index].accent, true, 4)
 	else:
 		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 1216, _t("settings_saved"), 18, _a(C_CREAM, 0.4), false, 0)
+	if dealer_info_mode != "":
+		_draw_dealer_info_modal()
 
 func _draw_settings_audio() -> void:
 	_text(HORIZONTAL_ALIGNMENT_LEFT, 100, -1, 326, _t("music"), 26, C_CREAM, true, 0)
@@ -6205,6 +6295,68 @@ func _draw_settings_account() -> void:
 		else:
 			_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 676, _t("account_optional"), 18, _a(C_CREAM, 0.45), false, 0)
 	_draw_repo_link()
+
+func _draw_settings_dealer() -> void:
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 330, _t("dealer_title"), 22, _a(C_CREAM, 0.65), false, 0)
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 366, _t("dealer_hint"), 18, _a(C_CREAM, 0.4), false, 0)
+	_draw_dealer_option(R_DEALER_CLASSIC, "dealer_classic", _t("dealer_classic"), _t("dealer_classic_short"), dealer_mode == "classic")
+	_draw_dealer_option(R_DEALER_OLD, "dealer_old", _t("dealer_old"), _t("dealer_old_short"), dealer_mode == "old")
+	_draw_dealer_info_icon(R_DEALER_INFO_CLASSIC, "dealer_info_classic")
+	_draw_dealer_info_icon(R_DEALER_INFO_OLD, "dealer_info_old")
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 752, _t("dealer_scope_1"), 16, _a(C_CREAM, 0.42), false, 0)
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 778, _t("dealer_scope_2"), 16, _a(C_CREAM, 0.42), false, 0)
+
+func _draw_dealer_option(rect: Rect2, key: String, title: String, subtitle: String, selected: bool) -> void:
+	var sk: Dictionary = SKINS[skin_index]
+	var h := float(hover_anim.get(key, 0.0))
+	var bg := Color(0.10, 0.035, 0.025, 0.55).lerp(Color(sk.accent.r, sk.accent.g, sk.accent.b, 0.14), 0.18 + 0.16 * h)
+	if selected:
+		bg = Color(sk.accent.r * 0.25 + 0.06, sk.accent.g * 0.25 + 0.02, sk.accent.b * 0.25 + 0.01, 0.88)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.set_corner_radius_all(24)
+	sb.border_color = sk.accent if selected else Color(1, 1, 1, 0.12 + 0.12 * h)
+	sb.set_border_width_all(3 if selected else 2)
+	sb.shadow_color = Color(0, 0, 0, 0.18)
+	sb.shadow_size = 8
+	sb.shadow_offset = Vector2(0, 4)
+	draw_style_box(sb, rect)
+	var cy := rect.position.y + rect.size.y * 0.5
+	var rc := Vector2(rect.position.x + 42.0, cy)
+	draw_circle(rc + Vector2(0, 2), 20.0, Color(0, 0, 0, 0.25))
+	draw_circle(rc, 18.0, Color(0.10, 0.03, 0.02, 0.55))
+	draw_arc(rc, 16.0, 0.0, TAU, 32, Color(1, 1, 1, 0.32), 3.0, true)
+	if selected:
+		draw_circle(rc, 9.0, sk.accent)
+		draw_circle(rc + Vector2(-2, -2), 3.0, Color(1, 1, 1, 0.55))
+	var tx := rect.position.x + 78.0
+	var tw := rect.size.x - 150.0
+	_text(HORIZONTAL_ALIGNMENT_LEFT, tx, tw, cy - 13.0, title, 27, C_CREAM, true, 4)
+	_text(HORIZONTAL_ALIGNMENT_LEFT, tx, tw, cy + 24.0, subtitle, 16, _a(C_CREAM, 0.62), false, 0)
+
+func _draw_dealer_info_icon(rect: Rect2, key: String) -> void:
+	var sk: Dictionary = SKINS[skin_index]
+	var h := float(hover_anim.get(key, 0.0))
+	var c := rect.get_center()
+	var r := 21.0 * (1.0 + 0.08 * h)
+	draw_circle(c + Vector2(0, 3), r + 2.0, Color(0, 0, 0, 0.25))
+	draw_circle(c, r, Color(0.10, 0.03, 0.02, 0.78).lerp(Color(sk.accent.r, sk.accent.g, sk.accent.b, 0.55), 0.25 + 0.25 * h))
+	draw_arc(c, r, 0.0, TAU, 32, Color(1, 1, 1, 0.34), 2.0, true)
+	_text(HORIZONTAL_ALIGNMENT_CENTER, rect.position.x, rect.size.x, c.y + 9.0, "i", 25, C_CREAM, true, 0)
+
+func _draw_dealer_info_modal() -> void:
+	draw_rect(Rect2(0, 0, W, H), Color(0, 0, 0, 0.62))
+	draw_style_box(_panel_sb, R_DEALER_INFO_PANEL)
+	var title_key := "dealer_info_classic_title" if dealer_info_mode == "classic" else "dealer_info_old_title"
+	var body_key := "dealer_info_classic" if dealer_info_mode == "classic" else "dealer_info_old"
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 300, _t(title_key), 30, SKINS[skin_index].accent, true, 6)
+	var lines: PackedStringArray = _t(body_key).split("\n")
+	var y := 360.0
+	for line in lines:
+		if line != "":
+			_text(HORIZONTAL_ALIGNMENT_LEFT, 110, 500, y, line, 18, _a(C_CREAM, 0.9), false, 0)
+		y += 27.0
+	_draw_block_button(R_DEALER_INFO_CLOSE, "dealer_info_close", "orange", _t("close"), 26, C_CREAM, 1.0, 4)
 
 func _draw_provider_button(provider: String, rect: Rect2, label: String, key: String) -> void:
 	var h := float(hover_anim.get(key, 0.0))
@@ -7380,6 +7532,20 @@ func _run_selftest() -> void:
 			fails += 1
 		if not (d.can_place(h[0], b) or d.can_place(h[1], b) or d.can_place(h[2], b)):
 			fails += 1
+		var hc: Array = d.generate_wave_combo(b)
+		if hc.size() != 3:
+			fails += 1
+		elif not d.wave_solvable(b, hc):
+			fails += 1
+		elif not (d.can_place(hc[0], b) or d.can_place(hc[1], b) or d.can_place(hc[2], b)):
+			fails += 1
+		var ha: Array = d.generate_wave_adaptive(b, 500)
+		if ha.size() != 3:
+			fails += 1
+		elif not d.wave_solvable(b, ha):
+			fails += 1
+		elif not (d.can_place(ha[0], b) or d.can_place(ha[1], b) or d.can_place(ha[2], b)):
+			fails += 1
 	print("SELFTEST waves=%d fails=%d shapes=%d" % [waves, fails, d.shapes.size()])
 	get_tree().quit(1 if fails > 0 else 0)
 
@@ -7860,6 +8026,28 @@ func _test_settings() -> bool:
 	_on_press(R_TAB_ACCOUNT.get_center())
 	if settings_tab != 2:
 		return false
+	_on_press(R_TAB_DEALER.get_center())
+	if settings_tab != 3:
+		return false
+	var before_mode := dealer_mode
+	_on_press(R_DEALER_OLD.get_center())
+	if dealer_mode == before_mode:
+		return false
+	_on_press(R_DEALER_CLASSIC.get_center())
+	if dealer_mode != before_mode:
+		return false
+	_on_press(R_DEALER_INFO_CLASSIC.get_center())
+	if dealer_info_mode != "classic":
+		return false
+	_on_press(R_DEALER_INFO_CLOSE.get_center())
+	if dealer_info_mode != "":
+		return false
+	_on_press(R_DEALER_INFO_OLD.get_center())
+	if dealer_info_mode != "old":
+		return false
+	_on_press(R_DEALER_INFO_CLOSE.get_center())
+	if dealer_info_mode != "":
+		return false
 	_on_press(R_TAB_AUDIO.get_center())
 	return settings_tab == 0
 
@@ -8081,7 +8269,15 @@ func _setup_shot_state(args: PackedStringArray) -> void:
 			if skin_img != null:
 				_install_custom_skin(skin_img, 256, true, false)
 		elif a.begins_with("--tab="):
-			settings_tab = clampi(int(a.substr(6)), 0, 2)
+			settings_tab = clampi(int(a.substr(6)), 0, 3)
+		elif a.begins_with("--dealermode="):
+			var mode_value := a.substr(13)
+			if mode_value == "classic" or mode_value == "old":
+				dealer_mode = mode_value
+		elif a.begins_with("--dealerinfo="):
+			var info_value := a.substr(13)
+			if info_value == "classic" or info_value == "old":
+				dealer_info_mode = info_value
 		elif a.begins_with("--authproviders="):
 			auth_providers = Array(a.substr(16).split(",", false))
 			auth_providers_loaded = true

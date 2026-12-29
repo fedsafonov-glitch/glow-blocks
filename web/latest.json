@@ -1,10 +1,10 @@
 {
-  "version": "3.12.1",
-  "version_code": 21,
+  "version": "3.13.0",
+  "version_code": 22,
   "apk_url": "https://109-248-161-218.sslip.io:8443/glow-blocks/downloads/GlowBlocks.apk",
-  "size": 55311028,
-  "sha256": "80711607208a9e11078b96342c3e8579b2b1fb2ca26fe4a19e3924b590ac5975",
+  "size": 55323316,
+  "sha256": "62f9193bd46cb3abc0b6e85da41c53417446e6dd3dccc1520211294219640fa8",
   "windows_url": "https://109-248-161-218.sslip.io:8443/glow-blocks/downloads/GlowBlocks.exe",
-  "windows_size": 107998776,
-  "windows_sha256": "c0530b1726894aa975183b6e194545a705449e56b3740f2b25b39803b2e168f8"
+  "windows_size": 108014376,
+  "windows_sha256": "b44f9ed726513f1dc0b017c84a328c98a1bb2e7463f2a8b822e2aadb0dcb1bbc"
 }

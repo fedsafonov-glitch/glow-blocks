@@ -5,14 +5,21 @@ const LevelsData := preload("res://scripts/levels.gd")
 
 enum Screen { MENU, GAME, SETTINGS, LEVELS }
 
-const W := 720.0
-const H := 1280.0
-const BOARD_CELL := 66.0
-const BOARD_ORIGIN := Vector2(96, 250)
-const TRAY_CELL := 66.0
-const TRAY_SLOT_WIDTH := 198.0
-const TRAY_MAX_HEIGHT := 240.0
-const TRAY_Y := 1014.0
+var W := 720.0
+var H := 1280.0
+const BASE_BOARD_CELL := 66.0
+const BASE_BOARD_ORIGIN := Vector2(96, 250)
+const BASE_TRAY_CELL := 66.0
+const BASE_TRAY_SLOT_WIDTH := 198.0
+const BASE_TRAY_MAX_HEIGHT := 240.0
+const BASE_TRAY_Y := 1014.0
+var BOARD_CELL := BASE_BOARD_CELL
+var BOARD_ORIGIN := BASE_BOARD_ORIGIN
+var TRAY_CELL := BASE_TRAY_CELL
+var TRAY_SLOT_WIDTH := BASE_TRAY_SLOT_WIDTH
+var TRAY_MAX_HEIGHT := BASE_TRAY_MAX_HEIGHT
+var TRAY_Y := BASE_TRAY_Y
+var SLOT_Y: Array[float] = [BASE_TRAY_Y, BASE_TRAY_Y, BASE_TRAY_Y]
 const DRAG_CLEARANCE := 70.0
 var SLOT_X: Array[float] = [120.0, 360.0, 600.0]
 const MAX_LIVES := 2
@@ -38,10 +45,10 @@ const GEM_EMERALD := 0
 const GEM_RUBY := 1
 const GEM_DIAMOND := 2
 const GEM_GOLD := 3
-const LEVEL_GRID_COLS := 6
-const LEVEL_GRID_ORIGIN := Vector2(57, 238)
-const LEVEL_TILE_SIZE := Vector2(96, 130)
-const LEVEL_TILE_STEP := Vector2(102, 138)
+var LEVEL_GRID_COLS := 6
+var LEVEL_GRID_ORIGIN := Vector2(57, 238)
+var LEVEL_TILE_SIZE := Vector2(96, 130)
+var LEVEL_TILE_STEP := Vector2(102, 138)
 const BOSS_INTRO_DURATION := 2.3
 const MONSTER_EVENT_DURATION := 4.8
 const MONSTER_RISE_START := 0.30
@@ -93,48 +100,48 @@ var R_REROLL := Rect2(648, 830, 56, 56)
 var R_LEVEL_BACK := Rect2(24, 10, 76, 76)
 var R_LEVEL_UNDO := Rect2(24, 830, 60, 60)
 var R_UPDATE_REMINDER := Rect2(8, 470, 46, 176)
-const R_MENU_PLAY := Rect2(160, 610, 400, 120)
-const R_MENU_TASKS := Rect2(190, 760, 340, 92)
-const R_MENU_SETTINGS := Rect2(190, 878, 340, 92)
-const R_MENU_NEW := Rect2(190, 760, 340, 92)
-const R_LEVELS_BACK := Rect2(170, 1080, 380, 96)
-const R_SETTINGS_BACK := Rect2(170, 930, 380, 96)
-const R_SETTINGS_MENU := Rect2(170, 1050, 380, 96)
-const R_TAB_AUDIO := Rect2(50, 184, 140, 64)
-const R_TAB_SKINS := Rect2(210, 184, 140, 64)
-const R_TAB_ACCOUNT := Rect2(370, 184, 140, 64)
-const R_TAB_DEALER := Rect2(530, 184, 140, 64)
-const R_SKIN_LEFT := Rect2(96, 486, 76, 110)
-const R_SKIN_RIGHT := Rect2(548, 486, 76, 110)
-const R_VIBRATION := Rect2(540, 738, 100, 56)
-const R_NARRATOR := Rect2(540, 654, 100, 56)
-const R_MUSIC_TRACK := Rect2(100, 344, 520, 18)
-const R_SFX_TRACK := Rect2(100, 624, 520, 18)
-const R_MUSIC_PREV := Rect2(100, 408, 64, 64)
-const R_MUSIC_NEXT := Rect2(556, 408, 64, 64)
-const R_MUSIC_CUSTOM := Rect2(210, 486, 300, 58)
-const R_SKIN_UPLOAD := Rect2(190, 676, 340, 64)
-const R_AUTH_GOOGLE := Rect2(140, 432, 440, 96)
-const R_AUTH_GITHUB := Rect2(140, 544, 440, 96)
-const R_AUTH_OPEN := Rect2(140, 566, 440, 96)
-const R_AUTH_CANCEL := Rect2(220, 678, 280, 64)
-const R_ACCOUNT_LOGOUT := Rect2(200, 556, 320, 68)
-const R_ACCOUNT_REPO := Rect2(150, 788, 420, 56)
-const R_DEALER_CLASSIC := Rect2(95, 390, 530, 150)
-const R_DEALER_OLD := Rect2(95, 560, 530, 150)
-const R_DEALER_INFO_CLASSIC := Rect2(566, 441, 48, 48)
-const R_DEALER_INFO_OLD := Rect2(566, 611, 48, 48)
-const R_DEALER_INFO_PANEL := Rect2(50, 220, 620, 790)
-const R_DEALER_INFO_CLOSE := Rect2(220, 910, 280, 64)
-const R_OVER_PRIMARY_FINAL := Rect2(160, 694, 400, 104)
-const R_OVER_SECONDARY_FINAL := Rect2(245, 816, 230, 72)
-const R_OVER_PRIMARY_LOSS := Rect2(160, 632, 400, 100)
-const R_OVER_SECONDARY_LOSS := Rect2(245, 742, 230, 70)
-const R_OVER_REPORT := Rect2(190, 824, 340, 64)
-const R_OVER_REPORT_BACK := Rect2(190, 1022, 340, 76)
-const R_UPDATE_PRIMARY := Rect2(160, 660, 400, 100)
-const R_UPDATE_SECONDARY := Rect2(180, 790, 360, 72)
-const R_UPDATE_CANCEL := Rect2(220, 760, 280, 72)
+var R_MENU_PLAY := Rect2(160, 610, 400, 120)
+var R_MENU_TASKS := Rect2(190, 760, 340, 92)
+var R_MENU_SETTINGS := Rect2(190, 878, 340, 92)
+var R_MENU_NEW := Rect2(190, 760, 340, 92)
+var R_LEVELS_BACK := Rect2(170, 1080, 380, 96)
+var R_SETTINGS_BACK := Rect2(170, 930, 380, 96)
+var R_SETTINGS_MENU := Rect2(170, 1050, 380, 96)
+var R_TAB_AUDIO := Rect2(50, 184, 140, 64)
+var R_TAB_SKINS := Rect2(210, 184, 140, 64)
+var R_TAB_ACCOUNT := Rect2(370, 184, 140, 64)
+var R_TAB_DEALER := Rect2(530, 184, 140, 64)
+var R_SKIN_LEFT := Rect2(96, 486, 76, 110)
+var R_SKIN_RIGHT := Rect2(548, 486, 76, 110)
+var R_VIBRATION := Rect2(540, 738, 100, 56)
+var R_NARRATOR := Rect2(540, 654, 100, 56)
+var R_MUSIC_TRACK := Rect2(100, 344, 520, 18)
+var R_SFX_TRACK := Rect2(100, 624, 520, 18)
+var R_MUSIC_PREV := Rect2(100, 408, 64, 64)
+var R_MUSIC_NEXT := Rect2(556, 408, 64, 64)
+var R_MUSIC_CUSTOM := Rect2(210, 486, 300, 58)
+var R_SKIN_UPLOAD := Rect2(190, 676, 340, 64)
+var R_AUTH_GOOGLE := Rect2(140, 432, 440, 96)
+var R_AUTH_GITHUB := Rect2(140, 544, 440, 96)
+var R_AUTH_OPEN := Rect2(140, 566, 440, 96)
+var R_AUTH_CANCEL := Rect2(220, 678, 280, 64)
+var R_ACCOUNT_LOGOUT := Rect2(200, 556, 320, 68)
+var R_ACCOUNT_REPO := Rect2(150, 788, 420, 56)
+var R_DEALER_CLASSIC := Rect2(95, 390, 530, 150)
+var R_DEALER_OLD := Rect2(95, 560, 530, 150)
+var R_DEALER_INFO_CLASSIC := Rect2(566, 441, 48, 48)
+var R_DEALER_INFO_OLD := Rect2(566, 611, 48, 48)
+var R_DEALER_INFO_PANEL := Rect2(50, 220, 620, 790)
+var R_DEALER_INFO_CLOSE := Rect2(220, 910, 280, 64)
+var R_OVER_PRIMARY_FINAL := Rect2(160, 694, 400, 104)
+var R_OVER_SECONDARY_FINAL := Rect2(245, 816, 230, 72)
+var R_OVER_PRIMARY_LOSS := Rect2(160, 632, 400, 100)
+var R_OVER_SECONDARY_LOSS := Rect2(245, 742, 230, 70)
+var R_OVER_REPORT := Rect2(190, 824, 340, 64)
+var R_OVER_REPORT_BACK := Rect2(190, 1022, 340, 76)
+var R_UPDATE_PRIMARY := Rect2(160, 660, 400, 100)
+var R_UPDATE_SECONDARY := Rect2(180, 790, 360, 72)
+var R_UPDATE_CANCEL := Rect2(220, 760, 280, 72)
 const MOVE_LOG_LIMIT := 64
 
 const C_CREAM := Color(1.0, 0.96, 0.86)
@@ -702,10 +709,33 @@ var _no_persist: bool = false
 var _touch_index: int = -1
 var _force_mobile_layout: bool = false
 var _layout_scale: float = 1.0
+var _layout_mode: String = "phone"
 var _visible_stage_rect: Rect2 = Rect2(0, 0, W, H)
 var _tray_hit_grow: float = 14.0
 var _best_icon_center: Vector2 = Vector2(43, 47)
 var _best_text_x: float = 74.0
+var _menu_logo_center: Vector2 = Vector2(360, 208)
+var _menu_logo_size: Vector2 = Vector2(600, 396)
+var _menu_center_x: float = 360.0
+var _score_center: Vector2 = Vector2(360, 152)
+var _score_font: int = 80
+var _score_diamond: float = 176.0
+var _callout_center: Vector2 = Vector2(360, 878)
+var _hearts_x: float = 312.0
+var _notice_y: float = 1216.0
+var _level_ui_left: float = 0.0
+var _level_ui_w: float = 720.0
+var _level_hud_dy: float = 0.0
+var _level_title_y: float = 58.0
+var _levels_title_y: float = 148.0
+var _levels_progress_y: float = 196.0
+var _settings_title_y: float = 148.0
+var _settings_notice_y: float = 1216.0
+var _settings_content_dx: float = 0.0
+var _settings_content_dy: float = 0.0
+var _settings_panel_rect: Rect2 = Rect2(60, 270, 600, 610)
+var _overlay_center: Vector2 = Vector2(360, 630)
+var _overlay_scale: float = 1.0
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -719,8 +749,8 @@ func _ready() -> void:
 	for a in args:
 		if a.begins_with("--seedsearch="):
 			has_seedsearch = true
-	_no_persist = _shot_mode or args.has("--selftest") or args.has("--machinetest") or args.has("--mobiletest") or args.has("--leveltest") or args.has("--runtest") or args.has("--reporttest") or args.has("--updatetest") or args.has("--updatetestapply") or has_seedsearch
-	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND if _is_mobile_layout() else Window.CONTENT_SCALE_ASPECT_KEEP
+	_no_persist = _shot_mode or args.has("--selftest") or args.has("--machinetest") or args.has("--mobiletest") or args.has("--layouttest") or args.has("--leveltest") or args.has("--runtest") or args.has("--reporttest") or args.has("--updatetest") or args.has("--updatetestapply") or has_seedsearch
+	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	for a in args:
 		if a.begins_with("--lang="):
 			_lang_fixed = a.substr(7).to_lower()
@@ -774,6 +804,9 @@ func _ready() -> void:
 	if args.has("--mobiletest"):
 		call_deferred("_run_mobiletest")
 		return
+	if args.has("--layouttest"):
+		call_deferred("_run_layouttest")
+		return
 	if args.has("--leveltest"):
 		_run_leveltest()
 		return
@@ -798,7 +831,9 @@ func _ready() -> void:
 		call_deferred("_auto_shot")
 	else:
 		if not OS.has_feature("mobile") and DisplayServer.get_name() != "headless":
-			get_window().set_icon(tex_app_icon)
+			if tex_app_icon != null:
+				DisplayServer.set_icon(tex_app_icon.get_image())
+			get_window().min_size = Vector2i(640, 480)
 			_fit_window()
 		_apply_mobile_layout()
 		get_viewport().size_changed.connect(_apply_mobile_layout)
@@ -1649,12 +1684,14 @@ func _vibrate(ms: int) -> void:
 
 
 func _init_decor() -> void:
+	decor.clear()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261224
-	for i in 14:
+	var count := 14 + int(maxf(0.0, W - 720.0) / 100.0)
+	for i in count:
 		decor.append({
-			"x": rng.randf_range(-40.0, 760.0),
-			"y": rng.randf_range(20.0, 1260.0),
+			"x": rng.randf_range(-40.0, W + 40.0),
+			"y": rng.randf_range(20.0, H - 20.0),
 			"size": rng.randf_range(48.0, 124.0),
 			"ci": rng.randi_range(0, COLOR_COUNT - 1),
 			"alpha": rng.randf_range(0.07, 0.18),
@@ -2246,7 +2283,7 @@ func _start_boss_intro() -> void:
 		var angle := randf_range(0.0, TAU)
 		var speed := randf_range(120.0, 360.0)
 		if from_tray:
-			pos = Vector2(SLOT_X[i], TRAY_Y)
+			pos = _hand_slot_pos(i)
 			angle = randf_range(-PI * 0.88, -PI * 0.12)
 			speed = randf_range(260.0, 560.0)
 		var cell := randf_range(30.0, 44.0) if int(shape.count) <= 4 else randf_range(24.0, 36.0)
@@ -2646,7 +2683,7 @@ func _spawn_monster_flyers() -> void:
 		var angle := randf_range(0.0, TAU)
 		var speed := randf_range(140.0, 360.0)
 		if from_tray:
-			pos = Vector2(SLOT_X[i], TRAY_Y)
+			pos = _hand_slot_pos(i)
 			angle = randf_range(-PI * 0.88, -PI * 0.12)
 			speed = randf_range(280.0, 560.0)
 		var cell := randf_range(30.0, 44.0) if int(shape.count) <= 4 else randf_range(24.0, 36.0)
@@ -3138,44 +3175,58 @@ func _on_transition_done() -> void:
 
 func _fit_window() -> void:
 	var usable := DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen())
-	var s := minf((usable.size.x - 40.0) / 720.0, (usable.size.y - 120.0) / 1280.0)
+	var target := Vector2(720.0, 1280.0)
+	if usable.size.x >= usable.size.y:
+		target = Vector2(1440.0, 900.0)
+	var s := minf((usable.size.x - 80.0) / target.x, (usable.size.y - 90.0) / target.y)
 	s = minf(s, 1.0)
 	if s <= 0.1:
 		return
-	var win := Vector2i(roundi(720.0 * s), roundi(1280.0 * s))
+	var win := Vector2i(roundi(target.x * s), roundi(target.y * s))
 	get_window().size = win
-	get_window().position = usable.position + Vector2i((usable.size.x - win.x) / 2, 60)
+	get_window().position = usable.position + Vector2i((usable.size.x - win.x) / 2, (usable.size.y - win.y) / 2)
 
 func _apply_mobile_layout() -> void:
 	var vp := get_viewport_rect().size
 	if vp.x <= 0.0 or vp.y <= 0.0:
 		return
-	var mobile := _is_mobile_layout()
+	var aspect := vp.x / vp.y
 	var k := 1.0
-	if mobile:
+	if aspect >= 1.2:
+		_layout_mode = "wide"
+		H = 960.0
+		k = vp.y / H
+		W = vp.x / k
+		scale = Vector2(k, k)
+		position = Vector2.ZERO
+	elif aspect >= 0.66:
+		_layout_mode = "compact"
+		H = 960.0
+		W = 720.0
+		k = minf(vp.x / W, vp.y / H)
+		if k <= 0.001:
+			k = 1.0
+		scale = Vector2(k, k)
+		position = Vector2((vp.x - W * k) * 0.5, (vp.y - H * k) * 0.5)
+	else:
+		_layout_mode = "phone"
+		H = 1280.0
+		W = 720.0
 		if vp.y > H + 40.0 and vp.x <= W + 1.0:
 			k = clampf(vp.y / H, 1.0, 1.17)
 		scale = Vector2(k, k)
 		position = Vector2((vp.x - W * k) * 0.5, (vp.y - H * k) * 0.5)
-		_visible_stage_rect = Rect2(-position / k, vp / k)
-	else:
-		scale = Vector2.ONE
-		position = Vector2.ZERO
-		_visible_stage_rect = Rect2(0, 0, W, H)
 	_layout_scale = k
+	_visible_stage_rect = Rect2(-position / k, vp / k)
+	_set_layout_defaults()
 	var left := -position.x / k
 	var right := left + vp.x / k
-	R_GEAR = Rect2(636, 10, 76, 76)
-	R_LEVEL_BACK = Rect2(24, 10, 76, 76)
-	R_UNDO = Rect2(24, 82, 60, 60)
-	R_REROLL = Rect2(648, 830, 56, 56)
-	R_LEVEL_UNDO = Rect2(24, 830, 60, 60)
-	R_UPDATE_REMINDER = Rect2(left + 8.0, 470.0, 46.0, 176.0)
-	SLOT_X = [120.0, 360.0, 600.0]
-	_tray_hit_grow = 14.0
-	_best_icon_center = Vector2(43, 47)
-	_best_text_x = 74.0
-	if mobile and k > 1.001:
+	if _layout_mode == "compact":
+		_apply_compact_layout()
+	elif _layout_mode == "wide":
+		_apply_wide_layout()
+	elif _is_mobile_layout() and k > 1.001:
+		R_UPDATE_REMINDER = Rect2(left + 8.0, 470.0, 46.0, 176.0)
 		R_LEVEL_BACK = Rect2(left + 2.0, 8.0, 96.0, 96.0)
 		R_UNDO = Rect2(left + 2.0, 82.0, 84.0, 84.0)
 		R_GEAR = Rect2(right - 8.0 - 96.0, 8.0, 96.0, 96.0)
@@ -3188,6 +3239,268 @@ func _apply_mobile_layout() -> void:
 		SLOT_X = [left + half, 360.0, right - half]
 	_base_position = position
 	_base_visible_rect = _visible_stage_rect
+	_init_decor()
+	_init_menu_snow()
+
+func _set_layout_defaults() -> void:
+	BOARD_CELL = BASE_BOARD_CELL
+	BOARD_ORIGIN = BASE_BOARD_ORIGIN
+	TRAY_CELL = BASE_TRAY_CELL
+	TRAY_SLOT_WIDTH = BASE_TRAY_SLOT_WIDTH
+	TRAY_MAX_HEIGHT = BASE_TRAY_MAX_HEIGHT
+	TRAY_Y = BASE_TRAY_Y
+	SLOT_X = [120.0, 360.0, 600.0]
+	SLOT_Y = [BASE_TRAY_Y, BASE_TRAY_Y, BASE_TRAY_Y]
+	_tray_hit_grow = 14.0
+	_best_icon_center = Vector2(43, 47)
+	_best_text_x = 74.0
+	_menu_logo_center = Vector2(360, 208)
+	_menu_logo_size = Vector2(600, 396)
+	_menu_center_x = 360.0
+	_score_center = Vector2(360, 152)
+	_score_font = 80
+	_score_diamond = 176.0
+	_callout_center = Vector2(360, 878)
+	_hearts_x = 312.0
+	_notice_y = 1216.0
+	_level_ui_left = 0.0
+	_level_ui_w = 720.0
+	_level_hud_dy = 0.0
+	_level_title_y = 58.0
+	_levels_title_y = 148.0
+	_levels_progress_y = 196.0
+	_settings_title_y = 148.0
+	_settings_notice_y = 1216.0
+	_settings_content_dx = 0.0
+	_settings_content_dy = 0.0
+	_settings_panel_rect = Rect2(60, 270, 600, 610)
+	_overlay_center = Vector2(360, 630)
+	_overlay_scale = 1.0
+	R_GEAR = Rect2(636, 10, 76, 76)
+	R_LEVEL_BACK = Rect2(24, 10, 76, 76)
+	R_UNDO = Rect2(24, 82, 60, 60)
+	R_REROLL = Rect2(648, 830, 56, 56)
+	R_LEVEL_UNDO = Rect2(24, 830, 60, 60)
+	R_UPDATE_REMINDER = Rect2(8, 470, 46, 176)
+	R_MENU_PLAY = Rect2(160, 610, 400, 120)
+	R_MENU_TASKS = Rect2(190, 760, 340, 92)
+	R_MENU_SETTINGS = Rect2(190, 878, 340, 92)
+	R_MENU_NEW = Rect2(190, 760, 340, 92)
+	R_LEVELS_BACK = Rect2(170, 1080, 380, 96)
+	R_SETTINGS_BACK = Rect2(170, 930, 380, 96)
+	R_SETTINGS_MENU = Rect2(170, 1050, 380, 96)
+	R_TAB_AUDIO = Rect2(50, 184, 140, 64)
+	R_TAB_SKINS = Rect2(210, 184, 140, 64)
+	R_TAB_ACCOUNT = Rect2(370, 184, 140, 64)
+	R_TAB_DEALER = Rect2(530, 184, 140, 64)
+	R_SKIN_LEFT = Rect2(96, 486, 76, 110)
+	R_SKIN_RIGHT = Rect2(548, 486, 76, 110)
+	R_VIBRATION = Rect2(540, 738, 100, 56)
+	R_NARRATOR = Rect2(540, 654, 100, 56)
+	R_MUSIC_TRACK = Rect2(100, 344, 520, 18)
+	R_SFX_TRACK = Rect2(100, 624, 520, 18)
+	R_MUSIC_PREV = Rect2(100, 408, 64, 64)
+	R_MUSIC_NEXT = Rect2(556, 408, 64, 64)
+	R_MUSIC_CUSTOM = Rect2(210, 486, 300, 58)
+	R_SKIN_UPLOAD = Rect2(190, 676, 340, 64)
+	R_AUTH_GOOGLE = Rect2(140, 432, 440, 96)
+	R_AUTH_GITHUB = Rect2(140, 544, 440, 96)
+	R_AUTH_OPEN = Rect2(140, 566, 440, 96)
+	R_AUTH_CANCEL = Rect2(220, 678, 280, 64)
+	R_ACCOUNT_LOGOUT = Rect2(200, 556, 320, 68)
+	R_ACCOUNT_REPO = Rect2(150, 788, 420, 56)
+	R_DEALER_CLASSIC = Rect2(95, 390, 530, 150)
+	R_DEALER_OLD = Rect2(95, 560, 530, 150)
+	R_DEALER_INFO_CLASSIC = Rect2(566, 441, 48, 48)
+	R_DEALER_INFO_OLD = Rect2(566, 611, 48, 48)
+	R_DEALER_INFO_PANEL = Rect2(50, 220, 620, 790)
+	R_DEALER_INFO_CLOSE = Rect2(220, 910, 280, 64)
+	R_OVER_PRIMARY_FINAL = Rect2(160, 694, 400, 104)
+	R_OVER_SECONDARY_FINAL = Rect2(245, 816, 230, 72)
+	R_OVER_PRIMARY_LOSS = Rect2(160, 632, 400, 100)
+	R_OVER_SECONDARY_LOSS = Rect2(245, 742, 230, 70)
+	R_OVER_REPORT = Rect2(190, 824, 340, 64)
+	R_OVER_REPORT_BACK = Rect2(190, 1022, 340, 76)
+	R_UPDATE_PRIMARY = Rect2(160, 660, 400, 100)
+	R_UPDATE_SECONDARY = Rect2(180, 790, 360, 72)
+	R_UPDATE_CANCEL = Rect2(220, 760, 280, 72)
+	LEVEL_GRID_COLS = 6
+	LEVEL_GRID_ORIGIN = Vector2(57, 238)
+	LEVEL_TILE_SIZE = Vector2(96, 130)
+	LEVEL_TILE_STEP = Vector2(102, 138)
+
+func _apply_compact_layout() -> void:
+	BOARD_CELL = 66.0
+	BOARD_ORIGIN = Vector2(96, 206)
+	TRAY_CELL = 66.0
+	TRAY_SLOT_WIDTH = 198.0
+	TRAY_MAX_HEIGHT = 224.0
+	TRAY_Y = 846.0
+	SLOT_X = [120.0, 360.0, 600.0]
+	SLOT_Y = [TRAY_Y, TRAY_Y, TRAY_Y]
+	_tray_hit_grow = 8.0
+	_best_icon_center = Vector2(36.0, 47.0)
+	_best_text_x = 70.0
+	R_GEAR = Rect2(W - 8.0 - 84.0, 8.0, 84.0, 84.0)
+	R_LEVEL_BACK = Rect2(2.0, 8.0, 88.0, 88.0)
+	R_UNDO = Rect2(2.0, 82.0, 84.0, 84.0)
+	R_LEVEL_UNDO = Rect2(2.0, 82.0, 84.0, 84.0)
+	R_REROLL = Rect2(W - 8.0 - 80.0, 646.0, 80.0, 80.0)
+	R_UPDATE_REMINDER = Rect2(8.0, 470.0, 46.0, 176.0)
+	_menu_logo_center = Vector2(W * 0.5, 175.0)
+	_menu_logo_size = Vector2(520.0, 343.0)
+	_menu_center_x = W * 0.5
+	R_MENU_PLAY = Rect2(_menu_center_x - 200.0, 380.0, 400.0, 110.0)
+	R_MENU_NEW = Rect2(_menu_center_x - 170.0, 510.0, 340.0, 92.0)
+	R_MENU_TASKS = Rect2(_menu_center_x - 170.0, 520.0, 340.0, 92.0)
+	R_MENU_SETTINGS = Rect2(_menu_center_x - 170.0, 628.0, 340.0, 92.0)
+	_score_center = Vector2(W * 0.5, 110.0)
+	_score_font = 64
+	_score_diamond = 112.0
+	_callout_center = Vector2(W * 0.5, BOARD_ORIGIN.y + 4.0 * BOARD_CELL)
+	_hearts_x = W * 0.5 - 48.0
+	_notice_y = H - 18.0
+	_level_ui_left = BOARD_ORIGIN.x + 4.0 * BOARD_CELL - 360.0
+	_level_ui_w = 720.0
+	_level_hud_dy = -56.0
+	_level_title_y = 34.0
+	LEVEL_GRID_COLS = 7
+	LEVEL_TILE_SIZE = Vector2(90.0, 118.0)
+	LEVEL_TILE_STEP = Vector2(96.0, 124.0)
+	LEVEL_GRID_ORIGIN = Vector2((W - (7.0 * 90.0 + 6.0 * 6.0)) * 0.5, 176.0)
+	_levels_title_y = 80.0
+	_levels_progress_y = 126.0
+	R_LEVELS_BACK = Rect2(W * 0.5 - 190.0, 838.0, 380.0, 88.0)
+	_settings_title_y = 60.0
+	_settings_notice_y = 788.0
+	_settings_panel_rect = Rect2(60.0, 172.0, 600.0, 610.0)
+	_settings_content_dx = 0.0
+	_settings_content_dy = -98.0
+	_apply_settings_layout()
+	R_SETTINGS_BACK = Rect2(W * 0.5 - 190.0, 800.0, 380.0, 76.0)
+	R_SETTINGS_MENU = Rect2(W * 0.5 - 190.0, 886.0, 380.0, 68.0)
+	R_DEALER_INFO_PANEL = Rect2(W * 0.5 - 300.0, 140.0, 600.0, 790.0)
+	R_DEALER_INFO_CLOSE = Rect2(W * 0.5 - 140.0, 840.0, 280.0, 64.0)
+	_overlay_center = Vector2(W * 0.5, H * 0.5)
+	_overlay_scale = 0.92
+	_apply_overlay_layout()
+	_apply_update_layout()
+
+func _apply_wide_layout() -> void:
+	BOARD_CELL = clampf(W * 0.06, 60.0, 86.0)
+	BOARD_ORIGIN = Vector2(80.0, 220.0)
+	var board_w := BOARD_CELL * 8.0
+	var panel_x := BOARD_ORIGIN.x + board_w + 50.0
+	var panel_w := W - panel_x - 60.0
+	TRAY_CELL = 66.0
+	TRAY_SLOT_WIDTH = maxf(panel_w - 16.0, 220.0)
+	TRAY_MAX_HEIGHT = 220.0
+	TRAY_Y = 620.0
+	var panel_center := panel_x + panel_w * 0.5
+	SLOT_X = [panel_center, panel_center, panel_center]
+	SLOT_Y = [410.0, 620.0, 830.0]
+	_tray_hit_grow = 8.0
+	_best_icon_center = Vector2(36.0, 47.0)
+	_best_text_x = 70.0
+	R_GEAR = Rect2(W - 8.0 - 84.0, 8.0, 84.0, 84.0)
+	R_LEVEL_BACK = Rect2(2.0, 8.0, 88.0, 88.0)
+	R_UNDO = Rect2(2.0, 82.0, 84.0, 84.0)
+	R_LEVEL_UNDO = Rect2(2.0, 82.0, 84.0, 84.0)
+	R_REROLL = Rect2(W - 8.0 - 84.0, 98.0, 84.0, 84.0)
+	R_UPDATE_REMINDER = Rect2(8.0, 470.0, 46.0, 176.0)
+	_menu_logo_center = Vector2(W * 0.5, 175.0)
+	_menu_logo_size = Vector2(520.0, 343.0)
+	_menu_center_x = W * 0.5
+	if W >= 1400.0:
+		_menu_logo_center = Vector2(W * 0.31, 430.0)
+		_menu_center_x = W * 0.68
+	R_MENU_PLAY = Rect2(_menu_center_x - 200.0, 380.0, 400.0, 110.0)
+	R_MENU_NEW = Rect2(_menu_center_x - 170.0, 510.0, 340.0, 92.0)
+	R_MENU_TASKS = Rect2(_menu_center_x - 170.0, 520.0, 340.0, 92.0)
+	R_MENU_SETTINGS = Rect2(_menu_center_x - 170.0, 628.0, 340.0, 92.0)
+	_score_center = Vector2(panel_center, 145.0)
+	_score_font = 72
+	_score_diamond = 150.0
+	_callout_center = Vector2(BOARD_ORIGIN.x + 4.0 * BOARD_CELL, BOARD_ORIGIN.y + 4.0 * BOARD_CELL)
+	_hearts_x = W * 0.5 - 48.0
+	_notice_y = H - 14.0
+	_level_ui_left = BOARD_ORIGIN.x + 4.0 * BOARD_CELL - 360.0
+	_level_ui_w = 720.0
+	_level_hud_dy = -30.0
+	_level_title_y = 30.0
+	LEVEL_GRID_COLS = 11
+	var grid_w := W - 80.0
+	var tile_w := clampf((grid_w - 10.0 * 8.0) / 11.0, 80.0, 120.0)
+	var tile_h := tile_w * 118.0 / 90.0
+	LEVEL_TILE_SIZE = Vector2(tile_w, tile_h)
+	LEVEL_TILE_STEP = Vector2(tile_w + 8.0, tile_h + 8.0)
+	LEVEL_GRID_ORIGIN = Vector2((W - (11.0 * tile_w + 10.0 * 8.0)) * 0.5, 190.0)
+	_levels_title_y = 80.0
+	_levels_progress_y = 126.0
+	R_LEVELS_BACK = Rect2(W * 0.5 - 190.0, 838.0, 380.0, 88.0)
+	_settings_title_y = 60.0
+	_settings_notice_y = 788.0
+	_settings_panel_rect = Rect2(W * 0.5 - 300.0, 172.0, 600.0, 610.0)
+	_settings_content_dx = _settings_panel_rect.position.x - 60.0
+	_settings_content_dy = -98.0
+	_apply_settings_layout()
+	R_SETTINGS_BACK = Rect2(W * 0.5 - 190.0, 800.0, 380.0, 76.0)
+	R_SETTINGS_MENU = Rect2(W * 0.5 - 190.0, 886.0, 380.0, 68.0)
+	R_DEALER_INFO_PANEL = Rect2(W * 0.5 - 300.0, 140.0, 600.0, 790.0)
+	R_DEALER_INFO_CLOSE = Rect2(W * 0.5 - 140.0, 840.0, 280.0, 64.0)
+	_overlay_center = Vector2(W * 0.5, H * 0.5)
+	_overlay_scale = 0.92
+	_apply_overlay_layout()
+	_apply_update_layout()
+
+func _apply_settings_layout() -> void:
+	var dx := _settings_content_dx
+	var dy := _settings_content_dy
+	var tab_y := _settings_panel_rect.position.y - 72.0
+	var tab_x := W * 0.5 - 295.0
+	R_TAB_AUDIO = Rect2(tab_x, tab_y, 140.0, 60.0)
+	R_TAB_SKINS = Rect2(tab_x + 150.0, tab_y, 140.0, 60.0)
+	R_TAB_ACCOUNT = Rect2(tab_x + 300.0, tab_y, 140.0, 60.0)
+	R_TAB_DEALER = Rect2(tab_x + 450.0, tab_y, 140.0, 60.0)
+	R_MUSIC_TRACK = Rect2(100.0 + dx, 344.0 + dy, 520.0, 18.0)
+	R_SFX_TRACK = Rect2(100.0 + dx, 624.0 + dy, 520.0, 18.0)
+	R_MUSIC_PREV = Rect2(100.0 + dx, 408.0 + dy, 64.0, 64.0)
+	R_MUSIC_NEXT = Rect2(556.0 + dx, 408.0 + dy, 64.0, 64.0)
+	R_MUSIC_CUSTOM = Rect2(210.0 + dx, 486.0 + dy, 300.0, 58.0)
+	R_NARRATOR = Rect2(540.0 + dx, 654.0 + dy, 100.0, 56.0)
+	R_VIBRATION = Rect2(540.0 + dx, 738.0 + dy, 100.0, 56.0)
+	R_SKIN_LEFT = Rect2(96.0 + dx, 486.0 + dy, 76.0, 110.0)
+	R_SKIN_RIGHT = Rect2(548.0 + dx, 486.0 + dy, 76.0, 110.0)
+	R_SKIN_UPLOAD = Rect2(190.0 + dx, 676.0 + dy, 340.0, 64.0)
+	R_AUTH_GOOGLE = Rect2(140.0 + dx, 432.0 + dy, 440.0, 96.0)
+	R_AUTH_GITHUB = Rect2(140.0 + dx, 544.0 + dy, 440.0, 96.0)
+	R_AUTH_OPEN = Rect2(140.0 + dx, 566.0 + dy, 440.0, 96.0)
+	R_AUTH_CANCEL = Rect2(220.0 + dx, 678.0 + dy, 280.0, 64.0)
+	R_ACCOUNT_LOGOUT = Rect2(200.0 + dx, 556.0 + dy, 320.0, 68.0)
+	R_ACCOUNT_REPO = Rect2(150.0 + dx, 788.0 + dy, 420.0, 56.0)
+	R_DEALER_CLASSIC = Rect2(95.0 + dx, 390.0 + dy, 530.0, 150.0)
+	R_DEALER_OLD = Rect2(95.0 + dx, 560.0 + dy, 530.0, 150.0)
+	R_DEALER_INFO_CLASSIC = Rect2(566.0 + dx, 441.0 + dy, 48.0, 48.0)
+	R_DEALER_INFO_OLD = Rect2(566.0 + dx, 611.0 + dy, 48.0, 48.0)
+
+func _overlay_rect(base: Rect2, s: float) -> Rect2:
+	return Rect2(_overlay_center + (base.position - Vector2(360.0, 630.0)) * s, base.size * s)
+
+func _apply_overlay_layout() -> void:
+	var s := _overlay_scale
+	R_OVER_PRIMARY_FINAL = _overlay_rect(Rect2(160, 694, 400, 104), s)
+	R_OVER_SECONDARY_FINAL = _overlay_rect(Rect2(245, 816, 230, 72), s)
+	R_OVER_PRIMARY_LOSS = _overlay_rect(Rect2(160, 632, 400, 100), s)
+	R_OVER_SECONDARY_LOSS = _overlay_rect(Rect2(245, 742, 230, 70), s)
+	R_OVER_REPORT = _overlay_rect(Rect2(190, 824, 340, 64), s)
+	R_OVER_REPORT_BACK = _overlay_rect(Rect2(190, 1022, 340, 76), s)
+
+func _apply_update_layout() -> void:
+	if _layout_mode == "phone":
+		return
+	R_UPDATE_PRIMARY = Rect2(W * 0.5 - 200.0, 500.0, 400.0, 100.0)
+	R_UPDATE_SECONDARY = Rect2(W * 0.5 - 180.0, 630.0, 360.0, 72.0)
+	R_UPDATE_CANCEL = Rect2(W * 0.5 - 140.0, 600.0, 280.0, 72.0)
 
 func _is_mobile_layout() -> bool:
 	return OS.has_feature("mobile") or _force_mobile_layout
@@ -3215,17 +3528,22 @@ func _tray_cell_for_hand(pieces: Array) -> float:
 func _hand_slot_x(index: int) -> float:
 	if level_mode and level_type == "picture" and level_picture_strict:
 		var n := maxi(hand.size(), 1)
+		var center_x := BOARD_ORIGIN.x + 4.0 * BOARD_CELL
 		if n <= 1:
-			return 360.0
+			return center_x
 		var spacing := 192.0
 		if n == 2:
 			spacing = 230.0
 		elif n >= 4:
 			spacing = 166.0
-		return 360.0 + (float(index) - float(n - 1) * 0.5) * spacing
+		return center_x + (float(index) - float(n - 1) * 0.5) * spacing
 	if index < SLOT_X.size():
 		return SLOT_X[index]
 	return SLOT_X[SLOT_X.size() - 1]
+
+func _hand_slot_pos(index: int) -> Vector2:
+	var y := SLOT_Y[clampi(index, 0, SLOT_Y.size() - 1)]
+	return Vector2(_hand_slot_x(index), y)
 
 func _play_pressed() -> void:
 	_sfx("pick")
@@ -3240,12 +3558,16 @@ func _continue_pressed() -> void:
 
 func _menu_tasks_rect() -> Rect2:
 	if _has_saved_run:
-		return Rect2(190, 878, 340, 92)
+		if _layout_mode == "phone":
+			return Rect2(190, 878, 340, 92)
+		return Rect2(_menu_center_x - 170.0, 614.0, 340.0, 92.0)
 	return R_MENU_TASKS
 
 func _menu_settings_rect() -> Rect2:
 	if _has_saved_run:
-		return Rect2(190, 996, 340, 92)
+		if _layout_mode == "phone":
+			return Rect2(190, 996, 340, 92)
+		return Rect2(_menu_center_x - 170.0, 718.0, 340.0, 92.0)
 	return R_MENU_SETTINGS
 
 func _restore_saved_run() -> void:
@@ -3421,6 +3743,13 @@ func _input(event: InputEvent) -> void:
 			_on_press(mouse_pos)
 		else:
 			_on_release(mouse_pos)
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F11:
+		var window := get_window()
+		if window.mode == Window.MODE_FULLSCREEN or window.mode == Window.MODE_EXCLUSIVE_FULLSCREEN:
+			window.mode = Window.MODE_WINDOWED
+		else:
+			window.mode = Window.MODE_FULLSCREEN
 
 func _on_press(pos: Vector2) -> void:
 	if update_dialog != "":
@@ -3622,7 +3951,7 @@ func _on_press(pos: Vector2) -> void:
 		if hand_used[i]:
 			continue
 		var p: Dictionary = hand[i]
-		var center := Vector2(_hand_slot_x(i), TRAY_Y)
+		var center := _hand_slot_pos(i)
 		var cell := _tray_cell_for_hand(hand)
 		var rect := Rect2(center - Vector2(p.w, p.h) * cell * 0.5, Vector2(p.w, p.h) * cell).grow(_tray_hit_grow)
 		if rect.has_point(pos):
@@ -4899,7 +5228,8 @@ func _draw_fever_board(boff: Vector2, alpha: float) -> void:
 		sb.set_border_width_all(4 + k * 2)
 		sb.set_corner_radius_all(30 + k * 3)
 		sb.anti_aliasing = true
-		draw_style_box(sb, Rect2(BOARD_ORIGIN + boff - Vector2(16, 16), Vector2(560, 560)).grow(6.0 + float(k) * 4.0))
+		var board_px := BOARD_CELL * 8.0 + 32.0
+		draw_style_box(sb, Rect2(BOARD_ORIGIN + boff - Vector2(16, 16), Vector2(board_px, board_px)).grow(6.0 + float(k) * 4.0))
 
 func _draw_fever_pieces(alpha: float) -> void:
 	for fp in fever_pieces:
@@ -4910,7 +5240,7 @@ func _draw_fever_pieces(alpha: float) -> void:
 func _draw_score_flyers() -> void:
 	if level_mode:
 		return
-	var target := Vector2(360.0, 150.0)
+	var target := _score_center
 	for sf in score_flyers:
 		var p := clampf(float(sf.t) / maxf(float(sf.dur), 0.001), 0.0, 1.0)
 		var e := p * p
@@ -5017,7 +5347,7 @@ func _draw_reroll_button(rect: Rect2) -> void:
 
 func _draw_hearts(offset: Vector2 = Vector2.ZERO) -> void:
 	for i in MAX_LIVES:
-		var rect := Rect2(312.0 + i * 54.0 + offset.x, 26.0 + offset.y, 46.0, 46.0)
+		var rect := Rect2(_hearts_x + i * 54.0 + offset.x, 26.0 + offset.y, 46.0, 46.0)
 		if i < lives:
 			var sc := 1.0 + 0.04 * sin(game_time * 3.0 + i * 1.7)
 			_draw_emoji("❤️", rect.get_center(), 40, 1.0, sc)
@@ -5099,13 +5429,20 @@ func _draw_update_dialog() -> void:
 	panel.shadow_color = Color(0, 0, 0, 0.38)
 	panel.shadow_size = 18
 	panel.shadow_offset = Vector2(0, 10)
-	draw_style_box(panel, Rect2(70, 340, 580, 600))
+	var panel_rect := Rect2(70, 340, 580, 600)
+	var dx := 0.0
+	var dy := 0.0
+	if _layout_mode != "phone":
+		panel_rect = Rect2(W * 0.5 - 290.0, 170.0, 580.0, 600.0)
+		dx = W * 0.5 - 360.0
+		dy = -170.0
+	draw_style_box(panel, panel_rect)
 	if update_dialog == "downloading":
-		_draw_emoji("⬇️", Vector2(360, 388), 44, 1.0, 1.0, 0.0)
-		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 446, _t("update_title"), 34, C_CREAM, true, 8)
-		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 500, _t("update_current") % update_current, 21, _a(C_CREAM, 0.8), false, 0)
-		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 538, _t("update_new") % update_version, 26, accent, true, 0)
-		var bar := Rect2(160, 580, 400, 24)
+		_draw_emoji("⬇️", Vector2(360.0 + dx, 388.0 + dy), 44, 1.0, 1.0, 0.0)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 446.0 + dy, _t("update_title"), 34, C_CREAM, true, 8)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 500.0 + dy, _t("update_current") % update_current, 21, _a(C_CREAM, 0.8), false, 0)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 538.0 + dy, _t("update_new") % update_version, 26, accent, true, 0)
+		var bar := Rect2(160.0 + dx, 580.0 + dy, 400, 24)
 		var bg := StyleBoxFlat.new()
 		bg.bg_color = Color(0.10, 0.04, 0.03, 0.92)
 		bg.set_corner_radius_all(12)
@@ -5116,26 +5453,26 @@ func _draw_update_dialog() -> void:
 			fill.bg_color = accent
 			fill.set_corner_radius_all(12)
 			draw_style_box(fill, Rect2(bar.position, Vector2(bar.size.x * ratio, bar.size.y)))
-		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 640, "%d%%" % roundi(ratio * 100.0), 28, C_CREAM, true, 0)
-		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 686, _t("update_downloading"), 20, _a(C_CREAM, 0.85), false, 0)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 640.0 + dy, "%d%%" % roundi(ratio * 100.0), 28, C_CREAM, true, 0)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 686.0 + dy, _t("update_downloading"), 20, _a(C_CREAM, 0.85), false, 0)
 		_draw_block_button(R_UPDATE_CANCEL, "update_cancel", "red", _t("update_cancel"), 24, C_CREAM, 1.0, 0)
 		return
 	var failed := update_dialog == "failed"
 	var windows_platform := OS.get_name() == "Windows"
-	_draw_emoji("⚠️" if failed else "⬇️", Vector2(360, 388), 44, 1.0, 1.0, 0.0)
-	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 446, _t("update_failed_title") if failed else _t("update_available_title"), 32, C_CREAM, true, 8)
-	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 500, _t("update_current") % update_current, 21, _a(C_CREAM, 0.8), false, 0)
-	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 538, _t("update_new") % update_version, 26, accent, true, 0)
+	_draw_emoji("⚠️" if failed else "⬇️", Vector2(360.0 + dx, 388.0 + dy), 44, 1.0, 1.0, 0.0)
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 446.0 + dy, _t("update_failed_title") if failed else _t("update_available_title"), 32, C_CREAM, true, 8)
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 500.0 + dy, _t("update_current") % update_current, 21, _a(C_CREAM, 0.8), false, 0)
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 538.0 + dy, _t("update_new") % update_version, 26, accent, true, 0)
 	if failed:
 		var installer_error := update_error == "installer"
-		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 594, _t("update_installer_failed") if installer_error else _t("update_failed_text"), 20, _a(C_CREAM, 0.9), false, 0)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 594.0 + dy, _t("update_installer_failed") if installer_error else _t("update_failed_text"), 20, _a(C_CREAM, 0.9), false, 0)
 		var installer_hint := _t("update_installer_hint_windows") if windows_platform else _t("update_installer_hint")
-		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 624, installer_hint if installer_error else _t("update_failed_hint"), 17, _a(C_CREAM, 0.6), false, 0)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 624.0 + dy, installer_hint if installer_error else _t("update_failed_hint"), 17, _a(C_CREAM, 0.6), false, 0)
 		_draw_block_button(R_UPDATE_PRIMARY, "update_primary", "green", _t("update_retry"), 30, C_DARK, 1.0, 0)
 	else:
-		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 594, _t("update_prompt_hint"), 20, _a(C_CREAM, 0.9), false, 0)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 594.0 + dy, _t("update_prompt_hint"), 20, _a(C_CREAM, 0.9), false, 0)
 		var install_hint := _t("update_install_hint_windows") if windows_platform else _t("update_install_hint")
-		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 624, install_hint, 17, _a(C_CREAM, 0.6), false, 0)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 624.0 + dy, install_hint, 17, _a(C_CREAM, 0.6), false, 0)
 		_draw_block_button(R_UPDATE_PRIMARY, "update_primary", "green", _t("update_install"), 30, C_DARK, 1.0, 0)
 	_draw_block_button(R_UPDATE_SECONDARY, "update_secondary", "dark", _t("update_stay"), 20, C_CREAM, 1.0, 0)
 
@@ -5158,8 +5495,8 @@ func _draw_menu() -> void:
 	_draw_winter_weather()
 	_draw_best_badge()
 	_draw_gear()
-	var logo_size := Vector2(600, 396)
-	var logo_center := Vector2(360, 208 - 28.0 * (1.0 - e))
+	var logo_size := _menu_logo_size
+	var logo_center := _menu_logo_center - Vector2(0.0, 28.0 * (1.0 - e))
 	var ls := 0.92 + 0.08 * e
 	draw_set_transform(logo_center, 0.0, Vector2(ls, ls))
 	draw_texture_rect(tex_logo, Rect2(-logo_size * 0.5, logo_size), false, Color(1, 1, 1, e))
@@ -5385,7 +5722,7 @@ func _boss_block_color(cell_index: int) -> Color:
 	return _boss_color_for(level_boss_color, cell_index)
 
 func _level_boss_center() -> Vector2:
-	return Vector2(360.0, 142.0)
+	return Vector2(BOARD_ORIGIN.x + 4.0 * BOARD_CELL, maxf(BOARD_ORIGIN.y - 108.0, 110.0))
 
 func _draw_gem_icon(g: int, center: Vector2, size: float, alpha := 1.0) -> void:
 	if g < 0 or g >= gem_tex.size() or gem_tex[g] == null:
@@ -5409,7 +5746,7 @@ func _draw_gem_objectives(center_y: float, icon_size: float, text_size: int, gap
 		parts.append({"g": g, "txt": txt, "w": tw})
 		total += icon_size + 4.0 + tw
 	total += gap * float(active.size() - 1)
-	var x := (W - total) * 0.5
+	var x := _level_ui_left + (_level_ui_w - total) * 0.5
 	for part in parts:
 		var g: int = int(part.g)
 		_draw_gem_icon(g, Vector2(x + icon_size * 0.5, center_y), icon_size)
@@ -5565,14 +5902,16 @@ func _draw_level_back() -> void:
 	_draw_emoji("⬅️", c, 44.0 * bs, 1.0, 1.0 + 0.08 * h)
 
 func _draw_gem_hud() -> void:
-	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 134, _t("level_collect"), 16, _a(C_CREAM, 0.55), false, 0)
-	_draw_gem_objectives(176.0, 34.0, 22, 16.0)
+	var dy := _level_hud_dy
+	_text(HORIZONTAL_ALIGNMENT_CENTER, _level_ui_left, _level_ui_w, 134.0 + dy, _t("level_collect"), 16, _a(C_CREAM, 0.55), false, 0)
+	_draw_gem_objectives(176.0 + dy, 34.0, 22, 16.0)
 
 func _draw_cannon_hud() -> void:
 	var cannon_t := level_cannon_fire_t if level_ending and level_end_reason == "cannon" else 0.0
+	var dy := _level_hud_dy
 	var pivot_local := Vector2(75.0, 150.0)
 	var sc := 0.5
-	var pivot_world := Vector2(88.0, 124.0) + pivot_local * sc
+	var pivot_world := Vector2(88.0, 124.0 + dy) + pivot_local * sc
 	var muzzle_local := Vector2(226.0, 43.0)
 	var muzzle_vec := muzzle_local - pivot_local
 	var base_ang := muzzle_vec.angle()
@@ -5607,14 +5946,15 @@ func _draw_cannon_hud() -> void:
 	var moves_col := C_CREAM
 	if level_moves <= 3:
 		moves_col = Color(1.0, 0.46, 0.36)
-	_text(HORIZONTAL_ALIGNMENT_CENTER, 220, 380, 150, _t("level_moves") % maxi(level_moves, 0), 26, moves_col, true, 4)
-	_draw_gem_objectives(196.0, 30.0, 20, 10.0)
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 220.0 + _level_ui_left, 380, 150.0 + dy, _t("level_moves") % maxi(level_moves, 0), 26, moves_col, true, 4)
+	_draw_gem_objectives(196.0 + dy, 30.0, 20, 10.0)
 
 func _draw_picture_hud() -> void:
 	var def := _level_def(current_level)
-	_draw_picture_icon(def, Vector2(122.0, 167.0), 8.0, 1.0)
-	_text(HORIZONTAL_ALIGNMENT_LEFT, 180, -1, 164, _t("level_picture_hint"), 24, C_CREAM, true, 0)
-	_text(HORIZONTAL_ALIGNMENT_LEFT, 180, -1, 198, _t("picture_cells_left") % [_empty_cell_count(), level_picture_deck.size()], 18, _a(C_CREAM, 0.70), false, 0)
+	var dy := _level_hud_dy
+	_draw_picture_icon(def, Vector2(122.0 + _level_ui_left, 167.0 + dy), 8.0, 1.0)
+	_text(HORIZONTAL_ALIGNMENT_LEFT, 180.0 + _level_ui_left, -1, 164.0 + dy, _t("level_picture_hint"), 24, C_CREAM, true, 0)
+	_text(HORIZONTAL_ALIGNMENT_LEFT, 180.0 + _level_ui_left, -1, 198.0 + dy, _t("picture_cells_left") % [_empty_cell_count(), level_picture_deck.size()], 18, _a(C_CREAM, 0.70), false, 0)
 
 func _draw_picture_mistake(boff: Vector2) -> void:
 	if level_picture_wrong_mask == 0:
@@ -5660,7 +6000,13 @@ func _draw_boss_panel() -> void:
 	boss_sb.shadow_color = Color(0, 0, 0, 0.34)
 	boss_sb.shadow_size = 14
 	boss_sb.shadow_offset = Vector2(0, 8)
-	draw_style_box(boss_sb, Rect2(56, 88, 608, 144))
+	var dy := _level_hud_dy
+	var panel_x := 56.0
+	var panel_w := 608.0
+	if _layout_mode != "phone":
+		panel_x = 92.0
+		panel_w = 536.0
+	draw_style_box(boss_sb, Rect2(_level_ui_left + panel_x, 88.0 + dy, panel_w, 144))
 
 func _draw_boss_hud() -> void:
 	if not level_boss_active and not level_boss_intro_active:
@@ -5681,15 +6027,16 @@ func _draw_boss_hud() -> void:
 		draw_center.y += sin(bg_time * 2.3) * 2.0
 		var boss_size := 23.0 * (1.0 + 0.012 * sin(bg_time * 3.1))
 		_draw_boss_monster(draw_center, boss_size, level_boss_color, level_boss_stun, 1.0, true)
+	var label_x := _level_ui_left + (88.0 if _layout_mode == "phone" else 120.0)
 	if level_boss_stun > 0:
-		_text(HORIZONTAL_ALIGNMENT_LEFT, 88, -1, 120, _t("boss_stunned"), 17, SKINS[skin_index].accent, true, 0)
+		_text(HORIZONTAL_ALIGNMENT_LEFT, label_x, -1, 120.0 + _level_hud_dy, _t("boss_stunned"), 17, SKINS[skin_index].accent, true, 0)
 	else:
 		var color_label := _t(str(_boss_color_info(level_boss_color).get("label", "color_blue")))
-		_text(HORIZONTAL_ALIGNMENT_LEFT, 88, -1, 120, "%s: %s" % [_t("level_type_boss"), color_label], 17, _a(C_CREAM, 0.55), false, 0)
+		_text(HORIZONTAL_ALIGNMENT_LEFT, label_x, -1, 120.0 + _level_hud_dy, "%s: %s" % [_t("level_type_boss"), color_label], 17, _a(C_CREAM, 0.55), false, 0)
 	var stats_a := 1.0 if level_boss_active else clampf((level_boss_intro_t - 1.0) / 0.3, 0.0, 1.0)
 	if stats_a <= 0.0:
 		return
-	var bar := Rect2(210, 198, 300, 12)
+	var bar := Rect2(_level_ui_left + 210.0, 198.0 + _level_hud_dy, 300, 12)
 	var bg := StyleBoxFlat.new()
 	bg.bg_color = Color(0.10, 0.04, 0.03, 0.92 * stats_a)
 	bg.set_corner_radius_all(6)
@@ -5704,10 +6051,16 @@ func _draw_boss_hud() -> void:
 		fill.bg_color = Color(fcol.r, fcol.g, fcol.b, stats_a)
 		fill.set_corner_radius_all(6)
 		draw_style_box(fill, Rect2(bar.position, Vector2(bar.size.x * ratio, bar.size.y)))
-	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 227, _t("boss_lines") % maxi(level_boss_hp, 0), 18, _a(C_CREAM, stats_a), true, 0)
+	_text(HORIZONTAL_ALIGNMENT_CENTER, _level_ui_left, _level_ui_w, 227.0 + _level_hud_dy, _t("boss_lines") % maxi(level_boss_hp, 0), 18, _a(C_CREAM, stats_a), true, 0)
 
 func _draw_level_hud() -> void:
-	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 58, _t("level") % (current_level + 1), 30, C_CREAM, true, 6)
+	var dy := _level_hud_dy
+	var panel_x := 60.0
+	var panel_w := 600.0
+	if _layout_mode != "phone":
+		panel_x = 92.0
+		panel_w = 536.0
+	_text(HORIZONTAL_ALIGNMENT_CENTER, _level_ui_left, _level_ui_w, _level_title_y, _t("level") % (current_level + 1), 30, C_CREAM, true, 6)
 	if level_type == "boss":
 		if not level_boss_active and not level_boss_intro_active:
 			return
@@ -5716,7 +6069,7 @@ func _draw_level_hud() -> void:
 		_draw_boss_panel()
 		_draw_boss_hud()
 		return
-	draw_style_box(_hud_sb, Rect2(60, 106, 600, 122))
+	draw_style_box(_hud_sb, Rect2(_level_ui_left + panel_x, 106.0 + dy, panel_w, 122))
 	if level_type == "gems":
 		_draw_gem_hud()
 	elif level_type == "cannon":
@@ -5867,15 +6220,16 @@ func _draw_level_tile(index: int) -> void:
 
 func _draw_levels() -> void:
 	_draw_winter_weather(0.5)
-	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 148, _t("tasks"), 52, C_CREAM, true, 10)
-	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 196, _t("levels_progress") % [mini(level_progress, LEVEL_COUNT), LEVEL_COUNT], 22, _a(C_CREAM, 0.65), false, 0)
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, _levels_title_y, _t("tasks"), 52, C_CREAM, true, 10)
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, _levels_progress_y, _t("levels_progress") % [mini(level_progress, LEVEL_COUNT), LEVEL_COUNT], 22, _a(C_CREAM, 0.65), false, 0)
 	for i in LEVEL_COUNT:
 		_draw_level_tile(i)
 	_draw_block_button(R_LEVELS_BACK, "levels_back", "orange", _t("back"), 30, C_CREAM, 1.0, 4)
+	var notice_y := 1224.0 if _layout_mode == "phone" else H - 20.0
 	if _notice_t > 0.0:
-		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 1224, _notice_text, 20, SKINS[skin_index].accent, true, 4)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, notice_y, _notice_text, 20, SKINS[skin_index].accent, true, 4)
 	elif level_progress >= LEVEL_COUNT:
-		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 1224, _t("all_levels_done"), 20, SKINS[skin_index].accent, true, 4)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, notice_y, _t("all_levels_done"), 20, SKINS[skin_index].accent, true, 4)
 
 func _draw_callout_text(text: String, size: int, alpha: float) -> void:
 	var chars: Array = []
@@ -5910,8 +6264,10 @@ func _draw_game() -> void:
 		var opaque_board := StyleBoxFlat.new()
 		opaque_board.bg_color = Color(sk.panel.r, sk.panel.g, sk.panel.b, 1.0)
 		opaque_board.set_corner_radius_all(28)
-		draw_style_box(opaque_board, Rect2(BOARD_ORIGIN + boff - Vector2(16, 16), Vector2(560, 560)))
-	draw_style_box(_panel_sb, Rect2(BOARD_ORIGIN + boff - Vector2(16, 16), Vector2(560, 560)))
+		var board_px := BOARD_CELL * 8.0 + 32.0
+		draw_style_box(opaque_board, Rect2(BOARD_ORIGIN + boff - Vector2(16, 16), Vector2(board_px, board_px)))
+	var board_px := BOARD_CELL * 8.0 + 32.0
+	draw_style_box(_panel_sb, Rect2(BOARD_ORIGIN + boff - Vector2(16, 16), Vector2(board_px, board_px)))
 	for y in 8:
 		for x in 8:
 			var idx: int = y * 8 + x
@@ -5986,7 +6342,7 @@ func _draw_game() -> void:
 			var p: Dictionary = reroll_old_hand[i]
 			var raw := clampf((reroll_t - float(i) * 0.035) / 0.28, 0.0, 1.0)
 			var e := _ease_out_cubic(raw)
-			var center := Vector2(SLOT_X[i], TRAY_Y - 230.0 * e)
+			var center := Vector2(SLOT_X[i], SLOT_Y[i] - 230.0 * e)
 			var ws := 1.0 - 0.15 * raw
 			draw_set_transform(center, 0.0, Vector2(ws, ws))
 			_draw_piece(p, Vector2.ZERO, _tray_cell_for_hand(reroll_old_hand), 1.0 - raw)
@@ -6000,7 +6356,7 @@ func _draw_game() -> void:
 			if raw <= 0.0:
 				continue
 			var e := _ease_out_cubic(raw)
-			var center := Vector2(SLOT_X[i], TRAY_Y + (1.0 - e) * 260.0)
+			var center := Vector2(SLOT_X[i], SLOT_Y[i] + (1.0 - e) * 260.0)
 			var ws := 0.85 + 0.15 * e
 			draw_set_transform(center, 0.0, Vector2(ws, ws))
 			_draw_piece(p, Vector2.ZERO, _tray_cell_for_hand(hand), raw)
@@ -6015,7 +6371,7 @@ func _draw_game() -> void:
 			if wp <= 0.0:
 				continue
 			var we := _ease_out_cubic(wp)
-			var center := Vector2(_hand_slot_x(i), TRAY_Y + (1.0 - we) * 44.0)
+			var center := _hand_slot_pos(i) + Vector2(0.0, (1.0 - we) * 44.0)
 			var ws := 0.82 + 0.18 * we
 			draw_set_transform(center, 0.0, Vector2(ws, ws))
 			_draw_piece(p, Vector2.ZERO, _tray_cell_for_hand(hand), we)
@@ -6073,10 +6429,12 @@ func _draw_game() -> void:
 			_draw_reroll_button(R_REROLL)
 			_draw_hearts()
 			_draw_gear()
-			draw_texture_rect(tex_diamond, Rect2(272, 64, 176, 176), false, Color(1, 1, 1, 0.24 + 0.05 * sin(game_time * 2.2)))
+			var diamond_rect := Rect2(_score_center - Vector2(_score_diamond, _score_diamond) * 0.5, Vector2(_score_diamond, _score_diamond))
+			draw_texture_rect(tex_diamond, diamond_rect, false, Color(1, 1, 1, 0.24 + 0.05 * sin(game_time * 2.2)))
 			var sp := 1.0 + 0.06 * score_pulse
-			draw_set_transform(Vector2(360, 152), 0.0, Vector2(sp, sp))
-			_text(HORIZONTAL_ALIGNMENT_CENTER, -W * 0.5, W, 28, str(roundi(display_score)), 80, sk.accent, true, 10)
+			draw_set_transform(_score_center, 0.0, Vector2(sp, sp))
+			var score_dy := _score_font * 0.35
+			_text(HORIZONTAL_ALIGNMENT_CENTER, -_level_ui_w * 0.5, _level_ui_w, score_dy, str(roundi(display_score)), _score_font, sk.accent, true, 10)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if not level_mode:
 		_draw_score_flyers()
@@ -6094,12 +6452,12 @@ func _draw_game() -> void:
 			var a := 1.0 if t < dur - 0.32 else clampf((dur - t) / 0.32, 0.0, 1.0)
 			var glow_hue := fposmod(game_time * 0.8 + t * 0.6, 1.0)
 			var glow_col := Color.from_hsv(glow_hue, 0.75, 1.0, 0.16 * a)
-			draw_set_transform(Vector2(360, 878.0 - 18.0 * t), 0.0, Vector2(s, s))
+			draw_set_transform(_callout_center - Vector2(0.0, 18.0 * t), 0.0, Vector2(s, s))
 			draw_texture_rect(tex_spark, Rect2(-330, -120, 660, 240), false, glow_col)
 			_draw_callout_text(str(callout.text), int(callout.get("size", 70)), a)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if _notice_t > 0.0:
-		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 1216, _notice_text, 20, SKINS[skin_index].accent, true, 4)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, _notice_y, _notice_text, 20, SKINS[skin_index].accent, true, 4)
 	if overlay_mode != "":
 		_draw_overlay()
 
@@ -6109,8 +6467,8 @@ func _draw_overlay() -> void:
 	if a <= 0.0:
 		return
 	var sk: Dictionary = SKINS[skin_index]
-	var s := 0.9 + 0.1 * _ease_out_cubic(a)
-	draw_set_transform(Vector2(360, 630), 0.0, Vector2(s, s))
+	var s := _overlay_scale * (0.9 + 0.1 * _ease_out_cubic(a))
+	draw_set_transform(_overlay_center, 0.0, Vector2(s, s))
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = _a(sk.panel, 0.97)
 	sb.set_corner_radius_all(30)
@@ -6190,12 +6548,12 @@ func _draw_overlay() -> void:
 
 func _draw_settings() -> void:
 	_draw_winter_weather(0.5)
-	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 148, _t("settings"), 54, C_CREAM, true, 10)
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, _settings_title_y, _t("settings"), 54, C_CREAM, true, 10)
 	_draw_pill(R_TAB_AUDIO, _t("tab_audio"), settings_tab == 0, "tab_audio", 20)
 	_draw_pill(R_TAB_SKINS, _t("tab_skins"), settings_tab == 1, "tab_skins", 20)
 	_draw_pill(R_TAB_ACCOUNT, _t("tab_account"), settings_tab == 2, "tab_account", 20)
 	_draw_pill(R_TAB_DEALER, _t("tab_dealer"), settings_tab == 3, "tab_dealer", 20)
-	draw_style_box(_panel_sb, Rect2(60, 270, 600, 610))
+	draw_style_box(_panel_sb, _settings_panel_rect)
 	if settings_tab == 0:
 		_draw_settings_audio()
 	elif settings_tab == 1:
@@ -6207,39 +6565,43 @@ func _draw_settings() -> void:
 	_draw_block_button(R_SETTINGS_BACK, "back", "orange", _t("back"), 32, C_CREAM, 1.0, 4)
 	_draw_block_button(R_SETTINGS_MENU, "settings_menu", "red", _t("main_menu"), 28, C_CREAM, 1.0, 4)
 	if _notice_t > 0.0:
-		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 1216, _notice_text, 20, SKINS[skin_index].accent, true, 4)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, _settings_notice_y, _notice_text, 20, SKINS[skin_index].accent, true, 4)
 	else:
-		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 1216, _t("settings_saved"), 18, _a(C_CREAM, 0.4), false, 0)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, _settings_notice_y, _t("settings_saved"), 18, _a(C_CREAM, 0.4), false, 0)
 	if dealer_info_mode != "":
 		_draw_dealer_info_modal()
 
 func _draw_settings_audio() -> void:
-	_text(HORIZONTAL_ALIGNMENT_LEFT, 100, -1, 326, _t("music"), 26, C_CREAM, true, 0)
-	_text(HORIZONTAL_ALIGNMENT_RIGHT, 220, 400, 326, "%d%%" % roundi(music_volume * 100.0), 20, _a(C_CREAM, 0.6), false, 0)
+	var dx := _settings_content_dx
+	var dy := _settings_content_dy
+	_text(HORIZONTAL_ALIGNMENT_LEFT, 100.0 + dx, -1, 326.0 + dy, _t("music"), 26, C_CREAM, true, 0)
+	_text(HORIZONTAL_ALIGNMENT_RIGHT, 220.0 + dx, 400, 326.0 + dy, "%d%%" % roundi(music_volume * 100.0), 20, _a(C_CREAM, 0.6), false, 0)
 	_draw_slider(R_MUSIC_TRACK, music_volume)
-	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 398, _t("track"), 18, _a(C_CREAM, 0.55), false, 0)
-	_text(HORIZONTAL_ALIGNMENT_CENTER, 164, 392, 456, _current_music_name(), 30, C_CREAM, true, 6)
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 398.0 + dy, _t("track"), 18, _a(C_CREAM, 0.55), false, 0)
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 164.0 + dx, 392, 456.0 + dy, _current_music_name(), 30, C_CREAM, true, 6)
 	_draw_arrow(R_MUSIC_PREV, true, "music_prev")
 	_draw_arrow(R_MUSIC_NEXT, false, "music_next")
 	_draw_pill(R_MUSIC_CUSTOM, _t("load_music"), false, "music_custom", 22)
-	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 574, _t("formats_audio"), 16, _a(C_CREAM, 0.35), false, 0)
-	_text(HORIZONTAL_ALIGNMENT_LEFT, 100, -1, 606, _t("sfx"), 26, C_CREAM, true, 0)
-	_text(HORIZONTAL_ALIGNMENT_RIGHT, 220, 400, 606, "%d%%" % roundi(sfx_volume * 100.0), 20, _a(C_CREAM, 0.6), false, 0)
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 574.0 + dy, _t("formats_audio"), 16, _a(C_CREAM, 0.35), false, 0)
+	_text(HORIZONTAL_ALIGNMENT_LEFT, 100.0 + dx, -1, 606.0 + dy, _t("sfx"), 26, C_CREAM, true, 0)
+	_text(HORIZONTAL_ALIGNMENT_RIGHT, 220.0 + dx, 400, 606.0 + dy, "%d%%" % roundi(sfx_volume * 100.0), 20, _a(C_CREAM, 0.6), false, 0)
 	_draw_slider(R_SFX_TRACK, sfx_volume)
-	_text(HORIZONTAL_ALIGNMENT_LEFT, 100, -1, 692, _t("narrator"), 26, C_CREAM, true, 0)
+	_text(HORIZONTAL_ALIGNMENT_LEFT, 100.0 + dx, -1, 692.0 + dy, _t("narrator"), 26, C_CREAM, true, 0)
 	_draw_switch(R_NARRATOR, voice_anim)
-	_text(HORIZONTAL_ALIGNMENT_LEFT, 100, -1, 776, _t("vibration"), 26, C_CREAM, true, 0)
+	_text(HORIZONTAL_ALIGNMENT_LEFT, 100.0 + dx, -1, 776.0 + dy, _t("vibration"), 26, C_CREAM, true, 0)
 	_draw_switch(R_VIBRATION, vib_anim)
 
 func _draw_settings_skins() -> void:
 	var sk: Dictionary = SKINS[skin_index]
 	var sid: String = sk.id
-	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 330, _t("skin"), 22, _a(C_CREAM, 0.65), false, 0)
-	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 402, _skin_name(sk).to_upper(), 38, C_CREAM, true, 8)
+	var dx := _settings_content_dx
+	var dy := _settings_content_dy
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 330.0 + dy, _t("skin"), 22, _a(C_CREAM, 0.65), false, 0)
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 402.0 + dy, _skin_name(sk).to_upper(), 38, C_CREAM, true, 8)
 	var pop := 0.0
 	if skin_pop_t < 0.3:
 		pop = sin(skin_pop_t / 0.3 * PI) * 0.12
-	draw_set_transform(Vector2(360, 544), 0.0, Vector2(1.0 + pop, 1.0 + pop))
+	draw_set_transform(Vector2(360.0 + dx, 544.0 + dy), 0.0, Vector2(1.0 + pop, 1.0 + pop))
 	for i in COLOR_COUNT:
 		var rx := -96.0 + float(i % 3) * 64.0
 		var ry := -64.0 + float(i / 3) * 64.0
@@ -6247,64 +6609,66 @@ func _draw_settings_skins() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_draw_arrow(R_SKIN_LEFT, true, "skin_l")
 	_draw_arrow(R_SKIN_RIGHT, false, "skin_r")
-	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 638, _t("skin_hint"), 18, _a(C_CREAM, 0.4), false, 0)
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 638.0 + dy, _t("skin_hint"), 18, _a(C_CREAM, 0.4), false, 0)
 	_draw_pill(R_SKIN_UPLOAD, _t("skin_upload"), false, "skin_upload", 24)
-	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 782, _t("formats_image"), 16, _a(C_CREAM, 0.35), false, 0)
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 782.0 + dy, _t("formats_image"), 16, _a(C_CREAM, 0.35), false, 0)
 
 func _draw_settings_account() -> void:
+	var dy := _settings_content_dy
 	if auth_login_active:
-		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 322, _t("login_title") % _provider_label(auth_login_provider), 22, _a(C_CREAM, 0.65), false, 0)
-		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 378, _t("login_hint"), 22, C_CREAM, true, 4)
-		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 474, auth_user_code, 64, SKINS[skin_index].accent, true, 12)
-		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 522, _t("login_wait"), 18, _a(C_CREAM, 0.6), false, 0)
-		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 544, _t("login_copied"), 16, _a(C_CREAM, 0.4), false, 0)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 322.0 + dy, _t("login_title") % _provider_label(auth_login_provider), 22, _a(C_CREAM, 0.65), false, 0)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 378.0 + dy, _t("login_hint"), 22, C_CREAM, true, 4)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 474.0 + dy, auth_user_code, 64, SKINS[skin_index].accent, true, 12)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 522.0 + dy, _t("login_wait"), 18, _a(C_CREAM, 0.6), false, 0)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 544.0 + dy, _t("login_copied"), 16, _a(C_CREAM, 0.4), false, 0)
 		_draw_block_button(R_AUTH_OPEN, "auth_open", "blue", _t("login_open"), 28, C_CREAM, 1.0, 4)
 		_draw_pill(R_AUTH_CANCEL, _t("login_cancel"), false, "auth_cancel", 24)
 	elif auth_token != "":
-		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 322, _t("signed_in"), 20, _a(C_CREAM, 0.6), false, 0)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 322.0 + dy, _t("signed_in"), 20, _a(C_CREAM, 0.6), false, 0)
 		var display := auth_name if auth_name != "" else auth_login
 		if display.length() > 28:
 			display = display.substr(0, 27) + "…"
-		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 378, display, 36, C_CREAM, true, 8)
-		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 416, _t("signed_in_via") % _provider_label(auth_provider), 20, _a(C_CREAM, 0.6), false, 0)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 378.0 + dy, display, 36, C_CREAM, true, 8)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 416.0 + dy, _t("signed_in_via") % _provider_label(auth_provider), 20, _a(C_CREAM, 0.6), false, 0)
 		var remote_text := str(auth_remote_best) if auth_remote_best >= 0 else "—"
 		var remote_level_text := str(auth_remote_level) if auth_remote_level >= 0 else "—"
-		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 460, _t("server_best") % [remote_text, remote_level_text], 20, C_CREAM, true, 4)
-		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 492, _t("local_best") % [best, level_progress], 20, C_CREAM, true, 4)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 460.0 + dy, _t("server_best") % [remote_text, remote_level_text], 20, C_CREAM, true, 4)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 492.0 + dy, _t("local_best") % [best, level_progress], 20, C_CREAM, true, 4)
 		var status_text := _t("auto_sync")
 		if auth_syncing:
 			status_text = _t("syncing")
 		elif auth_sync_failed:
 			status_text = _t("auto_sync_offline")
-		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 524, status_text, 18, _a(C_CREAM, 0.55), false, 0)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 524.0 + dy, status_text, 18, _a(C_CREAM, 0.55), false, 0)
 		_draw_block_button(R_ACCOUNT_LOGOUT, "account_logout", "red", _t("logout"), 26, C_CREAM, 1.0, 4)
 	else:
-		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 328, _t("tab_account"), 22, _a(C_CREAM, 0.65), false, 0)
-		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 374, _t("account_intro_1"), 20, C_CREAM, true, 4)
-		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 400, _t("account_intro_2"), 20, C_CREAM, true, 4)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 328.0 + dy, _t("tab_account"), 22, _a(C_CREAM, 0.65), false, 0)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 374.0 + dy, _t("account_intro_1"), 20, C_CREAM, true, 4)
+		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 400.0 + dy, _t("account_intro_2"), 20, C_CREAM, true, 4)
 		_draw_provider_button("google", R_AUTH_GOOGLE, _t("login_google"), "auth_google")
 		_draw_provider_button("github", R_AUTH_GITHUB, _t("login_github"), "auth_github")
 		if auth_providers_loaded and not auth_server_ok:
-			_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 676, _t("login_no_server"), 18, _a(C_CREAM, 0.55), false, 0)
+			_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 676.0 + dy, _t("login_no_server"), 18, _a(C_CREAM, 0.55), false, 0)
 		elif auth_providers_loaded and auth_providers.is_empty():
-			_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 676, _t("login_no_providers"), 18, _a(C_CREAM, 0.55), false, 0)
+			_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 676.0 + dy, _t("login_no_providers"), 18, _a(C_CREAM, 0.55), false, 0)
 		elif auth_providers_loaded and not auth_providers.has("google"):
-			_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 676, _t("login_unavailable") % "Google", 18, _a(C_CREAM, 0.55), false, 0)
+			_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 676.0 + dy, _t("login_unavailable") % "Google", 18, _a(C_CREAM, 0.55), false, 0)
 		elif auth_providers_loaded and not auth_providers.has("github"):
-			_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 676, _t("login_unavailable") % "GitHub", 18, _a(C_CREAM, 0.55), false, 0)
+			_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 676.0 + dy, _t("login_unavailable") % "GitHub", 18, _a(C_CREAM, 0.55), false, 0)
 		else:
-			_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 676, _t("account_optional"), 18, _a(C_CREAM, 0.45), false, 0)
+			_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 676.0 + dy, _t("account_optional"), 18, _a(C_CREAM, 0.45), false, 0)
 	_draw_repo_link()
 
 func _draw_settings_dealer() -> void:
-	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 330, _t("dealer_title"), 22, _a(C_CREAM, 0.65), false, 0)
-	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 366, _t("dealer_hint"), 18, _a(C_CREAM, 0.4), false, 0)
+	var dy := _settings_content_dy
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 330.0 + dy, _t("dealer_title"), 22, _a(C_CREAM, 0.65), false, 0)
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 366.0 + dy, _t("dealer_hint"), 18, _a(C_CREAM, 0.4), false, 0)
 	_draw_dealer_option(R_DEALER_CLASSIC, "dealer_classic", _t("dealer_classic"), _t("dealer_classic_short"), dealer_mode == "classic")
 	_draw_dealer_option(R_DEALER_OLD, "dealer_old", _t("dealer_old"), _t("dealer_old_short"), dealer_mode == "old")
 	_draw_dealer_info_icon(R_DEALER_INFO_CLASSIC, "dealer_info_classic")
 	_draw_dealer_info_icon(R_DEALER_INFO_OLD, "dealer_info_old")
-	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 752, _t("dealer_scope_1"), 16, _a(C_CREAM, 0.42), false, 0)
-	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 778, _t("dealer_scope_2"), 16, _a(C_CREAM, 0.42), false, 0)
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 752.0 + dy, _t("dealer_scope_1"), 16, _a(C_CREAM, 0.42), false, 0)
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 778.0 + dy, _t("dealer_scope_2"), 16, _a(C_CREAM, 0.42), false, 0)
 
 func _draw_dealer_option(rect: Rect2, key: String, title: String, subtitle: String, selected: bool) -> void:
 	var sk: Dictionary = SKINS[skin_index]
@@ -6349,12 +6713,14 @@ func _draw_dealer_info_modal() -> void:
 	draw_style_box(_panel_sb, R_DEALER_INFO_PANEL)
 	var title_key := "dealer_info_classic_title" if dealer_info_mode == "classic" else "dealer_info_old_title"
 	var body_key := "dealer_info_classic" if dealer_info_mode == "classic" else "dealer_info_old"
-	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 300, _t(title_key), 30, SKINS[skin_index].accent, true, 6)
+	var dy := 0.0 if _layout_mode == "phone" else -80.0
+	var dx := 0.0 if _layout_mode == "phone" else W * 0.5 - 360.0
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 300.0 + dy, _t(title_key), 30, SKINS[skin_index].accent, true, 6)
 	var lines: PackedStringArray = _t(body_key).split("\n")
-	var y := 360.0
+	var y := 360.0 + dy
 	for line in lines:
 		if line != "":
-			_text(HORIZONTAL_ALIGNMENT_LEFT, 110, 500, y, line, 18, _a(C_CREAM, 0.9), false, 0)
+			_text(HORIZONTAL_ALIGNMENT_LEFT, 110.0 + dx, 500, y, line, 18, _a(C_CREAM, 0.9), false, 0)
 		y += 27.0
 	_draw_block_button(R_DEALER_INFO_CLOSE, "dealer_info_close", "orange", _t("close"), 26, C_CREAM, 1.0, 4)
 
@@ -6387,7 +6753,8 @@ func _draw_provider_button(provider: String, rect: Rect2, label: String, key: St
 	_text(HORIZONTAL_ALIGNMENT_CENTER, rect.position.x + 98.0, rect.size.x - 118.0, rect.position.y + rect.size.y * 0.5 + text_size * 0.34, label, text_size, Color(1, 1, 1, 0.98), true, 0)
 
 func _draw_repo_link() -> void:
-	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 768, _t("repo_heading"), 20, _a(C_CREAM, 0.62), false, 0)
+	var dy := _settings_content_dy
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 768.0 + dy, _t("repo_heading"), 20, _a(C_CREAM, 0.62), false, 0)
 	var link_text := REPO_URL.trim_prefix("https://github.com/")
 	var link_size := 20
 	var text_width := font_bold.get_string_size(link_text, HORIZONTAL_ALIGNMENT_LEFT, -1, link_size).x
@@ -6395,7 +6762,7 @@ func _draw_repo_link() -> void:
 	var gap := 10.0
 	var total := icon_size + gap + text_width
 	var x0 := (W - total) * 0.5
-	var cy := 810.0
+	var cy := 810.0 + dy
 	var h := float(hover_anim.get("account_repo", 0.0))
 	var link_color := Color(0.76, 0.88, 1.0).lerp(Color(1, 1, 1), 0.55 * h)
 	draw_texture_rect(tex_github_mark, Rect2(x0, cy - icon_size * 0.5, icon_size, icon_size), false)
@@ -7243,7 +7610,7 @@ func _level_rules_selftest() -> int:
 				fails += 1
 				print("LEVELRULES FAIL: picture hand size")
 			for i in hand.size():
-				_on_press(Vector2(_hand_slot_x(i), TRAY_Y))
+				_on_press(_hand_slot_pos(i))
 				if drag_index != i:
 					fails += 1
 					print("LEVELRULES FAIL: picture piece not selectable")
@@ -7613,7 +7980,7 @@ func _run_mobiletest() -> void:
 		var anchor := _anchor_from_mask(p, ps[0])
 		if anchor.x < 0:
 			continue
-		var tray_center := Vector2(SLOT_X[i], TRAY_Y)
+		var tray_center := _hand_slot_pos(i)
 		var desired := BOARD_ORIGIN + Vector2(anchor.x, anchor.y) * BOARD_CELL + Vector2(p.w, p.h) * BOARD_CELL * 0.5
 		var press_screen := position + tray_center * scale
 		var release_stage := desired + Vector2(0, _drag_lift(p))
@@ -7637,6 +8004,65 @@ func _run_mobiletest() -> void:
 		ok = hand_used[i]
 		break
 	print("MOBILETEST scale=%.2f touch=%s" % [_layout_scale, "ok" if ok else "fail"])
+	get_tree().quit(0 if ok else 1)
+
+func _layout_inside(rect: Rect2) -> bool:
+	return rect.position.x >= -0.6 and rect.position.y >= -0.6 and rect.end.x <= W + 0.6 and rect.end.y <= H + 0.6
+
+func _layout_hash_ok() -> bool:
+	var ok := true
+	if not _layout_inside(Rect2(BOARD_ORIGIN, Vector2(BOARD_CELL * 8.0, BOARD_CELL * 8.0))):
+		ok = false
+	for i in 3:
+		var center := _hand_slot_pos(i)
+		if not _layout_inside(Rect2(center - Vector2(TRAY_SLOT_WIDTH, TRAY_MAX_HEIGHT) * 0.5, Vector2(TRAY_SLOT_WIDTH, TRAY_MAX_HEIGHT))):
+			ok = false
+	for rect in [R_GEAR, R_LEVEL_BACK, R_UNDO, R_LEVEL_UNDO, R_REROLL]:
+		if not _layout_inside(rect):
+			ok = false
+	var logo_rect := Rect2(_menu_logo_center - _menu_logo_size * 0.5, _menu_logo_size)
+	if not _layout_inside(logo_rect):
+		ok = false
+	for rect in [R_MENU_PLAY, R_MENU_NEW, R_MENU_TASKS, R_MENU_SETTINGS, _menu_tasks_rect(), _menu_settings_rect()]:
+		if not _layout_inside(rect):
+			ok = false
+	if not _layout_inside(_level_tile_rect(LEVEL_COUNT - 1)):
+		ok = false
+	if not _layout_inside(R_LEVELS_BACK):
+		ok = false
+	for rect in [R_SETTINGS_BACK, R_SETTINGS_MENU, _settings_panel_rect, R_TAB_AUDIO, R_TAB_SKINS, R_TAB_ACCOUNT, R_TAB_DEALER,
+			R_MUSIC_TRACK, R_SFX_TRACK, R_MUSIC_PREV, R_MUSIC_NEXT, R_MUSIC_CUSTOM, R_NARRATOR, R_VIBRATION,
+			R_SKIN_LEFT, R_SKIN_RIGHT, R_SKIN_UPLOAD, R_AUTH_GOOGLE, R_AUTH_GITHUB, R_AUTH_OPEN, R_AUTH_CANCEL,
+			R_ACCOUNT_LOGOUT, R_ACCOUNT_REPO, R_DEALER_CLASSIC, R_DEALER_OLD, R_DEALER_INFO_CLASSIC, R_DEALER_INFO_OLD]:
+		if not _layout_inside(rect):
+			ok = false
+	for rect in [R_OVER_PRIMARY_FINAL, R_OVER_SECONDARY_FINAL, R_OVER_PRIMARY_LOSS, R_OVER_SECONDARY_LOSS,
+			R_OVER_REPORT, R_OVER_REPORT_BACK, R_UPDATE_PRIMARY, R_UPDATE_SECONDARY, R_UPDATE_CANCEL,
+			R_DEALER_INFO_PANEL, R_DEALER_INFO_CLOSE, R_UPDATE_REMINDER]:
+		if not _layout_inside(rect):
+			ok = false
+	if _layout_mode == "wide" and W >= 1400.0:
+		var saved_state := _has_saved_run
+		_has_saved_run = false
+		var no_save_rects := [R_MENU_TASKS, R_MENU_SETTINGS]
+		_has_saved_run = true
+		var save_rects := [R_MENU_NEW, _menu_tasks_rect(), _menu_settings_rect()]
+		_has_saved_run = saved_state
+		for rect in no_save_rects + save_rects:
+			if logo_rect.intersects(rect):
+				ok = false
+	if _layout_mode != "phone":
+		var panel_left := _level_ui_left + 92.0
+		if R_LEVEL_BACK.end.x > panel_left + 0.6 or R_UNDO.end.x > panel_left + 0.6:
+			ok = false
+	return ok
+
+func _run_layouttest() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_apply_mobile_layout()
+	var ok := _layout_hash_ok()
+	print("LAYOUTTEST mode=%s scale=%.2f design=%dx%d %s" % [_layout_mode, _layout_scale, roundi(W), roundi(H), "ok" if ok else "fail"])
 	get_tree().quit(0 if ok else 1)
 
 func _run_run_save_test() -> void:
@@ -7938,7 +8364,7 @@ func _test_drag() -> bool:
 		var anchor := _anchor_from_mask(p, ps[0])
 		if anchor.x < 0:
 			continue
-		var tray_center := Vector2(SLOT_X[i], TRAY_Y)
+		var tray_center := _hand_slot_pos(i)
 		var desired := BOARD_ORIGIN + Vector2(anchor.x, anchor.y) * BOARD_CELL + Vector2(p.w, p.h) * BOARD_CELL * 0.5
 		mouse_pos = tray_center
 		_on_press(tray_center)
@@ -7964,7 +8390,7 @@ func _test_touch() -> bool:
 		var anchor := _anchor_from_mask(p, ps[0])
 		if anchor.x < 0:
 			continue
-		var tray_center := Vector2(SLOT_X[i], TRAY_Y)
+		var tray_center := _hand_slot_pos(i)
 		var desired := BOARD_ORIGIN + Vector2(anchor.x, anchor.y) * BOARD_CELL + Vector2(p.w, p.h) * BOARD_CELL * 0.5
 		var press := InputEventScreenTouch.new()
 		press.index = 0

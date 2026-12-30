@@ -27,6 +27,7 @@ const MAX_UNDOS := 2
 const MAX_REROLLS := 2
 const COLOR_COUNT := 6
 const CFG_PATH := "user://glowblocks.cfg"
+var cfg_path: String = CFG_PATH
 var run_path := "user://glowblocks_run.cfg"
 const CLOUD_META_PATH := "user://glowblocks_cloud.cfg"
 const API_BASE_DEFAULT := "https://109-248-161-218.sslip.io:8443/glow-api"
@@ -107,10 +108,11 @@ var R_MENU_NEW := Rect2(190, 760, 340, 92)
 var R_LEVELS_BACK := Rect2(170, 1080, 380, 96)
 var R_SETTINGS_BACK := Rect2(170, 930, 380, 96)
 var R_SETTINGS_MENU := Rect2(170, 1050, 380, 96)
-var R_TAB_AUDIO := Rect2(50, 184, 140, 64)
-var R_TAB_SKINS := Rect2(210, 184, 140, 64)
-var R_TAB_ACCOUNT := Rect2(370, 184, 140, 64)
-var R_TAB_DEALER := Rect2(530, 184, 140, 64)
+var R_TAB_AUDIO := Rect2(64, 184, 112, 64)
+var R_TAB_SKINS := Rect2(184, 184, 112, 64)
+var R_TAB_ACCOUNT := Rect2(304, 184, 112, 64)
+var R_TAB_DEALER := Rect2(424, 184, 112, 64)
+var R_TAB_LANGUAGE := Rect2(544, 184, 112, 64)
 var R_SKIN_LEFT := Rect2(96, 486, 76, 110)
 var R_SKIN_RIGHT := Rect2(548, 486, 76, 110)
 var R_VIBRATION := Rect2(540, 738, 100, 56)
@@ -133,6 +135,9 @@ var R_DEALER_INFO_CLASSIC := Rect2(566, 441, 48, 48)
 var R_DEALER_INFO_OLD := Rect2(566, 611, 48, 48)
 var R_DEALER_INFO_PANEL := Rect2(50, 220, 620, 790)
 var R_DEALER_INFO_CLOSE := Rect2(220, 910, 280, 64)
+var R_LANG_AUTO := Rect2(95, 398, 530, 124)
+var R_LANG_RU := Rect2(95, 536, 530, 124)
+var R_LANG_EN := Rect2(95, 674, 530, 124)
 var R_OVER_PRIMARY_FINAL := Rect2(160, 694, 400, 104)
 var R_OVER_SECONDARY_FINAL := Rect2(245, 816, 230, 72)
 var R_OVER_PRIMARY_LOSS := Rect2(160, 632, 400, 100)
@@ -162,6 +167,16 @@ const LOCALE_TEXT := {
 		"tab_skins": "BLOCKS",
 		"tab_account": "ACCOUNT",
 		"tab_dealer": "DEALER",
+		"tab_language": "LANGUAGE",
+		"language_title": "INTERFACE LANGUAGE",
+		"language_hint": "Applies immediately and is saved automatically",
+		"language_system": "Follow system",
+		"language_system_desc": "Uses your device language: %s",
+		"language_russian": "Русский",
+		"language_russian_desc": "Russian interface",
+		"language_english": "English",
+		"language_english_desc": "English interface",
+		"language_changed": "Interface language changed",
 		"dealer_title": "DEALER MODE",
 		"dealer_hint": "How the dealer chooses pieces",
 		"dealer_classic": "CLASSIC",
@@ -333,6 +348,16 @@ const LOCALE_TEXT := {
 		"tab_skins": "БЛОКИ",
 		"tab_account": "АККАУНТ",
 		"tab_dealer": "ДИЛЕР",
+		"tab_language": "ЯЗЫК",
+		"language_title": "ЯЗЫК ИНТЕРФЕЙСА",
+		"language_hint": "Применяется сразу и сохраняется автоматически",
+		"language_system": "Как в системе",
+		"language_system_desc": "Язык берётся из системы: %s",
+		"language_russian": "Русский",
+		"language_russian_desc": "Русский интерфейс",
+		"language_english": "English",
+		"language_english_desc": "Английский интерфейс",
+		"language_changed": "Язык изменён",
 		"dealer_title": "РЕЖИМ ДИЛЕРА",
 		"dealer_hint": "Как дилер подбирает фигуры",
 		"dealer_classic": "КЛАССИЧЕСКИЙ",
@@ -500,7 +525,7 @@ const LOCALE_TEXT := {
 var SKINS: Array = []
 var _lang: String = "en"
 var _lang_fixed: String = ""
-var _lang_poll: float = 0.0
+var language_setting: String = "auto"
 
 var screen: int = Screen.MENU
 var transitioning: bool = true
@@ -753,7 +778,9 @@ func _ready() -> void:
 	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	for a in args:
 		if a.begins_with("--lang="):
-			_lang_fixed = a.substr(7).to_lower()
+			var wanted_lang := a.substr(7).to_lower()
+			if wanted_lang == "ru" or wanted_lang == "en":
+				_lang_fixed = wanted_lang
 		elif a.begins_with("--api="):
 			api_base = a.substr(6).strip_edges().trim_suffix("/")
 		elif a.begins_with("--updateurl="):
@@ -769,11 +796,11 @@ func _ready() -> void:
 			update_debug_download_only = true
 		elif a == "--updatetestapply":
 			update_debug_download = true
-	_lang = _lang_fixed if _lang_fixed != "" else _detect_language()
 	if not _no_persist:
 		_load_progress()
 		_load_saved_run_info()
 		_load_cloud_meta()
+	_lang = _resolve_language()
 	_auto_sync_poll_timer = AUTO_SYNC_POLL
 	if _levels_structure_dirty:
 		call_deferred("_save_progress")
@@ -791,7 +818,7 @@ func _ready() -> void:
 	_track_sb = StyleBoxFlat.new()
 	_track_sb.bg_color = Color(0.14, 0.05, 0.03, 0.65)
 	_track_sb.set_corner_radius_all(10)
-	for k in ["play", "new_game", "tasks", "settings", "back", "settings_menu", "levels_back", "level_back", "gear", "undo", "reroll", "skin_l", "skin_r", "vibrate", "ove_primary", "ove_secondary", "ove_report", "ove_report_back", "tab_audio", "tab_skins", "tab_account", "tab_dealer", "music_prev", "music_next", "music_custom", "narrator", "skin_upload", "auth_google", "auth_github", "auth_open", "auth_cancel", "account_logout", "account_repo", "dealer_classic", "dealer_old", "dealer_info_classic", "dealer_info_old", "dealer_info_close", "update_primary", "update_secondary", "update_cancel", "update_reminder"]:
+	for k in ["play", "new_game", "tasks", "settings", "back", "settings_menu", "levels_back", "level_back", "gear", "undo", "reroll", "skin_l", "skin_r", "vibrate", "ove_primary", "ove_secondary", "ove_report", "ove_report_back", "tab_audio", "tab_skins", "tab_account", "tab_dealer", "tab_language", "music_prev", "music_next", "music_custom", "narrator", "skin_upload", "auth_google", "auth_github", "auth_open", "auth_cancel", "account_logout", "account_repo", "dealer_classic", "dealer_old", "dealer_info_classic", "dealer_info_old", "dealer_info_close", "lang_auto", "lang_ru", "lang_en", "update_primary", "update_secondary", "update_cancel", "update_reminder"]:
 		hover_anim[k] = 0.0
 	for i in LEVEL_COUNT:
 		hover_anim["level_%d" % i] = 0.0
@@ -1139,6 +1166,7 @@ func _apply_skin() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_RESUMED:
+		_refresh_auto_language()
 		if not _no_persist and auth_token != "":
 			_auto_sync_poll_timer = 0.0
 			_auto_sync_debounce = 0.0
@@ -1155,7 +1183,7 @@ func _notification(what: int) -> void:
 
 func _load_progress() -> void:
 	var cfg := ConfigFile.new()
-	if cfg.load(CFG_PATH) == OK:
+	if cfg.load(cfg_path) == OK:
 		best = int(cfg.get_value("game", "best", 0))
 		music_volume = clampf(float(cfg.get_value("audio", "music", 0.65)), 0.0, 1.0)
 		sfx_volume = clampf(float(cfg.get_value("audio", "sfx", 0.85)), 0.0, 1.0)
@@ -1165,6 +1193,9 @@ func _load_progress() -> void:
 		dealer_mode = str(cfg.get_value("game", "dealer_mode", "classic"))
 		if dealer_mode != "classic" and dealer_mode != "old":
 			dealer_mode = "classic"
+		language_setting = str(cfg.get_value("game", "language", "auto"))
+		if language_setting != "auto" and language_setting != "ru" and language_setting != "en":
+			language_setting = "auto"
 		_saved_skin_id = str(cfg.get_value("game", "skin_id", ""))
 		_saved_music_id = str(cfg.get_value("audio", "track_id", ""))
 		auth_token = str(cfg.get_value("account", "token", ""))
@@ -1194,6 +1225,7 @@ func _save_progress() -> void:
 	cfg.set_value("game", "skin_id", str(SKINS[skin_index].id) if skin_index >= 0 and skin_index < SKINS.size() else "amber")
 	cfg.set_value("game", "vibration", vibration)
 	cfg.set_value("game", "dealer_mode", dealer_mode)
+	cfg.set_value("game", "language", language_setting)
 	cfg.set_value("audio", "music", music_volume)
 	cfg.set_value("audio", "sfx", sfx_volume)
 	cfg.set_value("audio", "voice", voice_enabled)
@@ -1204,7 +1236,7 @@ func _save_progress() -> void:
 	cfg.set_value("account", "login", auth_login)
 	cfg.set_value("levels", "progress", level_progress)
 	cfg.set_value("levels", "structure", 3)
-	cfg.save(CFG_PATH)
+	cfg.save(cfg_path)
 
 func _read_run_cfg():
 	if not FileAccess.file_exists(run_path):
@@ -3289,10 +3321,11 @@ func _set_layout_defaults() -> void:
 	R_LEVELS_BACK = Rect2(170, 1080, 380, 96)
 	R_SETTINGS_BACK = Rect2(170, 930, 380, 96)
 	R_SETTINGS_MENU = Rect2(170, 1050, 380, 96)
-	R_TAB_AUDIO = Rect2(50, 184, 140, 64)
-	R_TAB_SKINS = Rect2(210, 184, 140, 64)
-	R_TAB_ACCOUNT = Rect2(370, 184, 140, 64)
-	R_TAB_DEALER = Rect2(530, 184, 140, 64)
+	R_TAB_AUDIO = Rect2(64, 184, 112, 64)
+	R_TAB_SKINS = Rect2(184, 184, 112, 64)
+	R_TAB_ACCOUNT = Rect2(304, 184, 112, 64)
+	R_TAB_DEALER = Rect2(424, 184, 112, 64)
+	R_TAB_LANGUAGE = Rect2(544, 184, 112, 64)
 	R_SKIN_LEFT = Rect2(96, 486, 76, 110)
 	R_SKIN_RIGHT = Rect2(548, 486, 76, 110)
 	R_VIBRATION = Rect2(540, 738, 100, 56)
@@ -3315,6 +3348,9 @@ func _set_layout_defaults() -> void:
 	R_DEALER_INFO_OLD = Rect2(566, 611, 48, 48)
 	R_DEALER_INFO_PANEL = Rect2(50, 220, 620, 790)
 	R_DEALER_INFO_CLOSE = Rect2(220, 910, 280, 64)
+	R_LANG_AUTO = Rect2(95, 398, 530, 124)
+	R_LANG_RU = Rect2(95, 536, 530, 124)
+	R_LANG_EN = Rect2(95, 674, 530, 124)
 	R_OVER_PRIMARY_FINAL = Rect2(160, 694, 400, 104)
 	R_OVER_SECONDARY_FINAL = Rect2(245, 816, 230, 72)
 	R_OVER_PRIMARY_LOSS = Rect2(160, 632, 400, 100)
@@ -3457,11 +3493,12 @@ func _apply_settings_layout() -> void:
 	var dx := _settings_content_dx
 	var dy := _settings_content_dy
 	var tab_y := _settings_panel_rect.position.y - 72.0
-	var tab_x := W * 0.5 - 295.0
-	R_TAB_AUDIO = Rect2(tab_x, tab_y, 140.0, 60.0)
-	R_TAB_SKINS = Rect2(tab_x + 150.0, tab_y, 140.0, 60.0)
-	R_TAB_ACCOUNT = Rect2(tab_x + 300.0, tab_y, 140.0, 60.0)
-	R_TAB_DEALER = Rect2(tab_x + 450.0, tab_y, 140.0, 60.0)
+	var tab_x := W * 0.5 - 296.0
+	R_TAB_AUDIO = Rect2(tab_x, tab_y, 112.0, 60.0)
+	R_TAB_SKINS = Rect2(tab_x + 120.0, tab_y, 112.0, 60.0)
+	R_TAB_ACCOUNT = Rect2(tab_x + 240.0, tab_y, 112.0, 60.0)
+	R_TAB_DEALER = Rect2(tab_x + 360.0, tab_y, 112.0, 60.0)
+	R_TAB_LANGUAGE = Rect2(tab_x + 480.0, tab_y, 112.0, 60.0)
 	R_MUSIC_TRACK = Rect2(100.0 + dx, 344.0 + dy, 520.0, 18.0)
 	R_SFX_TRACK = Rect2(100.0 + dx, 624.0 + dy, 520.0, 18.0)
 	R_MUSIC_PREV = Rect2(100.0 + dx, 408.0 + dy, 64.0, 64.0)
@@ -3482,6 +3519,9 @@ func _apply_settings_layout() -> void:
 	R_DEALER_OLD = Rect2(95.0 + dx, 560.0 + dy, 530.0, 150.0)
 	R_DEALER_INFO_CLASSIC = Rect2(566.0 + dx, 441.0 + dy, 48.0, 48.0)
 	R_DEALER_INFO_OLD = Rect2(566.0 + dx, 611.0 + dy, 48.0, 48.0)
+	R_LANG_AUTO = Rect2(95.0 + dx, 398.0 + dy, 530.0, 124.0)
+	R_LANG_RU = Rect2(95.0 + dx, 536.0 + dy, 530.0, 124.0)
+	R_LANG_EN = Rect2(95.0 + dx, 674.0 + dy, 530.0, 124.0)
 
 func _overlay_rect(base: Rect2, s: float) -> Rect2:
 	return Rect2(_overlay_center + (base.position - Vector2(360.0, 630.0)) * s, base.size * s)
@@ -3806,6 +3846,9 @@ func _on_press(pos: Vector2) -> void:
 		elif R_TAB_DEALER.has_point(pos):
 			settings_tab = 3
 			_sfx("pick")
+		elif R_TAB_LANGUAGE.has_point(pos):
+			settings_tab = 4
+			_sfx("pick")
 		elif settings_tab == 0:
 			if R_MUSIC_PREV.has_point(pos):
 				_cycle_music_track(-1)
@@ -3856,7 +3899,7 @@ func _on_press(pos: Vector2) -> void:
 			if R_ACCOUNT_REPO.has_point(pos):
 				_sfx("pick")
 				_open_repo()
-		else:
+		elif settings_tab == 3:
 			if R_DEALER_INFO_CLASSIC.has_point(pos):
 				dealer_info_mode = "classic"
 				_sfx("pick")
@@ -3867,6 +3910,16 @@ func _on_press(pos: Vector2) -> void:
 				_set_dealer_mode("classic")
 			elif R_DEALER_OLD.has_point(pos):
 				_set_dealer_mode("old")
+		elif settings_tab == 4:
+			if R_LANG_AUTO.has_point(pos):
+				_sfx("pick")
+				_set_language_setting("auto")
+			elif R_LANG_RU.has_point(pos):
+				_sfx("pick")
+				_set_language_setting("ru")
+			elif R_LANG_EN.has_point(pos):
+				_sfx("pick")
+				_set_language_setting("en")
 		return
 	if level_mode and (level_ending or level_boss_intro_active):
 		return
@@ -4947,14 +5000,31 @@ func _lives_text(n: int) -> String:
 	return "NO LIVES LEFT"
 
 func _detect_language() -> String:
-	var count := DisplayServer.keyboard_get_layout_count()
-	if count > 0:
-		var idx := DisplayServer.keyboard_get_current_layout()
-		if idx >= 0:
-			var lang := DisplayServer.keyboard_get_layout_language(idx)
-			if lang != "":
-				return "ru" if lang.begins_with("ru") else "en"
 	return "ru" if OS.get_locale_language() == "ru" else "en"
+
+func _resolve_language() -> String:
+	if _lang_fixed != "":
+		return _lang_fixed
+	if language_setting == "ru" or language_setting == "en":
+		return language_setting
+	return _detect_language()
+
+func _refresh_auto_language() -> void:
+	if _lang_fixed != "" or language_setting != "auto":
+		return
+	var detected := _detect_language()
+	if detected != _lang:
+		_lang = detected
+
+func _set_language_setting(value: String) -> void:
+	if value != "auto" and value != "ru" and value != "en":
+		return
+	if language_setting == value:
+		return
+	language_setting = value
+	_lang = _resolve_language()
+	_show_notice(_t("language_changed"))
+	_save_progress()
 
 
 func _process(delta: float) -> void:
@@ -4992,13 +5062,6 @@ func _process(delta: float) -> void:
 	else:
 		position = _base_position
 		_visible_stage_rect = _base_visible_rect
-	if _lang_fixed == "":
-		_lang_poll -= delta
-		if _lang_poll <= 0.0:
-			_lang_poll = 0.4
-			var detected := _detect_language()
-			if detected != _lang:
-				_lang = detected
 	if fever_t > 0.0:
 		fever_t = maxf(0.0, fever_t - delta)
 		if fever_t > 0.0:
@@ -5106,7 +5169,7 @@ func _process(delta: float) -> void:
 		active = [
 			["back", R_SETTINGS_BACK], ["settings_menu", R_SETTINGS_MENU],
 			["tab_audio", R_TAB_AUDIO], ["tab_skins", R_TAB_SKINS], ["tab_account", R_TAB_ACCOUNT],
-			["tab_dealer", R_TAB_DEALER],
+			["tab_dealer", R_TAB_DEALER], ["tab_language", R_TAB_LANGUAGE],
 			["music_prev", R_MUSIC_PREV], ["music_next", R_MUSIC_NEXT],
 			["music_custom", R_MUSIC_CUSTOM], ["narrator", R_NARRATOR],
 			["vibrate", R_VIBRATION], ["skin_l", R_SKIN_LEFT],
@@ -5118,6 +5181,7 @@ func _process(delta: float) -> void:
 			["dealer_classic", R_DEALER_CLASSIC], ["dealer_old", R_DEALER_OLD],
 			["dealer_info_classic", R_DEALER_INFO_CLASSIC], ["dealer_info_old", R_DEALER_INFO_OLD],
 			["dealer_info_close", R_DEALER_INFO_CLOSE],
+			["lang_auto", R_LANG_AUTO], ["lang_ru", R_LANG_RU], ["lang_en", R_LANG_EN],
 		]
 	elif screen == Screen.GAME and not transitioning:
 		if overlay_mode != "" and game_over:
@@ -6549,10 +6613,11 @@ func _draw_overlay() -> void:
 func _draw_settings() -> void:
 	_draw_winter_weather(0.5)
 	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, _settings_title_y, _t("settings"), 54, C_CREAM, true, 10)
-	_draw_pill(R_TAB_AUDIO, _t("tab_audio"), settings_tab == 0, "tab_audio", 20)
-	_draw_pill(R_TAB_SKINS, _t("tab_skins"), settings_tab == 1, "tab_skins", 20)
-	_draw_pill(R_TAB_ACCOUNT, _t("tab_account"), settings_tab == 2, "tab_account", 20)
-	_draw_pill(R_TAB_DEALER, _t("tab_dealer"), settings_tab == 3, "tab_dealer", 20)
+	_draw_pill(R_TAB_AUDIO, _t("tab_audio"), settings_tab == 0, "tab_audio", 18)
+	_draw_pill(R_TAB_SKINS, _t("tab_skins"), settings_tab == 1, "tab_skins", 18)
+	_draw_pill(R_TAB_ACCOUNT, _t("tab_account"), settings_tab == 2, "tab_account", 18)
+	_draw_pill(R_TAB_DEALER, _t("tab_dealer"), settings_tab == 3, "tab_dealer", 18)
+	_draw_pill(R_TAB_LANGUAGE, _t("tab_language"), settings_tab == 4, "tab_language", 18)
 	draw_style_box(_panel_sb, _settings_panel_rect)
 	if settings_tab == 0:
 		_draw_settings_audio()
@@ -6560,8 +6625,10 @@ func _draw_settings() -> void:
 		_draw_settings_skins()
 	elif settings_tab == 2:
 		_draw_settings_account()
-	else:
+	elif settings_tab == 3:
 		_draw_settings_dealer()
+	else:
+		_draw_settings_language()
 	_draw_block_button(R_SETTINGS_BACK, "back", "orange", _t("back"), 32, C_CREAM, 1.0, 4)
 	_draw_block_button(R_SETTINGS_MENU, "settings_menu", "red", _t("main_menu"), 28, C_CREAM, 1.0, 4)
 	if _notice_t > 0.0:
@@ -6663,14 +6730,24 @@ func _draw_settings_dealer() -> void:
 	var dy := _settings_content_dy
 	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 330.0 + dy, _t("dealer_title"), 22, _a(C_CREAM, 0.65), false, 0)
 	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 366.0 + dy, _t("dealer_hint"), 18, _a(C_CREAM, 0.4), false, 0)
-	_draw_dealer_option(R_DEALER_CLASSIC, "dealer_classic", _t("dealer_classic"), _t("dealer_classic_short"), dealer_mode == "classic")
-	_draw_dealer_option(R_DEALER_OLD, "dealer_old", _t("dealer_old"), _t("dealer_old_short"), dealer_mode == "old")
+	_draw_option_card(R_DEALER_CLASSIC, "dealer_classic", _t("dealer_classic"), _t("dealer_classic_short"), dealer_mode == "classic")
+	_draw_option_card(R_DEALER_OLD, "dealer_old", _t("dealer_old"), _t("dealer_old_short"), dealer_mode == "old")
 	_draw_dealer_info_icon(R_DEALER_INFO_CLASSIC, "dealer_info_classic")
 	_draw_dealer_info_icon(R_DEALER_INFO_OLD, "dealer_info_old")
 	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 752.0 + dy, _t("dealer_scope_1"), 16, _a(C_CREAM, 0.42), false, 0)
 	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 778.0 + dy, _t("dealer_scope_2"), 16, _a(C_CREAM, 0.42), false, 0)
 
-func _draw_dealer_option(rect: Rect2, key: String, title: String, subtitle: String, selected: bool) -> void:
+func _draw_settings_language() -> void:
+	var dx := _settings_content_dx
+	var dy := _settings_content_dy
+	var system_language := _t("language_russian") if _detect_language() == "ru" else _t("language_english")
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 330.0 + dy, _t("language_title"), 22, _a(C_CREAM, 0.65), false, 0)
+	_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, 366.0 + dy, _t("language_hint"), 18, _a(C_CREAM, 0.4), false, 0)
+	_draw_option_card(R_LANG_AUTO, "lang_auto", _t("language_system"), _t("language_system_desc") % system_language, language_setting == "auto")
+	_draw_option_card(R_LANG_RU, "lang_ru", _t("language_russian"), _t("language_russian_desc"), language_setting == "ru")
+	_draw_option_card(R_LANG_EN, "lang_en", _t("language_english"), _t("language_english_desc"), language_setting == "en")
+
+func _draw_option_card(rect: Rect2, key: String, title: String, subtitle: String, selected: bool) -> void:
 	var sk: Dictionary = SKINS[skin_index]
 	var h := float(hover_anim.get(key, 0.0))
 	var bg := Color(0.10, 0.035, 0.025, 0.55).lerp(Color(sk.accent.r, sk.accent.g, sk.accent.b, 0.14), 0.18 + 0.16 * h)
@@ -8030,10 +8107,11 @@ func _layout_hash_ok() -> bool:
 		ok = false
 	if not _layout_inside(R_LEVELS_BACK):
 		ok = false
-	for rect in [R_SETTINGS_BACK, R_SETTINGS_MENU, _settings_panel_rect, R_TAB_AUDIO, R_TAB_SKINS, R_TAB_ACCOUNT, R_TAB_DEALER,
+	for rect in [R_SETTINGS_BACK, R_SETTINGS_MENU, _settings_panel_rect, R_TAB_AUDIO, R_TAB_SKINS, R_TAB_ACCOUNT, R_TAB_DEALER, R_TAB_LANGUAGE,
 			R_MUSIC_TRACK, R_SFX_TRACK, R_MUSIC_PREV, R_MUSIC_NEXT, R_MUSIC_CUSTOM, R_NARRATOR, R_VIBRATION,
 			R_SKIN_LEFT, R_SKIN_RIGHT, R_SKIN_UPLOAD, R_AUTH_GOOGLE, R_AUTH_GITHUB, R_AUTH_OPEN, R_AUTH_CANCEL,
-			R_ACCOUNT_LOGOUT, R_ACCOUNT_REPO, R_DEALER_CLASSIC, R_DEALER_OLD, R_DEALER_INFO_CLASSIC, R_DEALER_INFO_OLD]:
+			R_ACCOUNT_LOGOUT, R_ACCOUNT_REPO, R_DEALER_CLASSIC, R_DEALER_OLD, R_DEALER_INFO_CLASSIC, R_DEALER_INFO_OLD,
+			R_LANG_AUTO, R_LANG_RU, R_LANG_EN]:
 		if not _layout_inside(rect):
 			ok = false
 	for rect in [R_OVER_PRIMARY_FINAL, R_OVER_SECONDARY_FINAL, R_OVER_PRIMARY_LOSS, R_OVER_SECONDARY_LOSS,
@@ -8307,6 +8385,11 @@ func _run_machinetest() -> void:
 		print("MACHINETEST FAIL: settings")
 		get_tree().quit(1)
 		return
+	if not _test_language_persistence():
+		print("MACHINETEST FAIL: language save")
+		get_tree().quit(1)
+		return
+	print("MACHINETEST language=ok")
 	print("MACHINETEST music=%d custom_assets=ok trayfit=ok settings=ok" % MUSIC_TRACKS.size())
 	if not _test_loss_report():
 		print("MACHINETEST FAIL: loss report")
@@ -8474,8 +8557,54 @@ func _test_settings() -> bool:
 	_on_press(R_DEALER_INFO_CLOSE.get_center())
 	if dealer_info_mode != "":
 		return false
+	var old_language := _lang
+	var old_language_setting := language_setting
+	var old_notice_text := _notice_text
+	var old_notice_t := _notice_t
+	_on_press(R_TAB_LANGUAGE.get_center())
+	if settings_tab != 4:
+		return false
+	_on_press(R_LANG_RU.get_center())
+	if language_setting != "ru" or (_lang_fixed == "" and _lang != "ru"):
+		return false
+	_on_press(R_LANG_EN.get_center())
+	if language_setting != "en" or (_lang_fixed == "" and _lang != "en"):
+		return false
+	_on_press(R_LANG_AUTO.get_center())
+	if language_setting != "auto" or (_lang_fixed == "" and _lang != _detect_language()):
+		return false
+	_lang = old_language
+	language_setting = old_language_setting
+	_notice_text = old_notice_text
+	_notice_t = old_notice_t
 	_on_press(R_TAB_AUDIO.get_center())
 	return settings_tab == 0
+
+func _test_language_persistence() -> bool:
+	var old_path := cfg_path
+	var old_no_persist := _no_persist
+	var old_setting := language_setting
+	var old_lang := _lang
+	cfg_path = OS.get_temp_dir().path_join("glow_blocks_language_selftest.cfg")
+	var dir := DirAccess.open(OS.get_temp_dir())
+	if dir != null:
+		dir.remove(cfg_path.get_file())
+	_no_persist = false
+	language_setting = "en"
+	_save_progress()
+	language_setting = "auto"
+	_load_progress()
+	_lang = _resolve_language()
+	var ok := language_setting == "en"
+	if _lang_fixed == "":
+		ok = ok and _lang == "en"
+	if dir != null:
+		dir.remove(cfg_path.get_file())
+	cfg_path = old_path
+	_no_persist = old_no_persist
+	language_setting = old_setting
+	_lang = old_lang
+	return ok
 
 func _test_undo() -> bool:
 	_start_run()
@@ -8695,7 +8824,7 @@ func _setup_shot_state(args: PackedStringArray) -> void:
 			if skin_img != null:
 				_install_custom_skin(skin_img, 256, true, false)
 		elif a.begins_with("--tab="):
-			settings_tab = clampi(int(a.substr(6)), 0, 3)
+			settings_tab = clampi(int(a.substr(6)), 0, 4)
 		elif a.begins_with("--dealermode="):
 			var mode_value := a.substr(13)
 			if mode_value == "classic" or mode_value == "old":

@@ -4,7 +4,7 @@ Unicode true
 
 !define APP_NAME "Glow Blocks"
 !define APP_EXE "Glow Blocks.exe"
-!define APP_VERSION "3.15.0"
+!define APP_VERSION "3.18.0"
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Glow Blocks"
 
 Name "${APP_NAME}"

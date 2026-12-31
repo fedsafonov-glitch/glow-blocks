@@ -1,9 +1,10 @@
-﻿#!/usr/bin/env python3
+#!/usr/bin/env python3
 """Generate original looping background music for Glow Blocks."""
 from __future__ import annotations
 
 import math
 import subprocess
+import sys
 import tempfile
 import wave
 from pathlib import Path
@@ -75,6 +76,19 @@ def square_lead(note: float, dur: float, amp: float) -> np.ndarray:
     return fade_edges(amp * sig * env, attack=0.003, release=0.04)
 
 
+def saw_lead(note: float, dur: float, amp: float, decay: float = 3.0) -> np.ndarray:
+    """Bright detuned saw-like lead for the boss battle theme."""
+    n = max(1, int(dur * SR))
+    t = np.arange(n) / SR
+    f = hz(note)
+    sig = np.zeros(n)
+    for k in range(1, 9):
+        sig += np.sin(TAU * f * k * t + (k - 1) * 0.35) / k
+    sig += 0.5 * np.sin(TAU * f * 1.006 * t + 0.4)
+    env = np.exp(-decay * t) * np.clip(t / 0.006, 0.0, 1.0)
+    return fade_edges(amp * sig * env, attack=0.003, release=0.05)
+
+
 def kick(amp=0.34, dur=0.32, f0=130.0, f1=46.0) -> np.ndarray:
     n = int(dur * SR)
     t = np.arange(n) / SR
@@ -109,6 +123,25 @@ def shaker(amp=0.055, dur=0.10, rng=None) -> np.ndarray:
     noise = np.diff(noise, prepend=noise[0])
     env = (1.0 - np.exp(-t * 160.0)) * np.exp(-t * 26.0)
     return amp * noise * env
+
+
+def crash(amp=0.15, dur=0.9, rng=None) -> np.ndarray:
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    noise = rng.standard_normal(n) if rng is not None else np.random.default_rng(4).standard_normal(n)
+    noise = np.diff(noise, prepend=noise[0])
+    return fade_edges(amp * noise * np.exp(-t * 5.0), attack=0.001, release=0.08)
+
+
+def tom(amp=0.22, dur=0.18, f0=140.0, rng=None) -> np.ndarray:
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    f = f0 * (0.7 + 0.3 * np.exp(-t * 18.0))
+    phase = np.cumsum(f) / SR * TAU
+    sig = np.sin(phase) * np.exp(-t * 14.0)
+    noise = rng.standard_normal(n) if rng is not None else np.random.default_rng(5).standard_normal(n)
+    sig += 0.2 * noise * np.exp(-t * 40.0)
+    return fade_edges(amp * sig, attack=0.002, release=0.03)
 
 
 def rain_bed(length: int, rng: np.random.Generator, amp: float = 0.035) -> np.ndarray:
@@ -165,6 +198,8 @@ def make_track(
         pad_amp = 0.055 if style in ("garden", "night", "rain") else 0.07
         if style == "space":
             pad_amp = 0.095
+        if style == "boss":
+            pad_amp = 0.045
         for i, note in enumerate(chord_hi):
             add(buf, pad_note(note, bar_len * 0.98, pad_amp, (1.0, 0.18, 0.06)), bar_start + i * 0.008)
 
@@ -181,6 +216,10 @@ def make_track(
             for beat_i in range(4):
                 n = bass_root + (12 if beat_i in (1, 3) else 0)
                 add(buf, pluck(n, beat * 0.48, 0.18, (1.0, 0.3, 0.14, 0.05), 3.5), bar_start + beat_i * beat)
+        elif style == "boss":
+            for beat_i in range(8):
+                n = bass_root + (12 if beat_i in (3, 7) else 0)
+                add(buf, pluck(n, beat * 0.42, 0.26, (1.0, 0.5, 0.28, 0.15, 0.08), 2.0), bar_start + beat_i * beat * 0.5)
         else:
             add(buf, pluck(bass_root, beat * 1.6, 0.19, (1.0, 0.2, 0.05), 2.5), bar_start)
             add(buf, pluck(fifth, beat * 1.1, 0.12, (1.0, 0.15, 0.05), 3.0), bar_start + beat * 2.0)
@@ -233,6 +272,12 @@ def make_track(
             ]
             for pos, dur, note in melody:
                 add(buf, square_lead(note, dur * beat, 0.095), bar_start + pos * beat)
+        elif style == "boss":
+            pattern = [0, 0, 2, 0, 1, 0, 2, 1, 0, 0, 2, 0, 1, 0, 3, 2]
+            step = 0.25
+            for i, p in enumerate(pattern):
+                t = bar_start + i * step * beat
+                add(buf, saw_lead(arp_notes[p % len(arp_notes)] + 12, step * beat * 0.85, 0.035, 2.5), t)
         else:
             pattern = [0, 2, 1, 3, 0, 2, 1, 3]
             step = 0.5
@@ -273,6 +318,18 @@ def make_track(
             ]
             for pos, dur, note in motif:
                 add(buf, pad_note(note, dur * beat, 0.04, (1.0, 0.15, 0.05)), bar_start + pos * beat)
+        elif style == "boss":
+            motif = [
+                (0.0, 0.75, chord_lead[0]),
+                (0.75, 0.25, chord_lead[1]),
+                (1.0, 0.5, chord_lead[2]),
+                (1.5, 0.5, chord_lead[1]),
+                (2.0, 0.75, chord_lead[0]),
+                (2.75, 0.25, chord_lead[2]),
+                (3.0, 1.0, chord_lead[1]),
+            ]
+            for pos, dur, note in motif:
+                add(buf, saw_lead(note, dur * beat, 0.075, 2.2), bar_start + pos * beat)
 
         # Drum layer.
         if style == "garden":
@@ -304,6 +361,20 @@ def make_track(
             add(buf, snare(0.04, rng=rng), bar_start + beat * 2.0)
             add(buf, shaker(0.04, rng=rng), bar_start + beat * 0.5)
             add(buf, shaker(0.035, rng=rng), bar_start + beat * 1.5)
+        elif style == "boss":
+            for beat_i in range(4):
+                add(buf, kick(0.42), bar_start + beat_i * beat)
+            add(buf, kick(0.30), bar_start + beat * 2.5)
+            add(buf, snare(0.22, rng=rng), bar_start + beat)
+            add(buf, snare(0.24, rng=rng), bar_start + beat * 3)
+            for e in range(16):
+                amp = 0.085 if e % 4 == 2 else (0.055 if e % 2 == 0 else 0.032)
+                add(buf, hat(amp, rng=rng), bar_start + e * beat * 0.25)
+            if b % 4 == 0:
+                add(buf, crash(0.16, 0.9, rng), bar_start)
+            if b % 8 == 7:
+                for ti in range(4):
+                    add(buf, tom(0.22, 0.18, 150.0 - ti * 30.0, rng), bar_start + beat * 3.0 + ti * beat * 0.25)
 
     if style == "rain":
         buf += rain_bed(length, rng, amp=0.04)
@@ -374,8 +445,15 @@ def main() -> None:
             "rain", 88, 8, "rain", 61,
             [(4, "min"), (0, "maj"), (7, "maj"), (2, "maj"), (4, "min"), (0, "maj"), (9, "min"), (11, "maj")],
         ),
+        (
+            "boss", 150, 16, "boss", 73,
+            [(9, "min"), (9, "min"), (5, "maj"), (5, "maj"), (7, "maj"), (7, "maj"), (9, "min"), (4, "maj")],
+        ),
     ]
+    wanted = {name.lower() for name in sys.argv[1:]}
     for name, bpm, bars, style, seed, progression in tracks:
+        if wanted and name.lower() not in wanted:
+            continue
         buf = make_track(name, bpm, bars, progression, style, seed)
         write_ogg(name, buf)
 

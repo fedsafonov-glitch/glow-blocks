@@ -20,8 +20,8 @@ from flask import Flask, g, jsonify, request
 DB_PATH = os.environ.get("GLOW_DB_PATH", "/var/lib/glowblocks-api/glow.db")
 SESSION_DAYS = int(os.environ.get("GLOW_SESSION_DAYS", "180"))
 MAX_BEST = 1_000_000_000
-CURRENT_LEVEL_STRUCTURE = 3
-MAX_LEVEL_PROGRESS = 33
+CURRENT_LEVEL_STRUCTURE = 4
+MAX_LEVEL_PROGRESS = 68
 MAX_RUN_BYTES = 64 * 1024
 
 GITHUB_CLIENT_ID = os.environ.get("GLOW_GITHUB_CLIENT_ID", "").strip()
@@ -83,7 +83,7 @@ def _init_db() -> None:
             account_id INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
             best INTEGER NOT NULL DEFAULT 0,
             level_progress INTEGER NOT NULL DEFAULT 0,
-            level_structure INTEGER NOT NULL DEFAULT 3,
+            level_structure INTEGER NOT NULL DEFAULT 4,
             run_state TEXT NOT NULL DEFAULT '',
             run_saved_at REAL NOT NULL DEFAULT 0,
             updated_at INTEGER NOT NULL
@@ -104,7 +104,7 @@ def _init_db() -> None:
     if "level_progress" not in columns:
         con.execute("ALTER TABLE progress ADD COLUMN level_progress INTEGER NOT NULL DEFAULT 0")
     if "level_structure" not in columns:
-        con.execute("ALTER TABLE progress ADD COLUMN level_structure INTEGER NOT NULL DEFAULT 3")
+        con.execute("ALTER TABLE progress ADD COLUMN level_structure INTEGER NOT NULL DEFAULT 4")
     if "run_state" not in columns:
         con.execute("ALTER TABLE progress ADD COLUMN run_state TEXT NOT NULL DEFAULT ''")
     if "run_saved_at" not in columns:
@@ -119,6 +119,13 @@ def _normalize_level_progress(progress: int, structure: int) -> int:
         progress = min(MAX_LEVEL_PROGRESS, progress + 10)
     if structure < 3 and progress > 0:
         progress = min(MAX_LEVEL_PROGRESS, progress + 3)
+    if structure < 4 and progress > 0:
+        if progress > 13:
+            if progress <= 33:
+                progress = 28 + 2 * (progress - 13)
+            else:
+                progress = MAX_LEVEL_PROGRESS
+        progress = max(0, min(MAX_LEVEL_PROGRESS, progress))
     return progress
 
 

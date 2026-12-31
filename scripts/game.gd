@@ -3860,34 +3860,115 @@ func _drag_lift(piece: Dictionary) -> float:
 func _tray_cell_for_hand(pieces: Array) -> float:
 	var cell := TRAY_CELL
 	var slot_width := TRAY_SLOT_WIDTH
-	if level_mode and level_type == "picture" and level_picture_strict:
-		if pieces.size() >= 4:
-			slot_width = 150.0
-		elif pieces.size() == 3:
-			slot_width = 180.0
+	var max_height := TRAY_MAX_HEIGHT
+	if level_mode and level_type == "picture" and level_picture_strict and not pieces.is_empty():
+		var metrics := _picture_hand_metrics(pieces.size())
+		slot_width = float(metrics.slot_width)
+		max_height = float(metrics.max_height)
 	for piece in pieces:
-		cell = minf(cell, minf(slot_width / maxf(float(piece.w), 1.0), TRAY_MAX_HEIGHT / maxf(float(piece.h), 1.0)))
+		cell = minf(cell, minf(slot_width / maxf(float(piece.w), 1.0), max_height / maxf(float(piece.h), 1.0)))
 	return cell
 
 func _hand_slot_x(index: int) -> float:
-	if level_mode and level_type == "picture" and level_picture_strict:
-		var n := maxi(hand.size(), 1)
-		var center_x := BOARD_ORIGIN.x + 4.0 * BOARD_CELL
-		if n <= 1:
-			return center_x
-		var spacing := 192.0
-		if n == 2:
-			spacing = 230.0
-		elif n >= 4:
-			spacing = 166.0
-		return center_x + (float(index) - float(n - 1) * 0.5) * spacing
 	if index < SLOT_X.size():
 		return SLOT_X[index]
 	return SLOT_X[SLOT_X.size() - 1]
 
 func _hand_slot_pos(index: int) -> Vector2:
+	if level_mode and level_type == "picture" and level_picture_strict and not hand.is_empty():
+		var positions: Array = _picture_hand_metrics(hand.size()).positions
+		if index >= 0 and index < positions.size():
+			return positions[index]
 	var y := SLOT_Y[clampi(index, 0, SLOT_Y.size() - 1)]
 	return Vector2(_hand_slot_x(index), y)
+
+func _picture_hand_metrics(count: int) -> Dictionary:
+	var n := maxi(count, 1)
+	var positions: Array = []
+	var cols := n
+	var rows := 1
+	var slot_width := TRAY_SLOT_WIDTH
+	var max_height := TRAY_MAX_HEIGHT
+	if _layout_mode == "wide":
+		if n <= 3:
+			cols = 1
+			rows = n
+			if n == 3:
+				slot_width = 198.0
+			if n >= 2:
+				max_height = 200.0
+			for i in n:
+				positions.append(Vector2(
+					SLOT_X[clampi(i, 0, SLOT_X.size() - 1)],
+					SLOT_Y[clampi(i, 0, SLOT_Y.size() - 1)]
+				))
+		else:
+			rows = 2
+			cols = int(ceil(float(n) * 0.5))
+			var panel_left := BOARD_ORIGIN.x + BOARD_CELL * 8.0 + 50.0
+			var panel_w := maxf(W - panel_left - 60.0, 220.0)
+			var step_x := panel_w / float(cols)
+			slot_width = clampf(step_x - 18.0, 72.0, 150.0)
+			var ys := [500.0, 760.0]
+			for i in n:
+				var row := i / cols
+				var in_row := mini(cols, n - row * cols)
+				var col_i := i - row * cols
+				positions.append(Vector2(
+					panel_left + panel_w * 0.5 + (float(col_i) - float(in_row - 1) * 0.5) * step_x,
+					float(ys[row])
+				))
+	else:
+		if n <= 4:
+			cols = n
+			rows = 1
+			var center_x := BOARD_ORIGIN.x + 4.0 * BOARD_CELL
+			var spacing := 166.0
+			slot_width = 150.0
+			if n == 1:
+				spacing = 0.0
+				slot_width = TRAY_SLOT_WIDTH
+			elif n == 2:
+				spacing = 230.0
+				slot_width = TRAY_SLOT_WIDTH
+			elif n == 3:
+				spacing = 192.0
+				slot_width = 180.0
+			for i in n:
+				positions.append(Vector2(
+					center_x + (float(i) - float(n - 1) * 0.5) * spacing,
+					float(SLOT_Y[0])
+				))
+		else:
+			rows = 2
+			cols = int(ceil(float(n) * 0.5))
+			var left := 24.0
+			var right := W - 24.0
+			var step_x := (right - left) / float(cols)
+			slot_width = clampf(step_x - 14.0, 72.0, 150.0)
+			var board_bottom := BOARD_ORIGIN.y + BOARD_CELL * 8.0
+			var top := board_bottom + 14.0
+			if _layout_mode == "phone":
+				top = maxf(top, 900.0)
+			var bottom := H - 16.0
+			var row_h := maxf((bottom - top) * 0.5, 70.0)
+			max_height = clampf(row_h - 14.0, 56.0, TRAY_MAX_HEIGHT)
+			var ys := [top + row_h * 0.5, top + row_h * 1.5]
+			for i in n:
+				var row := i / cols
+				var in_row := mini(cols, n - row * cols)
+				var col_i := i - row * cols
+				positions.append(Vector2(
+					W * 0.5 + (float(col_i) - float(in_row - 1) * 0.5) * step_x,
+					float(ys[row])
+				))
+	return {
+		"positions": positions,
+		"slot_width": slot_width,
+		"max_height": max_height,
+		"cols": cols,
+		"rows": rows,
+	}
 
 func _play_pressed() -> void:
 	_sfx("pick")
@@ -8833,11 +8914,79 @@ func _layout_hash_ok() -> bool:
 			ok = false
 	return ok
 
+func _picture_tray_layout_ok() -> bool:
+	var ok := true
+	var candidates: Array = []
+	var widest_level := -1
+	var widest_deck := 0
+	for i in LevelsData.LEVELS.size():
+		var def: Dictionary = LevelsData.LEVELS[i]
+		if str(def.get("type", "")) != "picture":
+			continue
+		var deck_count: int = (def.get("deck", []) as Array).size()
+		if deck_count > widest_deck:
+			widest_deck = deck_count
+			widest_level = i
+	if widest_level >= 0:
+		candidates.append(widest_level)
+	if 48 < LevelsData.LEVELS.size() and not candidates.has(48):
+		candidates.append(48)
+	for level_idx in candidates:
+		var def: Dictionary = LevelsData.LEVELS[level_idx]
+		var max_keep: int = (def.get("deck", []) as Array).size()
+		for keep in range(max_keep, 0, -1):
+			_start_run(level_idx)
+			screen = Screen.GAME
+			transitioning = false
+			overlay_mode = ""
+			while level_picture_deck.size() > keep:
+				level_picture_deck.pop_back()
+			_new_hand()
+			if hand.size() != keep:
+				ok = false
+				print("PICTURETRAY FAIL: hand size level=%d keep=%d hand=%d" % [level_idx + 1, keep, hand.size()])
+				continue
+			var cell := _tray_cell_for_hand(hand)
+			var piece_rects: Array = []
+			for i in hand.size():
+				var piece: Dictionary = hand[i]
+				var center := _hand_slot_pos(i)
+				var piece_rect := Rect2(
+					center - Vector2(float(piece.w), float(piece.h)) * cell * 0.5,
+					Vector2(float(piece.w), float(piece.h)) * cell
+				)
+				if not _layout_inside(piece_rect):
+					ok = false
+					print("PICTURETRAY FAIL: outside screen level=%d keep=%d i=%d" % [level_idx + 1, keep, i])
+				if _layout_mode == "wide":
+					if piece_rect.position.x < BOARD_ORIGIN.x + BOARD_CELL * 8.0 - 0.6:
+						ok = false
+						print("PICTURETRAY FAIL: not right of board level=%d keep=%d i=%d" % [level_idx + 1, keep, i])
+				elif piece_rect.position.y < BOARD_ORIGIN.y + BOARD_CELL * 8.0 - 0.6:
+					ok = false
+					print("PICTURETRAY FAIL: overlaps board level=%d keep=%d i=%d" % [level_idx + 1, keep, i])
+				for other_rect in piece_rects:
+					if piece_rect.grow(-0.5).intersects((other_rect as Rect2).grow(-0.5)):
+						ok = false
+						print("PICTURETRAY FAIL: pieces overlap level=%d keep=%d i=%d" % [level_idx + 1, keep, i])
+				piece_rects.append(piece_rect)
+				drag_index = -1
+				_on_press(center)
+				if drag_index != i:
+					ok = false
+					print("PICTURETRAY FAIL: piece not grabbable level=%d keep=%d i=%d" % [level_idx + 1, keep, i])
+				drag_index = -1
+				mouse_pos = Vector2.ZERO
+	print("PICTURETRAY %s max_deck=%d" % ["ok" if ok else "fail", widest_deck])
+	return ok
+
 func _run_layouttest() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_apply_mobile_layout()
-	var ok := _layout_hash_ok()
+	var layout_ok := _layout_hash_ok()
+	var tray_ok := _picture_tray_layout_ok()
+	var ok := layout_ok and tray_ok
 	print("LAYOUTTEST mode=%s scale=%.2f design=%dx%d %s" % [_layout_mode, _layout_scale, roundi(W), roundi(H), "ok" if ok else "fail"])
 	get_tree().quit(0 if ok else 1)
 

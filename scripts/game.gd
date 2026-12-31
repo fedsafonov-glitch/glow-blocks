@@ -29,6 +29,7 @@ const COLOR_COUNT := 6
 const CFG_PATH := "user://glowblocks.cfg"
 var cfg_path: String = CFG_PATH
 var run_path := "user://glowblocks_run.cfg"
+var level_run_path := "user://glowblocks_level_run.cfg"
 const CLOUD_META_PATH := "user://glowblocks_cloud.cfg"
 const API_BASE_DEFAULT := "https://109-248-161-218.sslip.io:8443/glow-api"
 const UPDATE_URL_DEFAULT := "https://109-248-161-218.sslip.io:8443/glow-blocks/latest.json"
@@ -115,6 +116,7 @@ var R_MENU_SETTINGS := Rect2(190, 878, 340, 92)
 var R_MENU_NEW := Rect2(190, 760, 340, 92)
 var R_LEVELS_BACK := Rect2(170, 1080, 380, 96)
 var R_SETTINGS_BACK := Rect2(170, 930, 380, 96)
+var R_SETTINGS_TASKS := Rect2(265, 960, 190, 96)
 var R_SETTINGS_MENU := Rect2(170, 1050, 380, 96)
 var R_TAB_AUDIO := Rect2(64, 184, 112, 64)
 var R_TAB_SKINS := Rect2(184, 184, 112, 64)
@@ -169,6 +171,8 @@ const LOCALE_TEXT := {
 	"en": {
 		"play": "PLAY",
 		"continue_game": "CONTINUE",
+		"continue_level": "CONTINUE LEVEL",
+		"free_play": "FREE PLAY",
 		"new_game": "NEW GAME",
 		"settings": "SETTINGS",
 		"tab_audio": "SOUND",
@@ -350,6 +354,8 @@ const LOCALE_TEXT := {
 	"ru": {
 		"play": "ИГРАТЬ",
 		"continue_game": "ПРОДОЛЖИТЬ ИГРУ",
+		"continue_level": "ПРОДОЛЖИТЬ ЗАДАНИЕ",
+		"free_play": "СВОБОДНАЯ ИГРА",
 		"new_game": "НАЧАТЬ НОВУЮ ИГРУ",
 		"settings": "НАСТРОЙКИ",
 		"tab_audio": "ЗВУК",
@@ -542,6 +548,8 @@ var enter_t: float = 1.0
 var settings_return: int = Screen.MENU
 var level_progress: int = 0
 var _has_saved_run: bool = false
+var _has_saved_level: bool = false
+var _saved_level_index: int = -1
 var _free_run_active: bool = false
 var level_mode: bool = false
 var current_level: int = -1
@@ -844,7 +852,7 @@ func _ready() -> void:
 	_track_sb = StyleBoxFlat.new()
 	_track_sb.bg_color = Color(0.14, 0.05, 0.03, 0.65)
 	_track_sb.set_corner_radius_all(10)
-	for k in ["play", "new_game", "tasks", "settings", "back", "settings_menu", "levels_back", "level_back", "gear", "undo", "reroll", "skin_l", "skin_r", "vibrate", "ove_primary", "ove_secondary", "ove_report", "ove_report_back", "tab_audio", "tab_skins", "tab_account", "tab_dealer", "tab_language", "music_prev", "music_next", "music_custom", "narrator", "skin_upload", "auth_google", "auth_github", "auth_open", "auth_cancel", "account_logout", "account_repo", "dealer_classic", "dealer_old", "dealer_info_classic", "dealer_info_old", "dealer_info_close", "lang_auto", "lang_ru", "lang_en", "update_primary", "update_secondary", "update_cancel", "update_reminder"]:
+	for k in ["play", "new_game", "new_run", "tasks", "settings", "back", "settings_menu", "settings_tasks", "levels_back", "level_back", "gear", "undo", "reroll", "skin_l", "skin_r", "vibrate", "ove_primary", "ove_secondary", "ove_report", "ove_report_back", "tab_audio", "tab_skins", "tab_account", "tab_dealer", "tab_language", "music_prev", "music_next", "music_custom", "narrator", "skin_upload", "auth_google", "auth_github", "auth_open", "auth_cancel", "account_logout", "account_repo", "dealer_classic", "dealer_old", "dealer_info_classic", "dealer_info_old", "dealer_info_close", "lang_auto", "lang_ru", "lang_en", "update_primary", "update_secondary", "update_cancel", "update_reminder"]:
 		hover_anim[k] = 0.0
 	for i in LEVEL_COUNT:
 		hover_anim["level_%d" % i] = 0.0
@@ -1204,6 +1212,8 @@ func _notification(what: int) -> void:
 		if not _no_persist:
 			if _free_run_active and not level_mode:
 				_persist_free_run(false)
+			elif level_mode:
+				_persist_level_run()
 			_save_progress()
 			if auth_token != "":
 				_auto_sync_debounce = 0.0
@@ -1418,6 +1428,134 @@ func _delete_run_file() -> void:
 		if dir != null:
 			dir.remove(run_path.get_file())
 
+func _level_piece_valid(piece) -> bool:
+	if not (piece is Dictionary):
+		return false
+	for key in ["cells", "w", "h", "ci", "count"]:
+		if not piece.has(key):
+			return false
+	var cells_value = piece.get("cells", [])
+	return cells_value is Array and not cells_value.is_empty()
+
+func _level_run_state_valid(state) -> bool:
+	if not (state is Dictionary):
+		return false
+	if int(state.get("version", 0)) != 1:
+		return false
+	var level_index := int(state.get("level", -1))
+	if level_index < 0 or level_index >= LEVEL_COUNT:
+		return false
+	var colors_value = state.get("colors", [])
+	if not (colors_value is Array) or colors_value.size() != 64:
+		return false
+	var hand_value = state.get("hand", [])
+	if not (hand_value is Array) or hand_value.is_empty() or hand_value.size() > 7:
+		return false
+	for piece in hand_value:
+		if not _level_piece_valid(piece):
+			return false
+	var used_value = state.get("hand_used", [])
+	if not (used_value is Array) or used_value.size() != hand_value.size():
+		return false
+	var deck_value = state.get("level_picture_deck", [])
+	if not (deck_value is Array):
+		return false
+	for entry in deck_value:
+		if not (entry is Dictionary) or not entry.has("shape") or not entry.has("anchor"):
+			return false
+	var gems_value = state.get("level_gems", [])
+	if not (gems_value is Array) or gems_value.size() != 64:
+		return false
+	for key in ["level_targets", "level_collected"]:
+		var values = state.get(key, [])
+		if not (values is Array) or values.size() != 4:
+			return false
+	var history_value = state.get("undo_history", [])
+	if not (history_value is Array):
+		return false
+	for snapshot in history_value:
+		if not (snapshot is Dictionary):
+			return false
+		var snap_colors = snapshot.get("colors", [])
+		if not (snap_colors is Array) or snap_colors.size() != 64:
+			return false
+		var snap_hand = snapshot.get("hand", [])
+		var snap_used = snapshot.get("hand_used", [])
+		if not (snap_hand is Array) or not (snap_used is Array) or snap_used.size() != snap_hand.size():
+			return false
+		for piece in snap_hand:
+			if not _level_piece_valid(piece):
+				return false
+	return true
+
+func _read_level_run_state() -> Dictionary:
+	if not FileAccess.file_exists(level_run_path):
+		return {}
+	var cfg := ConfigFile.new()
+	if cfg.load(level_run_path) != OK:
+		return {}
+	var value = cfg.get_value("level_run", "state", {})
+	if not _level_run_state_valid(value):
+		return {}
+	return (value as Dictionary).duplicate(true)
+
+func _persist_level_run() -> void:
+	if _no_persist or not level_mode or current_level < 0:
+		return
+	if game_over or level_ending or level_boss_intro_active:
+		return
+	if hand.is_empty() or colors.size() != 64:
+		return
+	var state := {
+		"version": 1,
+		"level": current_level,
+		"board": board,
+		"colors": colors.duplicate(),
+		"score": score,
+		"combo": combo,
+		"hand": hand.duplicate(true),
+		"hand_used": hand_used.duplicate(),
+		"rng_state": int(dealer.rng.state),
+		"lives": lives,
+		"undo_left": undo_left,
+		"reroll_left": reroll_left,
+		"level_type": level_type,
+		"level_picture_deck": level_picture_deck.duplicate(true),
+		"level_picture_strict": level_picture_strict,
+		"level_picture_fill": level_picture_fill,
+		"level_picture_wrong_mask": level_picture_wrong_mask,
+		"level_gems": level_gems.duplicate(),
+		"level_targets": level_targets.duplicate(),
+		"level_collected": level_collected.duplicate(),
+		"level_moves": level_moves,
+		"level_moves_max": level_moves_max,
+		"level_boss_hp": level_boss_hp,
+		"level_boss_max_hp": level_boss_max_hp,
+		"level_boss_color": level_boss_color,
+		"level_boss_throw": level_boss_throw,
+		"level_boss_stun": level_boss_stun,
+		"level_boss_active": level_boss_active,
+		"level_boss_intro_after": level_boss_intro_after,
+		"level_boss_intro_moves": level_boss_intro_moves,
+		"boss_cells": boss_cells,
+		"undo_history": undo_history.duplicate(true),
+	}
+	var cfg := ConfigFile.new()
+	cfg.set_value("level_run", "state", state)
+	if cfg.save(level_run_path) == OK:
+		_has_saved_level = true
+		_saved_level_index = current_level
+
+func _clear_saved_level() -> void:
+	_has_saved_level = false
+	_saved_level_index = -1
+	if _no_persist:
+		return
+	if FileAccess.file_exists(level_run_path):
+		var dir := DirAccess.open("user://")
+		if dir != null:
+			dir.remove(level_run_path.get_file())
+
 func _local_cloud_run_state():
 	var cfg = _read_run_cfg()
 	if cfg == null:
@@ -1493,8 +1631,13 @@ func _mark_run_dirty(saved_at := -1.0) -> void:
 func _load_saved_run_info() -> void:
 	if _no_persist:
 		_has_saved_run = false
+		_has_saved_level = false
+		_saved_level_index = -1
 		return
 	_has_saved_run = _read_run_cfg() != null
+	var level_state := _read_level_run_state()
+	_has_saved_level = not level_state.is_empty()
+	_saved_level_index = int(level_state.get("level", -1)) if _has_saved_level else -1
 
 func _shape_index_for(piece: Dictionary) -> int:
 	for i in dealer.shapes.size():
@@ -1836,7 +1979,7 @@ func _tick_menu_snow(delta: float) -> void:
 		f["rot"] = float(f["rot"]) + float(f["spin"]) * delta
 
 
-func _start_run(level_index: int = -1, cloud_reset := true) -> void:
+func _start_run(level_index: int = -1, cloud_reset := true, persist_level := true) -> void:
 	board = 0
 	colors = []
 	colors.resize(64)
@@ -1899,6 +2042,8 @@ func _start_run(level_index: int = -1, cloud_reset := true) -> void:
 		current_level = -1
 		dealer = DealerClass.new(int(Time.get_ticks_usec()) & 0x7FFFFFFF)
 	_new_hand()
+	if level_mode and persist_level:
+		_persist_level_run()
 
 func _reset_level_state() -> void:
 	level_type = ""
@@ -2276,6 +2421,7 @@ func _place_piece(idx: int, anchor: Vector2i) -> void:
 	if level_mode and level_type == "picture":
 		if level_picture_strict:
 			_new_hand()
+			_persist_level_run()
 			return
 		if _all_hand_used():
 			_new_hand()
@@ -2283,6 +2429,7 @@ func _place_piece(idx: int, anchor: Vector2i) -> void:
 			if _any_piece_fits():
 				break
 			_new_hand()
+		_persist_level_run()
 		return
 	if _all_hand_used():
 		_new_hand()
@@ -2290,6 +2437,7 @@ func _place_piece(idx: int, anchor: Vector2i) -> void:
 		if level_type == "boss" and not level_boss_active and not level_boss_intro_active and not level_ending and not game_over:
 			level_boss_intro_moves += 1
 			if level_boss_intro_moves >= level_boss_intro_after:
+				_persist_level_run()
 				_start_boss_intro()
 				return
 		_level_enemy_turn(lines)
@@ -2302,7 +2450,9 @@ func _place_piece(idx: int, anchor: Vector2i) -> void:
 				_level_begin_end(false, "no_moves", 0.05)
 	elif not _any_piece_fits():
 		_game_over()
-	if not level_mode:
+	if level_mode:
+		_persist_level_run()
+	else:
 		_persist_free_run()
 
 func _level_collect_gems(cells: Array) -> void:
@@ -2730,6 +2880,7 @@ func _level_win() -> void:
 	level_fail_reason = ""
 	undo_history.clear()
 	drag_index = -1
+	_clear_saved_level()
 	level_progress = maxi(level_progress, current_level + 1)
 	_save_progress()
 	if auth_token != "":
@@ -2755,6 +2906,8 @@ func _level_fail(reason: String) -> void:
 	_vibrate(45)
 	loss_report = _build_loss_report(reason)
 	overlay_mode = "level_life" if lives > 0 else "level_lose"
+	if lives <= 0:
+		_clear_saved_level()
 	overlay_t = 0.0
 	var tw := create_tween()
 	tw.tween_property(self, "overlay_t", 1.0, 0.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -2849,6 +3002,8 @@ func _level_tick(delta: float) -> void:
 			_new_hand()
 			if not _any_piece_fits():
 				_level_begin_end(false, "no_moves", 0.05)
+			if not level_ending:
+				_persist_level_run()
 	if level_ending and not game_over:
 		if level_end_reason == "cannon":
 			level_cannon_fire_t += delta
@@ -3275,7 +3430,10 @@ func _try_undo() -> void:
 	if not move_log.is_empty():
 		move_log.pop_back()
 	_sfx("pick")
-	_persist_free_run()
+	if level_mode:
+		_persist_level_run()
+	else:
+		_persist_free_run()
 
 func _try_reroll() -> void:
 	if reroll_left <= 0 or reroll_phase != "" or game_over or overlay_mode != "" or fever_t > 0.0 or monster_event_active:
@@ -3304,7 +3462,10 @@ func _try_reroll() -> void:
 	if voice_player:
 		voice_player.stop()
 	_sfx("pick")
-	_persist_free_run()
+	if level_mode:
+		_persist_level_run()
+	else:
+		_persist_free_run()
 
 func _game_over() -> void:
 	if game_over:
@@ -3410,10 +3571,12 @@ func _use_level_life() -> void:
 	lives = remaining
 	if remaining >= 0 and remaining < MAX_LIVES:
 		heart_break[remaining] = 0.0
+	_persist_level_run()
 
 func _open_level_lose_from_life() -> void:
 	if overlay_mode != "level_life":
 		return
+	_clear_saved_level()
 	overlay_mode = "level_lose"
 	overlay_t = 0.0
 	var tw := create_tween()
@@ -3466,6 +3629,8 @@ func _leave_game() -> void:
 	_sfx("pick")
 	if _free_run_active and not level_mode:
 		_persist_free_run(false)
+	elif level_mode:
+		_persist_level_run()
 	game_over = false
 	_clear_overlay()
 	drag_index = -1
@@ -3623,8 +3788,9 @@ func _set_layout_defaults() -> void:
 	R_MENU_SETTINGS = Rect2(190, 878, 340, 92)
 	R_MENU_NEW = Rect2(190, 760, 340, 92)
 	R_LEVELS_BACK = Rect2(170, 1080, 380, 96)
-	R_SETTINGS_BACK = Rect2(170, 930, 380, 96)
-	R_SETTINGS_MENU = Rect2(170, 1050, 380, 96)
+	R_SETTINGS_BACK = Rect2(61, 960, 190, 96)
+	R_SETTINGS_TASKS = Rect2(265, 960, 190, 96)
+	R_SETTINGS_MENU = Rect2(469, 960, 190, 96)
 	R_TAB_AUDIO = Rect2(64, 184, 112, 64)
 	R_TAB_SKINS = Rect2(184, 184, 112, 64)
 	R_TAB_ACCOUNT = Rect2(304, 184, 112, 64)
@@ -3712,13 +3878,14 @@ func _apply_compact_layout() -> void:
 	_levels_progress_y = 126.0
 	R_LEVELS_BACK = Rect2(W * 0.5 - 190.0, 838.0, 380.0, 88.0)
 	_settings_title_y = 60.0
-	_settings_notice_y = 788.0
+	_settings_notice_y = 912.0
 	_settings_panel_rect = Rect2(60.0, 172.0, 600.0, 610.0)
 	_settings_content_dx = 0.0
 	_settings_content_dy = -98.0
 	_apply_settings_layout()
-	R_SETTINGS_BACK = Rect2(W * 0.5 - 190.0, 800.0, 380.0, 76.0)
-	R_SETTINGS_MENU = Rect2(W * 0.5 - 190.0, 886.0, 380.0, 68.0)
+	R_SETTINGS_BACK = Rect2(61.0, 800.0, 190.0, 72.0)
+	R_SETTINGS_TASKS = Rect2(265.0, 800.0, 190.0, 72.0)
+	R_SETTINGS_MENU = Rect2(469.0, 800.0, 190.0, 72.0)
 	R_DEALER_INFO_PANEL = Rect2(W * 0.5 - 300.0, 140.0, 600.0, 790.0)
 	R_DEALER_INFO_CLOSE = Rect2(W * 0.5 - 140.0, 840.0, 280.0, 64.0)
 	_overlay_center = Vector2(W * 0.5, H * 0.5)
@@ -3779,13 +3946,14 @@ func _apply_wide_layout() -> void:
 	_levels_progress_y = 126.0
 	R_LEVELS_BACK = Rect2(W * 0.5 - 190.0, 838.0, 380.0, 88.0)
 	_settings_title_y = 60.0
-	_settings_notice_y = 788.0
+	_settings_notice_y = 912.0
 	_settings_panel_rect = Rect2(W * 0.5 - 300.0, 172.0, 600.0, 610.0)
 	_settings_content_dx = _settings_panel_rect.position.x - 60.0
 	_settings_content_dy = -98.0
 	_apply_settings_layout()
-	R_SETTINGS_BACK = Rect2(W * 0.5 - 190.0, 800.0, 380.0, 76.0)
-	R_SETTINGS_MENU = Rect2(W * 0.5 - 190.0, 886.0, 380.0, 68.0)
+	R_SETTINGS_BACK = Rect2(W * 0.5 - 299.0, 800.0, 190.0, 72.0)
+	R_SETTINGS_TASKS = Rect2(W * 0.5 - 95.0, 800.0, 190.0, 72.0)
+	R_SETTINGS_MENU = Rect2(W * 0.5 + 109.0, 800.0, 190.0, 72.0)
 	R_DEALER_INFO_PANEL = Rect2(W * 0.5 - 300.0, 140.0, 600.0, 790.0)
 	R_DEALER_INFO_CLOSE = Rect2(W * 0.5 - 140.0, 840.0, 280.0, 64.0)
 	_overlay_center = Vector2(W * 0.5, H * 0.5)
@@ -3981,19 +4149,57 @@ func _continue_pressed() -> void:
 	_sfx("pick")
 	_transition_to(Screen.GAME, Callable(_restore_saved_run))
 
+func _continue_level_pressed() -> void:
+	if not _has_saved_level:
+		_open_levels()
+		return
+	_sfx("pick")
+	_transition_to(Screen.GAME, Callable(_restore_level_run))
+
+func _menu_both_saves() -> bool:
+	return _has_saved_level and _has_saved_run
+
+func _menu_secondary_rect() -> Rect2:
+	if _layout_mode == "phone":
+		return Rect2(190, 760, 340, 92)
+	return Rect2(_menu_center_x - 170.0, 510.0, 340.0, 92.0)
+
+func _menu_tertiary_rect() -> Rect2:
+	if _layout_mode == "phone":
+		return Rect2(190, 866, 340, 84)
+	return Rect2(_menu_center_x - 170.0, 614.0, 340.0, 76.0)
+
 func _menu_tasks_rect() -> Rect2:
-	if _has_saved_run:
+	if _menu_both_saves():
+		if _layout_mode == "phone":
+			return Rect2(190, 964, 340, 84)
+		return Rect2(_menu_center_x - 170.0, 702.0, 340.0, 80.0)
+	if _has_saved_run or _has_saved_level:
 		if _layout_mode == "phone":
 			return Rect2(190, 878, 340, 92)
 		return Rect2(_menu_center_x - 170.0, 614.0, 340.0, 92.0)
 	return R_MENU_TASKS
 
 func _menu_settings_rect() -> Rect2:
-	if _has_saved_run:
+	if _menu_both_saves():
+		if _layout_mode == "phone":
+			return Rect2(190, 1062, 340, 84)
+		return Rect2(_menu_center_x - 170.0, 794.0, 340.0, 80.0)
+	if _has_saved_run or _has_saved_level:
 		if _layout_mode == "phone":
 			return Rect2(190, 996, 340, 92)
 		return Rect2(_menu_center_x - 170.0, 718.0, 340.0, 92.0)
 	return R_MENU_SETTINGS
+
+func _menu_visible_rects() -> Array:
+	var rects: Array = [R_MENU_PLAY]
+	if _has_saved_level or _has_saved_run:
+		rects.append(_menu_secondary_rect())
+	if _menu_both_saves():
+		rects.append(_menu_tertiary_rect())
+	rects.append(_menu_tasks_rect())
+	rects.append(_menu_settings_rect())
+	return rects
 
 func _restore_saved_run() -> void:
 	var cfg = _read_run_cfg()
@@ -4080,6 +4286,69 @@ func _restore_saved_run() -> void:
 	_save_progress()
 	_save_saved_run(false)
 
+func _restore_level_run() -> void:
+	var state := _read_level_run_state()
+	if state.is_empty():
+		_has_saved_level = false
+		_saved_level_index = -1
+		_start_run(0, false, false)
+		return
+	var level_index := int(state.get("level", 0))
+	_start_run(level_index, false, false)
+	board = int(state.get("board", 0))
+	colors = (state.get("colors", []) as Array).duplicate()
+	score = int(state.get("score", 0))
+	display_score = float(score)
+	combo = int(state.get("combo", 0))
+	hand = (state.get("hand", []) as Array).duplicate(true)
+	hand_used = (state.get("hand_used", []) as Array).duplicate()
+	dealer.rng.state = int(state.get("rng_state", 0))
+	lives = clampi(int(state.get("lives", MAX_LIVES)), 0, MAX_LIVES)
+	undo_left = clampi(int(state.get("undo_left", MAX_UNDOS)), 0, MAX_UNDOS)
+	reroll_left = clampi(int(state.get("reroll_left", MAX_REROLLS)), 0, MAX_REROLLS)
+	level_type = str(state.get("level_type", level_type))
+	level_picture_deck = (state.get("level_picture_deck", []) as Array).duplicate(true)
+	level_picture_strict = bool(state.get("level_picture_strict", level_picture_strict))
+	level_picture_fill = int(state.get("level_picture_fill", level_picture_fill))
+	level_picture_wrong_mask = int(state.get("level_picture_wrong_mask", 0))
+	level_gems = (state.get("level_gems", []) as Array).duplicate()
+	level_targets = (state.get("level_targets", []) as Array).duplicate()
+	level_collected = (state.get("level_collected", []) as Array).duplicate()
+	level_moves = int(state.get("level_moves", 0))
+	level_moves_max = int(state.get("level_moves_max", level_moves))
+	level_boss_hp = int(state.get("level_boss_hp", 0))
+	level_boss_max_hp = int(state.get("level_boss_max_hp", level_boss_hp))
+	level_boss_color = str(state.get("level_boss_color", ""))
+	level_boss_throw = maxi(1, int(state.get("level_boss_throw", 1)))
+	level_boss_stun = int(state.get("level_boss_stun", 0))
+	level_boss_active = bool(state.get("level_boss_active", false))
+	level_boss_intro_after = maxi(1, int(state.get("level_boss_intro_after", 3)))
+	level_boss_intro_moves = int(state.get("level_boss_intro_moves", 0))
+	boss_cells = int(state.get("boss_cells", 0))
+	undo_history = (state.get("undo_history", []) as Array).duplicate(true)
+	level_boss_intro_active = false
+	level_boss_intro_t = 0.0
+	level_boss_slam_done = false
+	level_boss_cast_t = 0.0
+	level_boss_hit_t = 0.0
+	level_boss_pain_t = 0.0
+	level_boss_knock_vec = Vector2.ZERO
+	level_boss_knock_t = 0.0
+	boss_pending_mask = 0
+	wave_t = 1.0
+	game_over = false
+	overlay_mode = ""
+	overlay_t = 0.0
+	level_ending = false
+	level_end_win = false
+	level_end_reason = ""
+	level_end_delay = 0.0
+	level_fail_reason = ""
+	drag_index = -1
+	_has_saved_level = true
+	_saved_level_index = level_index
+	_free_run_active = false
+
 func _restore_failed() -> void:
 	_clear_saved_run(false)
 	_start_run(-1, false)
@@ -4144,6 +4413,9 @@ func _level_start_pressed(index: int) -> void:
 	if index > level_progress:
 		_sfx("pick")
 		_show_notice(_t("level_unlock_hint"))
+		return
+	if _has_saved_level and _saved_level_index == index:
+		_continue_level_pressed()
 		return
 	_sfx("pick")
 	_transition_to(Screen.GAME, Callable(_start_run).bind(index))
@@ -4243,11 +4515,18 @@ func _on_press(pos: Vector2) -> void:
 		return
 	if screen == Screen.MENU:
 		if R_MENU_PLAY.has_point(pos):
-			if _has_saved_run:
+			if _has_saved_level:
+				_continue_level_pressed()
+			elif _has_saved_run:
 				_continue_pressed()
 			else:
 				_play_pressed()
-		elif _has_saved_run and R_MENU_NEW.has_point(pos):
+		elif (_has_saved_level or _has_saved_run) and _menu_secondary_rect().has_point(pos):
+			if _menu_both_saves():
+				_continue_pressed()
+			else:
+				_play_pressed()
+		elif _menu_both_saves() and _menu_tertiary_rect().has_point(pos):
 			_play_pressed()
 		elif _menu_tasks_rect().has_point(pos):
 			_open_levels()
@@ -4273,6 +4552,8 @@ func _on_press(pos: Vector2) -> void:
 			return
 		if R_SETTINGS_BACK.has_point(pos):
 			_close_settings()
+		elif R_SETTINGS_TASKS.has_point(pos):
+			_to_levels()
 		elif R_SETTINGS_MENU.has_point(pos):
 			_to_menu()
 		elif R_TAB_AUDIO.has_point(pos):
@@ -4422,9 +4703,6 @@ func _on_press(pos: Vector2) -> void:
 	if fever_t > 0.0 or monster_event_active:
 		return
 	if reroll_phase != "":
-		return
-	if level_mode and R_LEVEL_BACK.has_point(pos):
-		_to_levels()
 		return
 	if level_mode:
 		if R_LEVEL_UNDO.has_point(pos):
@@ -5651,8 +5929,10 @@ func _process(delta: float) -> void:
 	var active: Array = []
 	if screen == Screen.MENU and not transitioning:
 		active = [["play", R_MENU_PLAY]]
-		if _has_saved_run:
-			active.append(["new_game", R_MENU_NEW])
+		if _has_saved_level or _has_saved_run:
+			active.append(["new_game", _menu_secondary_rect()])
+		if _menu_both_saves():
+			active.append(["new_run", _menu_tertiary_rect()])
 		active.append(["tasks", _menu_tasks_rect()])
 		active.append(["settings", _menu_settings_rect()])
 		active.append(["gear", R_GEAR])
@@ -5665,7 +5945,8 @@ func _process(delta: float) -> void:
 				active.append(["level_%d" % i, tile_rect])
 	elif screen == Screen.SETTINGS and not transitioning:
 		active = [
-			["back", R_SETTINGS_BACK], ["settings_menu", R_SETTINGS_MENU],
+			["back", R_SETTINGS_BACK], ["settings_tasks", R_SETTINGS_TASKS],
+			["settings_menu", R_SETTINGS_MENU],
 			["tab_audio", R_TAB_AUDIO], ["tab_skins", R_TAB_SKINS], ["tab_account", R_TAB_ACCOUNT],
 			["tab_dealer", R_TAB_DEALER], ["tab_language", R_TAB_LANGUAGE],
 			["music_prev", R_MUSIC_PREV], ["music_next", R_MUSIC_NEXT],
@@ -5693,8 +5974,6 @@ func _process(delta: float) -> void:
 				active = [["ove_primary", R_OVER_PRIMARY_LOSS], ["ove_secondary", R_OVER_SECONDARY_LOSS], ["ove_report", R_OVER_REPORT]]
 		elif overlay_mode == "":
 			active = [["gear", R_GEAR]]
-			if level_mode and not level_ending:
-				active.append(["level_back", R_LEVEL_BACK])
 	if screen == Screen.GAME and not transitioning and overlay_mode == "" and fever_t <= 0.0 and not monster_event_active and undo_left > 0 and not undo_history.is_empty() and not (level_mode and (level_ending or level_boss_intro_active)):
 		active.append(["undo", R_LEVEL_UNDO if level_mode else R_UNDO])
 	if screen == Screen.GAME and not transitioning and overlay_mode == "" and fever_t <= 0.0 and not monster_event_active and reroll_phase == "" and reroll_left > 0 and not (level_mode and (level_ending or level_boss_intro_active)):
@@ -6063,12 +6342,20 @@ func _draw_menu() -> void:
 	draw_set_transform(logo_center, 0.0, Vector2(ls, ls))
 	draw_texture_rect(tex_logo, Rect2(-logo_size * 0.5, logo_size), false, Color(1, 1, 1, e))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	if _has_saved_run:
+	if _has_saved_level:
+		_draw_block_button(R_MENU_PLAY, "play", "green", _t("continue_level"), 30, C_DARK, e, 0)
+	elif _has_saved_run:
 		_draw_block_button(R_MENU_PLAY, "play", "green", _t("continue_game"), 36, C_DARK, e, 0)
-		_draw_block_button(R_MENU_NEW, "new_game", "orange", _t("new_game"), 26, C_CREAM, e, 4)
 	else:
 		_draw_block_button(R_MENU_PLAY, "play", "green", _t("play"), 48, C_DARK, e, 0)
-	_draw_block_button(_menu_tasks_rect(), "tasks", "orange", _t("tasks"), 32, C_CREAM, e, 4)
+	if _has_saved_level:
+		var secondary_key := "continue_game" if _has_saved_run else "free_play"
+		_draw_block_button(_menu_secondary_rect(), "new_game", "orange", _t(secondary_key), 26, C_CREAM, e, 4)
+	elif _has_saved_run:
+		_draw_block_button(_menu_secondary_rect(), "new_game", "orange", _t("new_game"), 26, C_CREAM, e, 4)
+	if _menu_both_saves():
+		_draw_block_button(_menu_tertiary_rect(), "new_run", "dark", _t("new_game"), 22, C_CREAM, e, 4)
+	_draw_block_button(_menu_tasks_rect(), "tasks", "orange", _t("tasks"), 30, C_CREAM, e, 4)
 	_draw_block_button(_menu_settings_rect(), "settings", "dark", _t("settings"), 30, C_CREAM, e, 4)
 
 
@@ -7195,7 +7482,6 @@ func _draw_game() -> void:
 	if fever_t > 0.0:
 		_draw_fever_pieces(clampf(fever_t / 0.5, 0.0, 1.0))
 	if level_mode:
-		_draw_level_back()
 		_draw_level_hud()
 		_draw_hearts(Vector2(-170, 0))
 		_draw_undo_button(R_LEVEL_UNDO)
@@ -7359,8 +7645,10 @@ func _draw_settings() -> void:
 		_draw_settings_dealer()
 	else:
 		_draw_settings_language()
-	_draw_block_button(R_SETTINGS_BACK, "back", "orange", _t("back"), 32, C_CREAM, 1.0, 4)
-	_draw_block_button(R_SETTINGS_MENU, "settings_menu", "red", _t("main_menu"), 28, C_CREAM, 1.0, 4)
+	var settings_button_font := 26 if _layout_mode == "phone" else 22
+	_draw_block_button(R_SETTINGS_BACK, "back", "orange", _t("back"), settings_button_font, C_CREAM, 1.0, 4)
+	_draw_block_button(R_SETTINGS_TASKS, "settings_tasks", "green", _t("to_tasks"), settings_button_font, C_CREAM, 1.0, 4)
+	_draw_block_button(R_SETTINGS_MENU, "settings_menu", "red", _t("main_menu"), settings_button_font, C_CREAM, 1.0, 4)
 	if _notice_t > 0.0:
 		_text(HORIZONTAL_ALIGNMENT_CENTER, 0, W, _settings_notice_y, _notice_text, 20, SKINS[skin_index].accent, true, 4)
 	else:
@@ -8877,16 +9165,29 @@ func _layout_hash_ok() -> bool:
 	var logo_rect := Rect2(_menu_logo_center - _menu_logo_size * 0.5, _menu_logo_size)
 	if not _layout_inside(logo_rect):
 		ok = false
-	for rect in [R_MENU_PLAY, R_MENU_NEW, R_MENU_TASKS, R_MENU_SETTINGS, _menu_tasks_rect(), _menu_settings_rect()]:
-		if not _layout_inside(rect):
-			ok = false
+	var saved_level := _has_saved_level
+	var saved_run := _has_saved_run
+	for level_save in [false, true]:
+		for free_save in [false, true]:
+			_has_saved_level = level_save
+			_has_saved_run = free_save
+			var menu_rects := _menu_visible_rects()
+			for rect in menu_rects:
+				if not _layout_inside(rect) or logo_rect.intersects(rect):
+					ok = false
+			for a in menu_rects.size():
+				for b in range(a + 1, menu_rects.size()):
+					if (menu_rects[a] as Rect2).grow(-0.5).intersects((menu_rects[b] as Rect2).grow(-0.5)):
+						ok = false
+	_has_saved_level = saved_level
+	_has_saved_run = saved_run
 	if not _layout_inside(_level_tile_rect(0)):
 		ok = false
 	if _levels_viewport_rect().size.y < LEVEL_TILE_SIZE.y:
 		ok = false
 	if not _layout_inside(R_LEVELS_BACK):
 		ok = false
-	for rect in [R_SETTINGS_BACK, R_SETTINGS_MENU, _settings_panel_rect, R_TAB_AUDIO, R_TAB_SKINS, R_TAB_ACCOUNT, R_TAB_DEALER, R_TAB_LANGUAGE,
+	for rect in [R_SETTINGS_BACK, R_SETTINGS_TASKS, R_SETTINGS_MENU, _settings_panel_rect, R_TAB_AUDIO, R_TAB_SKINS, R_TAB_ACCOUNT, R_TAB_DEALER, R_TAB_LANGUAGE,
 			R_MUSIC_TRACK, R_SFX_TRACK, R_MUSIC_PREV, R_MUSIC_NEXT, R_MUSIC_CUSTOM, R_NARRATOR, R_VIBRATION,
 			R_SKIN_LEFT, R_SKIN_RIGHT, R_SKIN_UPLOAD, R_AUTH_GOOGLE, R_AUTH_GITHUB, R_AUTH_OPEN, R_AUTH_CANCEL,
 			R_ACCOUNT_LOGOUT, R_ACCOUNT_REPO, R_DEALER_CLASSIC, R_DEALER_OLD, R_DEALER_INFO_CLASSIC, R_DEALER_INFO_OLD,
@@ -8898,16 +9199,6 @@ func _layout_hash_ok() -> bool:
 			R_DEALER_INFO_PANEL, R_DEALER_INFO_CLOSE, R_UPDATE_REMINDER]:
 		if not _layout_inside(rect):
 			ok = false
-	if _layout_mode == "wide" and W >= 1400.0:
-		var saved_state := _has_saved_run
-		_has_saved_run = false
-		var no_save_rects := [R_MENU_TASKS, R_MENU_SETTINGS]
-		_has_saved_run = true
-		var save_rects := [R_MENU_NEW, _menu_tasks_rect(), _menu_settings_rect()]
-		_has_saved_run = saved_state
-		for rect in no_save_rects + save_rects:
-			if logo_rect.intersects(rect):
-				ok = false
 	if _layout_mode != "phone":
 		var panel_left := _level_ui_left + 92.0
 		if R_LEVEL_BACK.end.x > panel_left + 0.6 or R_UNDO.end.x > panel_left + 0.6:
@@ -9087,7 +9378,13 @@ func _run_run_save_test() -> void:
 	_reconcile_cloud_run({"run": null, "run_saved_at": apply_at + 5.0})
 	cloud_ok = cloud_ok and not _has_saved_run and not cloud_run_dirty and not FileAccess.file_exists(run_path)
 	cloud_ok = cloud_ok and _normalize_remote_run_state({"version": 1, "colors": [0], "hand_ids": [0]}).is_empty()
-	print("RUNSAVETEST %s board=%d score=%d hand=%d undo=%d lives=%d" % ["ok" if ok else "fail", board, score, hand.size(), undo_history.size(), lives])
+	var log_board := board
+	var log_score := score
+	var log_hand := hand.size()
+	var log_undo := undo_history.size()
+	var log_lives := lives
+	ok = ok and _run_level_resume_test()
+	print("RUNSAVETEST %s board=%d score=%d hand=%d undo=%d lives=%d" % ["ok" if ok else "fail", log_board, log_score, log_hand, log_undo, log_lives])
 	print("CLOUDSYNCTEST %s" % ("ok" if cloud_ok else "fail"))
 	ok = ok and cloud_ok
 	_no_persist = false
@@ -9102,6 +9399,118 @@ func _run_run_save_test() -> void:
 	cloud_run_saved_at = old_cloud_saved_at
 	cloud_run_dirty = old_cloud_dirty
 	get_tree().quit(0 if ok else 1)
+
+func _level_resume_signature() -> Dictionary:
+	return {
+		"level": current_level,
+		"board": board,
+		"colors": colors.duplicate(),
+		"score": score,
+		"combo": combo,
+		"hand_ids": _serialize_piece_ids(hand),
+		"hand_used": hand_used.duplicate(),
+		"rng": int(dealer.rng.state),
+		"lives": lives,
+		"undo_left": undo_left,
+		"reroll_left": reroll_left,
+		"level_type": level_type,
+		"deck": level_picture_deck.duplicate(true),
+		"picture_strict": level_picture_strict,
+		"picture_fill": level_picture_fill,
+		"gems": level_gems.duplicate(),
+		"targets": level_targets.duplicate(),
+		"collected": level_collected.duplicate(),
+		"moves": level_moves,
+		"moves_max": level_moves_max,
+		"boss_hp": level_boss_hp,
+		"boss_max_hp": level_boss_max_hp,
+		"boss_color": level_boss_color,
+		"boss_stun": level_boss_stun,
+		"boss_active": level_boss_active,
+		"boss_cells": boss_cells,
+		"undo_count": undo_history.size(),
+	}
+
+func _run_level_resume_test() -> bool:
+	var old_level_path := level_run_path
+	var old_no_persist := _no_persist
+	var old_has_saved_level := _has_saved_level
+	var old_saved_level_index := _saved_level_index
+	level_run_path = "user://level_run_selftest.cfg"
+	_no_persist = false
+	var dir := DirAccess.open("user://")
+	if dir != null:
+		dir.remove(level_run_path.get_file())
+	_has_saved_level = false
+	_saved_level_index = -1
+	var ok := true
+
+	_start_run(48)
+	var move := _bot_choose_move()
+	if move.is_empty():
+		ok = false
+		print("LEVELRESUMETEST FAIL: picture move")
+	else:
+		_place_piece(int(move.idx), Vector2i(move.anchor))
+	var picture_signature := _level_resume_signature()
+	var picture_state := _read_level_run_state()
+	if picture_state.is_empty() or int(picture_state.get("level", -1)) != 48:
+		ok = false
+		print("LEVELRESUMETEST FAIL: picture save")
+	var saved_free_flag := _has_saved_run
+	_has_saved_level = false
+	_saved_level_index = -1
+	_load_saved_run_info()
+	if not _has_saved_level or _saved_level_index != 48:
+		ok = false
+		print("LEVELRESUMETEST FAIL: startup detection")
+	_has_saved_run = saved_free_flag
+	_restore_level_run()
+	if _level_resume_signature() != picture_signature:
+		ok = false
+		print("LEVELRESUMETEST FAIL: picture restore")
+
+	_start_run(37)
+	level_boss_active = true
+	level_boss_hp = 4
+	level_boss_max_hp = 6
+	level_boss_color = "blue"
+	level_boss_stun = 2
+	level_boss_intro_moves = 2
+	boss_cells = 3
+	board = 3
+	colors[0] = 0
+	colors[1] = 0
+	_persist_level_run()
+	var boss_signature := _level_resume_signature()
+	_restore_level_run()
+	if _level_resume_signature() != boss_signature:
+		ok = false
+		print("LEVELRESUMETEST FAIL: boss restore")
+
+	_start_run(33)
+	level_moves = 4
+	hand_used[1] = true
+	_persist_level_run()
+	var cannon_signature := _level_resume_signature()
+	_restore_level_run()
+	if _level_resume_signature() != cannon_signature:
+		ok = false
+		print("LEVELRESUMETEST FAIL: cannon restore")
+
+	lives = 0
+	_level_fail("no_moves")
+	if _has_saved_level or FileAccess.file_exists(level_run_path):
+		ok = false
+		print("LEVELRESUMETEST FAIL: final fail did not clear save")
+	if dir != null:
+		dir.remove(level_run_path.get_file())
+	level_run_path = old_level_path
+	_no_persist = old_no_persist
+	_has_saved_level = old_has_saved_level
+	_saved_level_index = old_saved_level_index
+	print("LEVELRESUMETEST %s" % ("ok" if ok else "fail"))
+	return ok
 
 func _test_loss_report() -> bool:
 	_debug_report_shot()
@@ -9790,6 +10199,9 @@ func _setup_shot_state(args: PackedStringArray) -> void:
 			shot_level = clampi(int(a.substr(8)) - 1, 0, LEVEL_COUNT - 1)
 		elif a == "--menusave":
 			_has_saved_run = true
+		elif a == "--menulevelsave":
+			_has_saved_level = true
+			_saved_level_index = 0
 		elif a.begins_with("--progress="):
 			level_progress = clampi(int(a.substr(11)), 0, LEVEL_COUNT)
 		elif a == "--unlockall":
